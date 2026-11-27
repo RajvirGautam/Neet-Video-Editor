@@ -16,7 +16,7 @@ stations exist as code; the inputs arrive over time. The overview is
 | 8 | Checks | inside every render | `checks.py` |
 | 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `config/montage/` |
 | — | Who is who (names, reference photos) | `fp people` | `people.py`, `config/people.json` |
-| — | Sort the footage (proxies, sheets, faces, labels) | `fp sort`, `fp sort --labels`, `--status`, `--page` | `library.py` → `data/library/` |
+| — | Sort the footage (proxies, sheets, faces, labels) | `fp sort`, `fp sort --labels`, `--status`, `--page`, `--export`, `--from-drive` | `library.py` → `data/library/`, labels → `config/footage/kota_labels.json` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
 | 10 | Review | `fp review` | `reviewserver.py` |
 | 11 | Post | `fp publish` (dry run), `fp publish --live` | `publish/` |
@@ -31,7 +31,12 @@ stations exist as code; the inputs arrive over time. The overview is
   **only when the user says to start**. See "Where the analysis runs" in `docs/PC_PLAN.md`.
 - **The sorted library** is `data/library/` (not in git). It holds a 540p proxy and a contact sheet per clip, faces,
   who is on screen, Claude's labels, the `by_category/` and `by_person/` folders, and `library.html`. Raw files
-  are deleted after analysis; Drive keeps the originals. The sort started 28 Nov 2026 on the Mac.
+  are deleted after analysis; Drive keeps the originals. The sort ran on the Mac on 28 Nov 2026.
+  - Clips too big for the free disk are read straight from Drive in one pass (no raw file).
+    `fp sort --from-drive` does this for every clip.
+  - **The labels are in git:** `config/footage/kota_labels.json` (from `fp sort --export`). It holds
+    every clip's setting, shot types, best moments, reel fit, the faculty recognised and the loud
+    moments. Read it to find shots. The library itself (proxies, sheets) stays on the Mac.
 - **The approved first draft** is `config/montage/kota-mahol-01.json` (render with `fp montage`).
 - **The kits** (`NEET Assets`, `Editing pack`) aren't in git. The `kits` setting says where they
   are, and plans use `{editing_pack}/...` paths.

@@ -6,7 +6,9 @@ time. Each clip goes through five steps.
 1. **fetch.** Download from Drive into data/library/_raw/ (resumable).
    - First check the disk: the clip's size plus `sort_reserve_gb` must be free.
    - If it isn't, clear only what is safe (make_space()).
-   - If that's still not enough, stop and say so. Nothing of the user's is ever deleted.
+   - If that's still not enough, read the clip straight from Drive in one pass instead (no raw
+     file): ffmpeg writes the proxy and a 1 fps, 1080 copy for step 3 (`fp sort --from-drive`
+     does this for every clip). Nothing of the user's is ever deleted.
 2. **proxy.** A 540p copy in data/library/proxies/: H.264, about 1.2 Mbps, standard colour
    (iPhone HDR is converted), at most 30 fps.
 3. **look.** One frame a second from the proxy:
@@ -77,7 +79,7 @@ def free_gb() -> float:
 def _size(p: Path) -> int:
     if p.is_file():
         return p.stat().st_size
-    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.exists() else 0
+    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file() and not f.is_symlink()) if p.exists() else 0
 
 
 def make_space(keep: Path | None = None) -> float:
@@ -119,6 +121,25 @@ def ensure_space(need_gb: float, keep: Path | None = None) -> None:
 
 
 # ── 1. fetch ─────────────────────────────────────────────────────────────────
+DRIVE_BUSY = ("Drive won't serve this file right now ({}). Drive lifts this by itself, usually within a day; "
+              "run `fp sort --retry-failed --from-drive` later")
+
+
+def drive_refusal(cid: str) -> str | None:
+    """Why Drive is sending a web page instead of the file (e.g. 'Google Drive - Quota exceeded',
+    when a shared file has been downloaded a lot recently), or None if it serves the file."""
+    req = urllib.request.Request(DRIVE_DL.format(cid), headers={"User-Agent": "fanpages", "Range": "bytes=0-"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            if "text/html" not in (r.headers.get("Content-Type") or ""):
+                return None
+            page = r.read(20000).decode("utf-8", "replace")
+    except Exception as e:
+        return f"no answer: {type(e).__name__}"
+    m = re.search(r"<title>(.*?)</title>", page, re.S)
+    return m.group(1).strip() if m else "a web page instead of the video"
+
+
 def fetch(c: dict) -> Path:
     ext = Path(c["path"]).suffix.lower() or ".mov"
     dest = LIB / "_raw" / f"{c['id']}{ext}"
@@ -134,6 +155,8 @@ def fetch(c: dict) -> Path:
                                      headers={"User-Agent": "fanpages", **({"Range": f"bytes={have}-"} if have else {})})
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
+                if "text/html" in (r.headers.get("Content-Type") or ""):
+                    raise StepError(DRIVE_BUSY.format(drive_refusal(c["id"]) or "it sent a web page"))
                 if have and r.status != 206:
                     have = 0
                 with part.open("ab" if have else "wb") as f:
@@ -145,20 +168,28 @@ def fetch(c: dict) -> Path:
             if part.stat().st_size == c["size"]:
                 part.replace(dest)
                 return dest
+        except StepError:
+            raise
         except Exception as e:
             log(f"sort: {c['path']}: download interrupted ({type(e).__name__}); retrying")
             time.sleep(5 * (attempt + 1))
     raise StepError(f"{c['path']}: download incomplete ({part.stat().st_size if part.exists() else 0} of {c['size']} bytes)")
 
 
-def probe(p: Path) -> dict:
-    r = subprocess.run([tools.find("ffprobe"), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(p)],
-                       capture_output=True, text=True, timeout=120)
+HTTP_IN = ["-user_agent", "fanpages", "-rw_timeout", "60000000",       # reading a clip straight from Drive
+           "-reconnect", "1", "-reconnect_on_network_error", "1", "-reconnect_delay_max", "30"]
+
+
+def probe(p: Path | str) -> dict:
+    remote = str(p).startswith("http")
+    r = subprocess.run([tools.find("ffprobe"), "-v", "error"] + (HTTP_IN[:4] if remote else []) +
+                       ["-print_format", "json", "-show_format", "-show_streams", str(p)],
+                       capture_output=True, text=True, timeout=300 if remote else 120)
     info = json.loads(r.stdout or "{}")
     v = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), None)
     a = next((s for s in info.get("streams", []) if s.get("codec_type") == "audio"), None)
     if not v:
-        raise StepError(f"{p.name}: no video stream")
+        raise StepError(f"{'the Drive link' if remote else Path(p).name}: no video stream")
     rot = 0
     for sd in v.get("side_data_list", []) or []:
         rot = int(sd.get("rotation", 0) or 0)
@@ -194,6 +225,38 @@ def proxy(raw: Path, meta: dict, out: Path) -> None:
     got = probe(tmp)["duration"]
     if abs(got - meta["duration"]) > max(0.6, meta["duration"] * 0.02):
         raise StepError(f"proxy is {got:.1f} s but the clip is {meta['duration']:.1f} s")
+    tmp.replace(out)
+
+
+def from_drive(c: dict, meta: dict, out: Path, frames: Path) -> None:
+    """For a clip bigger than the free disk: one pass straight from the Drive link, no raw file.
+    Writes the proxy and `frames`, a copy at one frame a second with a 1080 short side that
+    look() reads in place of the raw (so faculty are recognised as well as from the raw)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pre = SDR_FROM_HDR + "," if meta["hdr"] else ""
+    fc = (f"[0:v]{pre}split=2[a][b];"
+          "[a]scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)':flags=bicubic,fps=fps='min(source_fps,30)',format=yuv420p[p];"
+          "[b]fps=1,scale='if(gt(iw,ih),-2,1080)':'if(gt(iw,ih),1080,-2)':flags=bicubic,format=yuv420p[m]")
+    tmp = out.with_suffix(".part.mp4")
+    audio = ["-map", "0:a:0", "-c:a", "aac", "-b:a", "64k", "-ac", "1"] if meta["audio"] else ["-an"]
+    tail = ["-i", DRIVE_DL.format(c["id"]), "-filter_complex", fc,
+            "-map", "[p]", "-c:v", "h264_videotoolbox" if config.IS_MAC else "libx264", "-b:v", "1200k", "-maxrate", "2000k",
+            *audio, "-movflags", "+faststart", str(tmp),
+            "-map", "[m]", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", str(frames)]
+    err = ""
+    for hw in ([True, False] if config.IS_MAC else [False]):     # hardware decode first; software if it refuses
+        r = subprocess.run([tools.find("ffmpeg"), "-v", "error", "-y", *HTTP_IN] +
+                           (["-hwaccel", "videotoolbox"] if hw else []) + tail,
+                           capture_output=True, text=True, **low_priority())
+        err = r.stderr[-600:]
+        if r.returncode == 0 and tmp.exists() and frames.exists():
+            break
+    else:
+        raise StepError(f"reading from Drive failed: {err}")
+    for f, what in ((tmp, "proxy"), (frames, "frame copy")):
+        got = probe(f)["duration"]
+        if abs(got - meta["duration"]) > max(1.5, meta["duration"] * 0.02):
+            raise StepError(f"{what} is {got:.1f} s but the clip is {meta['duration']:.1f} s (the Drive read was cut short)")
     tmp.replace(out)
 
 
@@ -370,20 +433,45 @@ def needs_raw(c: dict) -> bool:
     return not ((rec.get("steps") or {}).get("proxy") and (LIB / "proxies" / f"{c['id']}.mp4").exists())
 
 
-def process(c: dict, eyes: Eyes, raw: Path | None = None) -> dict:
+def process(c: dict, eyes: Eyes, raw: Path | None = None, from_drive_only: bool = False) -> dict:
     rec = read_json(_rec_path(c["id"]), {}) or {}
     rec.update({"id": c["id"], "link": c["link"], "path": c["path"], "size": c["size"]})
     steps = rec.setdefault("steps", {})
     prox = LIB / "proxies" / f"{c['id']}.mp4"
     sheet = LIB / "sheets" / f"{c['id']}.jpg"
+    frames = LIB / "_raw" / f"{c['id']}.frames.mp4"           # only when read straight from Drive
     try:
         if not (steps.get("proxy") and prox.exists()):
             t0 = time.time()
-            raw = raw or fetch(c)
-            steps["fetch"] = now_iso()
-            rec["download_s"] = round(time.time() - t0, 1)
-            rec["probe"] = probe(raw)
-            proxy(raw, rec["probe"], prox)
+            if raw is None and not from_drive_only:
+                try:
+                    raw = fetch(c)
+                except StepError as e:
+                    if "not enough disk" not in str(e):
+                        raise
+                    IN_USE.discard(LIB / "_raw" / f"{c['id']}{Path(c['path']).suffix.lower() or '.mov'}")
+                    ensure_space(0.3)                          # the proxy and the frame copy
+                    log(f"sort: {c['path']}: too big for the free disk, so reading it straight from Drive")
+            if raw is None and from_drive_only:
+                ensure_space(0.3)
+            if raw:
+                steps["fetch"] = now_iso()
+                rec["download_s"] = round(time.time() - t0, 1)
+                rec["probe"] = probe(raw)
+                proxy(raw, rec["probe"], prox)
+            else:
+                try:
+                    rec["probe"] = probe(DRIVE_DL.format(c["id"]))
+                except StepError:
+                    why = drive_refusal(c["id"])
+                    if why:
+                        raise StepError(DRIVE_BUSY.format(why)) from None
+                    raise
+                IN_USE.add(frames)
+                from_drive(c, rec["probe"], prox, frames)
+                steps["fetch"] = now_iso()
+                rec["download_s"] = round(time.time() - t0, 1)
+                rec["read_from_drive"] = True
             pm = probe(prox)                                  # the proxy is upright: trust its shape
             rec["probe"].update({"display": [pm["width"], pm["height"]], "orientation": pm["orientation"]})
             steps["proxy"] = now_iso()
@@ -392,6 +480,8 @@ def process(c: dict, eyes: Eyes, raw: Path | None = None) -> dict:
             disp = tuple(rec["probe"].get("display") or (probe(prox)["width"], probe(prox)["height"]))
             if raw and raw.exists():
                 rec["look"] = look(raw, disp, rec["probe"]["hdr"], eyes, sheet, 1080)
+            elif frames.exists():                              # read from Drive: the 1080 frame copy (already SDR)
+                rec["look"] = look(frames, disp, False, eyes, sheet, 1080)
             else:                                              # resumed after the raw was deleted
                 rec["look"] = look(prox, disp, False, eyes, sheet, 540)
             steps["look"] = now_iso()
@@ -412,6 +502,9 @@ def process(c: dict, eyes: Eyes, raw: Path | None = None) -> dict:
         if raw:
             IN_USE.discard(raw)
             raw.unlink(missing_ok=True)                # Drive keeps the original
+        IN_USE.discard(frames)
+        frames.unlink(missing_ok=True)
+        (LIB / "proxies" / f"{c['id']}.part.mp4").unlink(missing_ok=True)
     write_json(_rec_path(c["id"]), rec)
     return rec
 
@@ -421,7 +514,8 @@ def done(rec: dict) -> bool:
     return bool(s.get("proxy") and s.get("look") and s.get("listen")) and not rec.get("error")
 
 
-def run(limit: int | None = None, retry_failed: bool = False, only: list[str] | None = None) -> dict:
+def run(limit: int | None = None, retry_failed: bool = False, only: list[str] | None = None,
+        from_drive: bool = False) -> dict:
     todo = []
     for c in clips():
         rec = read_json(_rec_path(c["id"]), {}) or {}
@@ -438,7 +532,8 @@ def run(limit: int | None = None, retry_failed: bool = False, only: list[str] | 
     eyes = Eyes()
     from concurrent.futures import ThreadPoolExecutor
     pool = ThreadPoolExecutor(1)                       # downloads the next clip while this one is analysed
-    nxt = pool.submit(fetch, todo[0]) if todo and needs_raw(todo[0]) else None
+    prefetch = (lambda c: pool.submit(fetch, c) if not from_drive and needs_raw(c) else None)
+    nxt = prefetch(todo[0]) if todo else None
     t0, got, n_ok, n_err = time.time(), 0, 0, 0
     for k, c in enumerate(todo):
         raw = None
@@ -446,15 +541,15 @@ def run(limit: int | None = None, retry_failed: bool = False, only: list[str] | 
             try:
                 raw = nxt.result()
             except StepError as e:
-                if "not enough disk" in str(e):
-                    pool.shutdown(wait=False)
-                    raise
-                log(f"sort: {c['path']}: background download failed ({str(e)[:120]}); retrying now")
+                if "not enough disk" in str(e):                # process() reads it straight from Drive instead
+                    IN_USE.discard(LIB / "_raw" / f"{c['id']}{Path(c['path']).suffix.lower() or '.mov'}")
+                else:
+                    log(f"sort: {c['path']}: background download failed ({str(e)[:120]}); retrying now")
             except Exception as e:
                 log(f"sort: {c['path']}: background download failed ({type(e).__name__}); retrying now")
         following = todo[k + 1] if k + 1 < len(todo) else None
-        nxt = pool.submit(fetch, following) if following and needs_raw(following) else None
-        rec = process(c, eyes, raw)
+        nxt = prefetch(following) if following else None
+        rec = process(c, eyes, raw, from_drive)
         got += c["size"]
         if rec.get("error"):
             n_err += 1
@@ -601,6 +696,47 @@ def index() -> list[dict]:
                 link.symlink_to(os.path.relpath(LIB / r["proxy"], link.parent))
     page(recs)
     return recs
+
+
+LABELS_OUT = config.CONFIG / "footage" / "kota_labels.json"
+
+
+def export(out: Path = LABELS_OUT) -> dict:
+    """What the sort learned about every clip, small enough for git (no pictures, no audience faces):
+    the clip's shape, the faculty recognised, the loud moments and Claude's label. Any machine
+    with this file and Drive access can find shots without sorting again."""
+    clips_out, by_set, by_fit, by_person = [], {}, {}, {}
+    for c in clips():
+        r = read_json(_rec_path(c["id"]), {}) or {}
+        if not done(r):
+            continue
+        pr, lk, ls, lab = r.get("probe", {}), r.get("look", {}), r.get("listen", {}), r.get("label") or {}
+        ppl = [{"name": v["name"], "seconds": v["seconds"], "first": v["first"], "last": v["last"], "best": v["best"]}
+               for v in (lk.get("people") or {}).values() if v["seconds"] >= 2 or v["best"] >= 0.55]
+        clips_out.append({
+            "id": c["id"], "link": c["link"], "path": c["path"],
+            "duration": pr.get("duration"), "orientation": pr.get("orientation"), "fps": pr.get("fps"), "hdr": pr.get("hdr"),
+            "faces": {k: lk.get(k) for k in ("faces_max", "faces_mean", "crowd_ratio", "face_ratio", "closeup_ratio")},
+            "faculty": ppl,
+            "loud_moments": ls.get("loud_moments", []),
+            "label": {k: v for k, v in lab.items() if k not in ("id", "by", "at")} or None,
+        })
+        by_set[lab.get("setting", "unlabelled")] = by_set.get(lab.get("setting", "unlabelled"), 0) + 1
+        for f in lab.get("reel_fit", []):
+            by_fit[f] = by_fit.get(f, 0) + 1
+        for p in ppl:
+            by_person[p["name"]] = by_person.get(p["name"], 0) + 1
+    clips_out.sort(key=lambda x: (x["link"], x["path"]))
+    data = {"updated": now_iso(), "about": "Labels for config/footage/kota_inventory.json, written by `fp sort --export`. "
+            "Faculty names come from face recognition against config/people.json; other faces are never stored.",
+            "clips_sorted": len(clips_out), "labelled": sum(1 for x in clips_out if x["label"]),
+            "minutes": round(sum(x["duration"] or 0 for x in clips_out) / 60, 1),
+            "by_setting": dict(sorted(by_set.items(), key=lambda kv: -kv[1])),
+            "by_reel_fit": dict(sorted(by_fit.items(), key=lambda kv: -kv[1])),
+            "clips_per_person": dict(sorted(by_person.items(), key=lambda kv: -kv[1])),
+            "clips": clips_out}
+    write_json(out, data)
+    return data
 
 
 def page(recs: list[dict]) -> Path:

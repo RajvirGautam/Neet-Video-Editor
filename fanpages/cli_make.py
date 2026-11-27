@@ -7,7 +7,7 @@
   sample [MOMENT]               render one moment with every template, for comparing looks
   montage PLAN.json             an event-atmosphere reel: clips cut on the beat, a label, music
   people [--kit DIR]            who is who: names and reference photos (config/people.json), on a local page
-  sort [--labels|--page|--status]  sort the footage into data/library/ (proxies, sheets, faces, labels)
+  sort [--labels|--page|--status|--export|--from-drive]  sort the footage into data/library/ (proxies, sheets, faces, labels)
   queue build|show|render       line up the week per page, then render every planned slot
   review [--host H]             the review page (Approve / Changes / Reject)
   publish [--live] [--loop]     post approved slots (dry run unless --live)
@@ -48,10 +48,12 @@ def add(sub) -> None:
     so.add_argument("--labels", action="store_true", help="have Claude label the contact sheets")
     so.add_argument("--page", action="store_true", help="rebuild the index, folders and library.html")
     so.add_argument("--status", action="store_true")
+    so.add_argument("--export", action="store_true", help="write the labels to config/footage/kota_labels.json (for git)")
     so.add_argument("--limit", type=int)
     so.add_argument("--only", nargs="*", help="clip ids or path fragments (for tests)")
     so.add_argument("--batch", type=int, default=6, help="clips per labelling call")
     so.add_argument("--retry-failed", action="store_true")
+    so.add_argument("--from-drive", action="store_true", help="read every clip straight from Drive (no raw files on disk)")
     pe = sub.add_parser("people", help="check and edit who is who (names + reference photos)")
     pe.add_argument("--kit", help="the NEET Assets folder (default: kits.neet_assets in settings)")
     pe.add_argument("--port", type=int, default=8791)
@@ -150,13 +152,16 @@ def run(a) -> bool:
         from . import library
         if a.status:
             print(library.status())
+        elif a.export:
+            d = library.export()
+            print(f"{d['clips_sorted']} clips ({d['labelled']} labelled) in {library.LABELS_OUT}")
         elif a.labels:
             print(library.label(a.batch, a.limit))
             library.index()
         elif a.page:
             print(f"{len(library.index())} clips in {library.LIB / 'library.html'}")
         else:
-            print(library.run(a.limit, a.retry_failed, a.only))
+            print(library.run(a.limit, a.retry_failed, a.only, a.from_drive))
             library.index()
             print(library.status())
     elif a.cmd == "people":
