@@ -1,0 +1,11 @@
+{
+  "_note": "Copy to config/settings.local.json on each machine and keep only the keys you change. Windows paths: use forward slashes or doubled backslashes.",
+
+  "machine_name": "studio-pc-1",
+
+  "data_dir": "G:/Shared drives/FanPages/data",
+  "footage_roots": ["D:/Footage", "E:/Archive/Lectures"],
+
+  "whisper_threads": 0,
+  "whisper_beam": 5
+}

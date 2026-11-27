@@ -1,0 +1,54 @@
+# ── Raw footage: never in git (GitHub refuses pushes over 2 GB and files over 100 MB) ──
+# Drop raw clips into footage/. Only its README is tracked.
+footage/*
+!footage/README.md
+
+# ── Everything the pipeline generates (audio, transcripts, moments, previews, renders) ──
+# Lives in data/. Rebuildable from footage + code, so it stays local.
+data/
+
+# ── Media files anywhere in the repo, as a second line of defence ──
+# (assets/ will hold music, SFX and overlays later; keep those in cloud storage or
+#  un-ignore a specific small file with a `!path` line if you really need it in git)
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.m4v
+*.mkv
+*.avi
+*.webm
+*.mts
+*.MTS
+*.m2ts
+*.mxf
+*.MXF
+*.braw
+*.r3d
+*.wav
+*.WAV
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.aif
+*.aiff
+
+# ── Models (whisper ggml files are 500 MB – 3 GB) ──
+*.bin
+*.gguf
+models/
+
+# ── Python / tooling ──
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.part
+*.tmp
+
+# ── Secrets ──
+.env
+.env.*
+config/settings.local.json

@@ -1,0 +1,35 @@
+{
+  "_note": "The kinds of moment the pages post. Add, remove or reword freely: the moments step reads this file on every run, and the AI may only pick a kind listed here. Changing it marks every source's moments as stale (re-run `moments`).",
+  "kinds": [
+    {
+      "name": "motivation",
+      "label": "Motivation",
+      "description": "The teacher pushing students to keep going.",
+      "signals": "NEET pressure, discipline, consistency, 'tum kar sakte ho', parents' sacrifice, failure and comeback, rank and selection talk, a pep talk before exams, life lessons."
+    },
+    {
+      "name": "funny",
+      "label": "Funny",
+      "description": "A line or a reaction that gets a laugh.",
+      "signals": "Jokes, teasing a student, a comic example, mimicry, an absurd analogy, the class laughing, self-deprecating humour. The exact words are the point, so mark rough transcription honestly."
+    },
+    {
+      "name": "savage",
+      "label": "Savage",
+      "description": "A sharp comeback or a blunt truth.",
+      "signals": "Roasting excuses, calling out phone/Instagram addiction, 'sach sunna hai?', blunt reality checks about time-wasting, toppers vs. the rest, a one-line burn. Never cruel to a named, identifiable student."
+    },
+    {
+      "name": "relatable",
+      "label": "Relatable",
+      "description": "A student's life, said out loud.",
+      "signals": "Hostel/coaching life, sleeping in class, last-night revision, backlog panic, mock-test scores, Kota life, procrastination, 'kal se pakka padhunga', relatives asking about rank."
+    },
+    {
+      "name": "insight",
+      "label": "Insight",
+      "description": "A trick, a shortcut or an idea that clicks.",
+      "signals": "A mnemonic, a shortcut formula, an exam trick, a common NEET trap, a concept explained in one clean idea, 'ye question har saal aata hai'. Must make sense without seeing the board, or be marked as visual."
+    }
+  ]
+}

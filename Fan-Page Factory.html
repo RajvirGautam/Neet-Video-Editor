@@ -1,0 +1,421 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Fan-Page Factory</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: the review queue's own edit-bay look, so the two pages read as one product. A short opener,
+     then the line drawn as four stations left to right (stacked on a phone), then the reviewer's part,
+     what the pages post, the checks and rules, and what is left to finish. Dark first. */
+  :root {
+    --bg: #0B0D11; --surface: #14171D; --raised: #1B1F27; --line: #262B35; --line-soft: #1E222B;
+    --fg: #E9ECF2; --muted: #969EAD; --faint: #626A79;
+    --accent: #7C6CFF; --accent-dim: #211D3D; --on-accent: #FFFFFF;
+    --ok: #3FBF74; --ok-dim: #11271B;
+    --warn: #E6A33C; --warn-dim: #2B2110;
+    --display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --body: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #F2F3F6; --surface: #FFFFFF; --raised: #F6F7FA; --line: #DCE0E8; --line-soft: #E8EBF1;
+      --fg: #11141A; --muted: #5C6475; --faint: #8A93A3;
+      --accent: #5244D6; --accent-dim: #ECEAFD; --on-accent: #FFFFFF;
+      --ok: #1C8B4F; --ok-dim: #E3F3EA;
+      --warn: #96600C; --warn-dim: #FBF1DE;
+      color-scheme: light;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #F2F3F6; --surface: #FFFFFF; --raised: #F6F7FA; --line: #DCE0E8; --line-soft: #E8EBF1;
+    --fg: #11141A; --muted: #5C6475; --faint: #8A93A3;
+    --accent: #5244D6; --accent-dim: #ECEAFD; --on-accent: #FFFFFF;
+    --ok: #1C8B4F; --ok-dim: #E3F3EA;
+    --warn: #96600C; --warn-dim: #FBF1DE;
+    color-scheme: light;
+  }
+
+  body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55;
+         -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding-block: 40px 80px;
+          padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+          display: flex; flex-direction: column; gap: 64px; }
+  h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.015em; }
+  p { margin: 0; }
+  code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .eyebrow { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--faint); }
+  .prose { max-width: 66ch; color: var(--muted); }
+  .prose b { color: var(--fg); font-weight: 600; }
+  section { display: flex; flex-direction: column; gap: 20px; }
+  section > header { display: flex; flex-direction: column; gap: 8px; }
+  h2 { font-size: 1.5rem; font-weight: 700; }
+
+  /* opener */
+  .open { display: flex; flex-direction: column; gap: 16px; }
+  h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.03em; }
+  .lede { font-size: 1.12rem; line-height: 1.55; max-width: 58ch; color: var(--muted); }
+  .lede b { color: var(--fg); font-weight: 600; }
+  .spec { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .spec span { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); background: var(--surface);
+               border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  .spec b { color: var(--fg); font-weight: 500; }
+
+  /* legend + status pills */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend b { font-family: var(--mono); font-weight: 500; color: var(--fg); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+  .dot.built { background: var(--ok); }
+  .dot.todo { border: 1.5px solid var(--muted); width: 7px; height: 7px; }
+  .dot.wait { background: var(--warn); }
+  .pill { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
+          padding: 2px 7px; border-radius: 5px; }
+  .pill.built { background: var(--ok-dim); color: var(--ok); }
+  .pill.todo { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+  .pill.wait { background: var(--warn-dim); color: var(--warn); }
+
+  /* the line */
+  .scroll-x { overflow-x: auto; }
+  .line { display: grid; grid-template-columns: minmax(0,1fr) 26px minmax(0,1fr) 26px minmax(0,1fr) 26px minmax(0,1fr);
+          align-items: stretch; }
+  .arrow { display: grid; place-items: center; color: var(--faint); }
+  .arrow svg { width: 16px; height: 16px; }
+  .phase { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px 14px;
+           display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .phase.human { border-color: var(--accent); }
+  .ph-head { display: flex; flex-direction: column; gap: 3px; }
+  .who { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--faint); }
+  .phase.human .who { color: var(--accent); }
+  .ph-head h3 { font-size: 1.08rem; font-weight: 600; }
+  .needs { display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: var(--warn);
+           background: var(--warn-dim); border-radius: 7px; padding: 6px 9px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .step { position: relative; background: var(--raised); border: 1px solid var(--line-soft); border-radius: 10px;
+          padding: 10px 11px; display: flex; flex-direction: column; gap: 5px; }
+  .step + .step::before { content: ""; position: absolute; left: 19px; top: -13px; width: 1px; height: 12px; background: var(--line); }
+  .st-top { display: flex; align-items: baseline; gap: 8px; }
+  .n { font-family: var(--mono); font-size: 0.72rem; color: var(--faint); min-width: 1.4em; }
+  .st-top b { font-family: var(--display); font-size: 0.92rem; font-weight: 600; line-height: 1.3; }
+  .step p { font-size: 0.79rem; line-height: 1.45; color: var(--muted); }
+  .st-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+  .st-foot code { font-size: 0.7rem; color: var(--faint); }
+  .step.you { background: var(--accent-dim); border-color: var(--accent); }
+  .step.you .st-top b { color: var(--fg); }
+  .step.you .n { color: var(--accent); }
+  .loop { margin-top: 14px; display: flex; align-items: center; gap: 12px; border: 1px dashed var(--line); border-radius: 12px;
+          padding: 11px 14px; font-size: 0.84rem; color: var(--muted); }
+  .loop svg { width: 22px; height: 22px; flex: none; color: var(--faint); }
+  @media (max-width: 900px) {
+    .line { grid-template-columns: minmax(0,1fr); }
+    .arrow { height: 30px; }
+    .arrow svg { transform: rotate(90deg); }
+  }
+
+  /* reviewer */
+  .review { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .does { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .does li { display: flex; gap: 12px; align-items: baseline; color: var(--muted); }
+  .does li b { color: var(--fg); font-weight: 600; }
+  .does .n { color: var(--accent); }
+  kbd { font-family: var(--mono); font-size: 0.72rem; background: var(--raised); border: 1px solid var(--line);
+        border-radius: 4px; padding: 1px 5px; color: var(--fg); }
+  .go { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+        display: flex; flex-direction: column; gap: 12px; }
+  .go p { font-size: 0.86rem; color: var(--muted); }
+  .btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9rem;
+         background: var(--accent); color: var(--on-accent); text-decoration: none; border-radius: 8px; padding: 9px 15px; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .aside { font-size: 0.8rem; color: var(--faint); border-top: 1px solid var(--line-soft); padding-top: 12px; }
+  @media (max-width: 760px) { .review { grid-template-columns: minmax(0,1fr); } }
+
+  /* kinds */
+  .kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .kind { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px; display: flex;
+          flex-direction: column; gap: 4px; }
+  .kind h3 { font-size: 0.98rem; font-weight: 600; }
+  .kind p { font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+  .week { display: flex; flex-direction: column; gap: 8px; }
+  .week .cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 640px; }
+  .week .cells span { font-family: var(--mono); font-size: 0.7rem; text-align: center; padding: 7px 2px; border-radius: 6px;
+                      background: var(--raised); color: var(--muted); border: 1px solid var(--line-soft);
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .week .cap { font-size: 0.8rem; color: var(--faint); }
+  @media (max-width: 860px) { .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kinds .kind:last-child { grid-column: 1 / -1; } }
+
+  /* checks + rules */
+  .checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+  .check { padding: 13px 0; border-top: 1px solid var(--line-soft); display: flex; gap: 11px; }
+  .check svg { width: 15px; height: 15px; flex: none; margin-top: 3px; color: var(--ok); }
+  .check b { display: block; font-family: var(--display); font-weight: 600; font-size: 0.93rem; }
+  .check span { font-size: 0.82rem; color: var(--muted); }
+  @media (max-width: 860px) { .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .checks { grid-template-columns: minmax(0, 1fr); } }
+
+  .rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .rule { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+          display: flex; flex-direction: column; gap: 6px; }
+  .rule .big { font-family: var(--display); font-size: 1.7rem; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+  .rule .big small { font-size: 0.85rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+  .rule p { font-size: 0.82rem; color: var(--muted); }
+  @media (max-width: 860px) { .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .record { font-family: var(--mono); font-size: 0.76rem; color: var(--muted); background: var(--surface);
+            border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; line-height: 1.8; word-break: break-word; }
+  .record i { font-style: normal; color: var(--faint); }
+  .record span + span::before { content: "·"; margin: 0 8px; color: var(--faint); }
+
+  /* where it stands */
+  .stand { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 20px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+           display: flex; flex-direction: column; gap: 12px; }
+  .panel h3 { font-size: 1.02rem; font-weight: 600; }
+  .panel p { font-size: 0.88rem; color: var(--muted); }
+  .needlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .needlist li { padding: 12px 0; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 3px; }
+  .needlist li:first-child { border-top: 0; padding-top: 0; }
+  .needlist .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .needlist b { font-family: var(--display); font-weight: 600; font-size: 0.95rem; }
+  .needlist p { font-size: 0.84rem; }
+  @media (max-width: 760px) { .stand { grid-template-columns: minmax(0, 1fr); } }
+
+  footer { font-size: 0.78rem; color: var(--faint); border-top: 1px solid var(--line-soft); padding-top: 16px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="arr" viewBox="0 0 16 16"><path d="M2 8h10M8.5 4 12.5 8 8.5 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="tick" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="wrap">
+
+  <div class="open">
+    <span class="eyebrow">Pipeline overview</span>
+    <h1>Fan-Page Factory</h1>
+    <p class="lede">Teacher footage goes in unsorted. Finished reels come out for ten teacher pages, every day.
+      The machine sorts, cuts, edits, posts and tracks. <b>People do one job: watch each video and decide whether it goes out.</b></p>
+    <div class="spec">
+      <span><b>10</b> pages</span>
+      <span><b>7</b> posts a week each</span>
+      <span><b>70</b> videos a week</span>
+      <span>about <b>10</b> a day to review</span>
+    </div>
+  </div>
+
+  <section aria-labelledby="h-line">
+    <header>
+      <h2 id="h-line">From archive to posted reel</h2>
+      <p class="prose">Four stations, left to right. Every box runs on its own except one: the review page, where the team decides.</p>
+    </header>
+    <div class="legend">
+      <span><i class="dot built"></i><b>5</b> built</span>
+      <span><i class="dot todo"></i><b>3</b> to build, nothing blocking</span>
+      <span><i class="dot wait"></i><b>4</b> waiting on an input</span>
+    </div>
+
+    <div class="scroll-x">
+      <div class="line">
+
+        <div class="phase">
+          <div class="ph-head"><span class="who">Machine</span><h3>Sort the archive</h3></div>
+          <div class="needs"><i class="dot wait"></i>Needs the footage archive</div>
+          <ol class="steps">
+            <li class="step"><div class="st-top"><span class="n">1</span><b>Find every file</b></div>
+              <p>Lists each video with its length and a fingerprint, so a copy is never counted twice.</p>
+              <div class="st-foot"><code>scan</code><span class="pill built">Built</span></div></li>
+            <li class="step"><div class="st-top"><span class="n">2</span><b>Pull the audio</b></div>
+              <p>One small sound file per video. Everything after this works from the words.</p>
+              <div class="st-foot"><code>audio</code><span class="pill built">Built</span></div></li>
+            <li class="step"><div class="st-top"><span class="n">3</span><b>Write down what was said</b></div>
+              <p>Hindi speech to text, with the time of every word.</p>
+              <div class="st-foot"><code>speech</code><span class="pill built">Built</span></div></li>
+            <li class="step"><div class="st-top"><span class="n">4</span><b>Pick the moments</b></div>
+              <p>AI reads the transcript and marks moments of 8 to 60 seconds, each with a kind and the reason it was picked.</p>
+              <div class="st-foot"><code>moments</code><span class="pill built">Built</span></div></li>
+          </ol>
+        </div>
+
+        <div class="arrow" aria-hidden="true"><svg><use href="#arr"/></svg></div>
+
+        <div class="phase">
+          <div class="ph-head"><span class="who">Machine</span><h3>Make the videos</h3></div>
+          <div class="needs"><i class="dot wait"></i>Needs the editors' kit</div>
+          <ol class="steps">
+            <li class="step"><div class="st-top"><span class="n">5</span><b>Cut</b></div>
+              <p>Trims to the moment, turns the wide lecture shot vertical while keeping the teacher in frame, and evens out the volume.</p>
+              <div class="st-foot"><code>cut</code><span class="pill todo">To build</span></div></li>
+            <li class="step"><div class="st-top"><span class="n">6</span><b>Edit</b></div>
+              <p>Applies a template: music, hook text, effects and colour, built from the editors' own kit.</p>
+              <div class="st-foot"><code>make</code><span class="pill wait">Waiting</span></div></li>
+            <li class="step"><div class="st-top"><span class="n">7</span><b>Render</b></div>
+              <p>Produces the finished vertical video. Follows once the templates exist.</p>
+              <div class="st-foot"><code>render</code><span class="pill wait">Waiting</span></div></li>
+            <li class="step"><div class="st-top"><span class="n">8</span><b>Check</b></div>
+              <p>Nine checks. A video that fails one stops here and never reaches review.</p>
+              <div class="st-foot"><code>gates</code><span class="pill todo">To build</span></div></li>
+          </ol>
+        </div>
+
+        <div class="arrow" aria-hidden="true"><svg><use href="#arr"/></svg></div>
+
+        <div class="phase human">
+          <div class="ph-head"><span class="who">The team</span><h3>Review</h3></div>
+          <div class="needs"><i class="dot wait"></i>Needs the channel list</div>
+          <ol class="steps">
+            <li class="step"><div class="st-top"><span class="n">9</span><b>Line up the week</b></div>
+              <p>Gives each video a page and a posting slot, and keeps each page's mix varied.</p>
+              <div class="st-foot"><code>queue</code><span class="pill todo">To build</span></div></li>
+            <li class="step you"><div class="st-top"><span class="n">10</span><b>Review page</b></div>
+              <p>Watch it, fix the hook text if needed, then approve, send back with a note, or reject.</p>
+              <div class="st-foot"><code>a person</code><span class="pill built">Live</span></div></li>
+          </ol>
+        </div>
+
+        <div class="arrow" aria-hidden="true"><svg><use href="#arr"/></svg></div>
+
+        <div class="phase">
+          <div class="ph-head"><span class="who">Machine</span><h3>Post and learn</h3></div>
+          <div class="needs"><i class="dot wait"></i>Needs account access</div>
+          <ol class="steps">
+            <li class="step"><div class="st-top"><span class="n">11</span><b>Post</b></div>
+              <p>Approved videos go out on Instagram Reels and YouTube Shorts at their slot.</p>
+              <div class="st-foot"><code>publish</code><span class="pill wait">Waiting</span></div></li>
+            <li class="step"><div class="st-top"><span class="n">12</span><b>Track</b></div>
+              <p>Views, watch time and follows for every post, tied back to how that video was made.</p>
+              <div class="st-foot"><code>monitor</code><span class="pill wait">Waiting</span></div></li>
+          </ol>
+        </div>
+
+      </div>
+    </div>
+    <div class="loop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v4a4 4 0 0 1-4 4H5M9 11l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Tracking feeds back to the start: the kinds of moment, templates and tracks that perform get picked more often.</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-review">
+    <header>
+      <span class="eyebrow">The team's part</span>
+      <h2 id="h-review">One page, one decision per video</h2>
+    </header>
+    <div class="review">
+      <div class="prose" style="display:flex;flex-direction:column;gap:14px">
+        <p>Every video that passes the checks lands on the review page. Each card shows the video, where the moment sits in the
+          original footage, and why it was picked. The reviewer:</p>
+        <ol class="does">
+          <li><span class="n mono">1</span><span><b>Watches it</b> in the vertical frame, at a size you can judge.</span></li>
+          <li><span class="n mono">2</span><span><b>Fixes the hook text</b> right on the card, if it reads wrong.</span></li>
+          <li><span class="n mono">3</span><span><b>Decides:</b> Approve, Changes or Reject. <kbd>A</kbd> <kbd>C</kbd> <kbd>R</kbd> on the keyboard, <kbd>J</kbd> <kbd>K</kbd> to move between cards.</span></li>
+          <li><span class="n mono">4</span><span><b>Leaves a note</b> with Changes. The note travels with the video back to the edit.</span></li>
+        </ol>
+        <p>Decisions save the moment they are made, and everyone with access sees the same queue update.</p>
+      </div>
+      <div class="go">
+        <p>It is live now, with one real sample cut from our own footage and two cards marked as examples.</p>
+        <a class="btn" href="https://claude.ai/artifact/DZsVzNWhfEQCoSpBEY7eS2" target="_blank" rel="noopener">Open the review page
+          <svg width="14" height="14" aria-hidden="true"><use href="#arr"/></svg></a>
+        <p class="aside">Posting times come from each page's settings, and the queue fills them. Moving a video to another slot from the review page is not built yet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-kinds">
+    <header>
+      <span class="eyebrow">What the pages post</span>
+      <h2 id="h-kinds">Five kinds of moment</h2>
+      <p class="prose">Each page has a weekly mix, so no page turns into one note. Each page also has its own set of templates and
+        rotates through them; no two pages share a set, so every page keeps its own look.</p>
+    </header>
+    <div class="kinds">
+      <div class="kind"><h3>Motivation</h3><p>The teacher pushing students to keep going.</p></div>
+      <div class="kind"><h3>Funny</h3><p>A line or a reaction that gets a laugh.</p></div>
+      <div class="kind"><h3>Savage</h3><p>A sharp comeback or a blunt truth.</p></div>
+      <div class="kind"><h3>Relatable</h3><p>A student's life, said out loud.</p></div>
+      <div class="kind"><h3>Insight</h3><p>A trick, a shortcut or an idea that clicks.</p></div>
+    </div>
+    <div class="week">
+      <div class="cells" aria-label="Example weekly mix for one page">
+        <span>motivation</span><span>motivation</span><span>funny</span><span>funny</span><span>savage</span><span>relatable</span><span>insight</span>
+      </div>
+      <span class="cap">Example mix for one page, one week. Set per page; the queue orders them.</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-checks">
+    <header>
+      <span class="eyebrow">Before a video reaches review</span>
+      <h2 id="h-checks">Nine checks, and each one stops the video</h2>
+      <p class="prose">A failed check holds the video back; it does not just warn. A check that cannot run says why, and the video waits.</p>
+    </header>
+    <div class="checks">
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Speech</b><span>The teacher's voice is there, and the moment's words are in it.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Face in frame</b><span>The vertical crop keeps the speaking teacher in shot the whole way.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Hook text</b><span>Readable, off the face, and clear of the app's buttons.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Length</b><span>Inside what the platform allows, and never under 8 seconds.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Loudness</b><span>Level with the rest of the feed, with no clipping.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Not a repeat</b><span>This moment has not gone out recently, on this page or any other.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Template rotated</b><span>Never the same look twice in a row on one page.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Music cleared</b><span>The track is licensed for that kind of account.</span></div></div>
+      <div class="check"><svg><use href="#tick"/></svg><div><b>Lineage</b><span>The video can name its moment, template, track and hook.</span></div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-rules">
+    <header>
+      <span class="eyebrow">Keeping ten pages fresh</span>
+      <h2 id="h-rules">The queue's rules</h2>
+    </header>
+    <div class="rules">
+      <div class="rule"><span class="big">Never<small>twice running</small></span><p>The same kind of moment, back to back.</p></div>
+      <div class="rule"><span class="big">8<small>posts</small></span><p>Before the same track can come back.</p></div>
+      <div class="rule"><span class="big">30<small>days</small></span><p>Before the same moment can come back.</p></div>
+      <div class="rule"><span class="big">Every<small>post</small></span><p>The template changes.</p></div>
+    </div>
+    <p class="prose">Every posted video keeps a record of how it was made. That record is how tracking can tell which choices made a video work.</p>
+    <div class="record" aria-label="Example record">
+      <span><i>teacher</i> name</span><span><i>source</i> file @ 00:17</span><span><i>kind</i> insight</span><span><i>template</i> name</span><span><i>track</i> name</span><span><i>hook</i> the on-screen line</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-stand">
+    <header>
+      <span class="eyebrow">Status as of 27 Nov 2026</span>
+      <h2 id="h-stand">Where it stands</h2>
+    </header>
+    <div class="stand">
+      <div class="panel">
+        <h3>Tested so far</h3>
+        <p>The sorting half runs end to end. On our own recorded answer videos, used as stand-in footage, it found the files,
+          pulled the audio, wrote down the speech and picked moments. One was cut by hand into the sample on the review page.</p>
+        <p>Those stand-in videos are scripted answers, so they hold few fan-page moments. How many good moments an hour of real
+          lecture footage gives is the first thing the real archive will tell us.</p>
+        <p><b style="color:var(--fg)">Buildable now, without waiting:</b> the cut, the checks and the queue.</p>
+      </div>
+      <div class="panel">
+        <h3>Needed to finish</h3>
+        <ul class="needlist">
+          <li><div class="hd"><b>Account access</b><span class="pill wait">Start first</span></div>
+            <p>Each Instagram page as a Business or Creator account linked to a Facebook Page. For YouTube, a Google Cloud project:
+              Google allows a new project about six uploads a day and keeps them private until it passes an audit. Ten pages need
+              ten a day, and the audit takes time.</p></li>
+          <li><div class="hd"><b>The footage</b></div>
+            <p>Where it lives: an external drive, the render PC or a Drive folder. It is read where it sits, never copied.</p></li>
+          <li><div class="hd"><b>The editors' kit</b></div>
+            <p>The music, sound effects, overlays, colour presets and fonts the editors reach for. Templates are built from these.</p></li>
+          <li><div class="hd"><b>The channel list</b></div>
+            <p>For each page: the teacher, the handle and the posting time.</p></li>
+          <li><div class="hd"><b>A transcription choice</b></div>
+            <p>The free on-machine option gets the timing right and the Hindi words rough. That is fine for motivation and insight,
+              and weak for funny and savage, where the exact words are the point. A paid service costs about $0.36 per hour of
+              footage; the other route is a larger model on the render PC.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>The full technical spec is <code>fanpages/README.md</code> in the repository.</footer>
+</div>
+
+</body></html>

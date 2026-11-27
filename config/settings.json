@@ -1,0 +1,37 @@
+{
+  "_note": "Shared defaults for every machine. Put this machine's own values (data_dir, footage_roots, machine_name, GPU/CPU speed settings) in config/settings.local.json, which git ignores. See config/settings.local.example.json. Environment variables FANPAGES_<KEY> override both.",
+
+  "data_dir": "data",
+  "footage_roots": ["footage"],
+  "machine_name": "",
+  "video_extensions": [".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".mts", ".m2ts", ".mxf", ".wmv", ".flv", ".3gp", ".ts"],
+
+  "whisper_build": "b5907",
+  "whisper_model": "ggml-large-v3-turbo-q5_0.bin",
+  "whisper_language": "hi",
+  "whisper_prompt": "",
+  "whisper_threads": 0,
+  "whisper_beam": 5,
+  "whisper_fallback": false,
+  "whisper_batch": 24,
+  "chunk_min_s": 12,
+  "chunk_target_s": 22,
+  "chunk_max_s": 28,
+  "keep_audio": false,
+  "claim_stale_min": 30,
+  "worker_rescan_min": 10,
+
+  "line_gap_s": 0.5,
+  "line_max_s": 6,
+
+  "moment_min_s": 8,
+  "moment_max_s": 60,
+  "window_s": 720,
+  "window_overlap_s": 90,
+
+  "llm_backend": "claude-cli",
+  "llm_model": "claude-opus-5-5",
+  "llm_effort": "high",
+  "llm_parallel": 3,
+  "claude_cli": "claude"
+}
