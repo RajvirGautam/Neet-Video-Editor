@@ -24,6 +24,28 @@ too big for the Mac. A dedicated PC will:
 **Google Drive is never changed.** It stays the master copy, so anything deleted locally can be
 fetched again by its Drive file id.
 
+## What the footage turned out to be (checked 27 Nov 2026)
+
+- **The event:** Arivihan's NEETGPT batch launch night in Kota. It was outdoors, with a big LED
+  wall, faculty on stage, and a huge crowd.
+- **The three Drive links hold iPhone clips, not long pro-camera recordings.**
+  - Link 1: 53 clips plus 9 photos. 4K HEVC, **HDR (HLG)**, 30–630 MB each.
+  - Link 2: about 160 clips, 1080p vertical, standard colour (SDR), 5–63 MB each.
+  - Link 3: four subfolders, one per phone (Pritesh, Atul, iPhone 12, iPhone 13 office).
+  - Most clips are 3–40 s long: crowd wides, stage, faculty with the mic, faculty at the
+    barricade taking selfies with students, and some behind-the-scenes footage from before the
+    event.
+- **What this means for the plan:**
+  - Camera sync (C7) matters less: clips are short and come from phones, not cameras
+    recording all evening.
+  - The atmosphere reels and the filler library matter more.
+  - HDR clips must be converted to standard colour (`SDR_FROM_HDR` in `fanpages/montage.py`).
+- **The links are shared as "anyone with the link".** rclone (A4) is still the way to go on the
+  PC. The Mac draft read clips straight from Drive through their download links, fetching only
+  the needed seconds.
+- **The first draft** used `fp montage` (`fanpages/montage.py`) with the plan in
+  `data/montage/plans/kota-mahol-01.json`.
+
 ## What you end up with
 
 | Folder (on the big disk) | What | How long it stays |
@@ -140,6 +162,17 @@ Then put this in `config\settings.local.json`, changing the drive letter if need
   "footage_roots": ["D:/FanPages/footage"]
 }
 ```
+
+### A3b. Copy the two kits (not in git)
+
+Copy both folders from the Mac's `Downloads` to the PC, for example `D:\FanPages\kits\`:
+
+| Folder | Size | What it is |
+|---|---|---|
+| `NEET Assets` | 2.1 GB | Arivihan's official kit: faculty photos (the people gallery's reference photos), brand music, sound effects, transitions, name tags |
+| `Editing pack` | 4.1 GB | The editors' meme and edit kit: sound effects, music beds, light leaks, film overlays, transitions, emoji and skull stickers, animated letters, presets |
+
+Then set `kit_root` in `config/people.json` to the PC's `NEET Assets` path.
 
 ### A4. Google Drive access (read-only)
 

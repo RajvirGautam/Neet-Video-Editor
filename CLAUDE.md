@@ -14,6 +14,7 @@ stations exist as code; the inputs arrive over time. The overview is
 | 5 | Cut (face tracking) | inside `fp render` | `steps/cut.py`, `render/reframe.py` |
 | 6–7 | Edit + render | `fp render <moment> -t <template>`, `fp sample` | `render/engine.py`, `render/graphics.py`, `templates.py` |
 | 8 | Checks | inside every render | `checks.py` |
+| 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `data/montage/plans/` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
 | 10 | Review | `fp review` | `reviewserver.py` |
 | 11 | Post | `fp publish` (dry run), `fp publish --live` | `publish/` |

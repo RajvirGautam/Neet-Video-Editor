@@ -5,6 +5,7 @@
   cut MOMENT                    face tracking for one moment (render does this itself)
   render MOMENT [-t T] [-p P]   one reel: plan → cut → edit → render → checks
   sample [MOMENT]               render one moment with every template, for comparing looks
+  montage PLAN.json             an event-atmosphere reel: clips cut on the beat, a label, music
   queue build|show|render       line up the week per page, then render every planned slot
   review [--host H]             the review page (Approve / Changes / Reject)
   publish [--live] [--loop]     post approved slots (dry run unless --live)
@@ -41,6 +42,9 @@ def add(sub) -> None:
     s = sub.add_parser("sample")
     s.add_argument("moment", nargs="?", help=PLAN_HELP + " (default: the best-scoring one)")
     s.add_argument("-t", "--templates", nargs="*")
+    mo = sub.add_parser("montage", help="render an event-atmosphere montage from a plan file")
+    mo.add_argument("plan", help="plan JSON (see fanpages/montage.py)")
+    mo.add_argument("--force", action="store_true", help="prepare every clip again")
     q = sub.add_parser("queue")
     q.add_argument("action", choices=["build", "show", "render"])
     q.add_argument("--days", type=int, default=7)
@@ -128,6 +132,13 @@ def run(a) -> bool:
                 print_record(engine.render(engine.plan(m, n)))
             except StepError as e:
                 log(f"sample {n}: {e}")
+    elif a.cmd == "montage":
+        from pathlib import Path
+        from . import montage
+        rec = montage.render(Path(a.plan), force=a.force)
+        print(f"\n{rec['file']}\n  {rec['duration']:.1f} s · {len(rec['timeline'])} clips · "
+              f"{rec['measured_out']['lufs']} LUFS · {rec['encoder']}"
+              + (f" · cuts on the beat at {rec['beat']['bpm']} BPM" if rec.get("beat") else ""))
     elif a.cmd == "queue":
         if a.action == "build":
             made = queue.build(days=a.days, only_page=a.page)
