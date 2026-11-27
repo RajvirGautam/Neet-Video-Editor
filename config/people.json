@@ -1,0 +1,417 @@
+{
+ "_note": "Who is who in the footage: names for captions and titles, and reference photos for recognising faculty, mentors and toppers. Photo paths are relative to kit_root (the 'NEET Assets' folder); set kit_root per machine. Edited on the people page.",
+ "kit_root": "/Users/indian/Downloads/NEET Assets",
+ "updated": "2026-11-27T18:00:00+0530",
+ "people": [
+  {
+   "id": "anushka_maam_chemistry",
+   "caption_name": "Anushka Ma'am",
+   "full_name": "",
+   "subject": "Chemistry",
+   "role": "faculty",
+   "title": "CHEMISTRY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/anushka_maam_chemistry/anushka_maam_chemistry_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/anushka_maam_chemistry/anushka_maam_chemistry_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    },
+    {
+     "file": "NEET FACULTIES/Anushka ma'am.png",
+     "kind": "NEET FACULTIES cutout",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "gaurav_sir_physics",
+   "caption_name": "Gaurav Sir",
+   "full_name": "",
+   "subject": "Physics",
+   "role": "faculty",
+   "title": "PHYSICS",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/gaurav_sir_physics/gaurav_sir_physics_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/gaurav_sir_physics/gaurav_sir_physics_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    },
+    {
+     "file": "NEET FACULTIES/Gaurav.png",
+     "kind": "NEET FACULTIES cutout",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "mohit_sir_organic_chemistry",
+   "caption_name": "Mohit Sir",
+   "full_name": "",
+   "subject": "Organic Chemistry",
+   "role": "faculty",
+   "title": "ORGANIC CHEMISTRY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/mohit_sir_organic_chemistry/mohit_sir_organic_chemistry_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/mohit_sir_organic_chemistry/mohit_sir_organic_chemistry_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "poonam_lakhani_maam",
+   "caption_name": "Poonam Lakhani Ma'am",
+   "full_name": "",
+   "subject": "",
+   "role": "faculty",
+   "title": "NEETGPT FACULTY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/poonam_lakhani_maam/poonam_lakhani_maam_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/poonam_lakhani_maam/poonam_lakhani_maam_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    },
+    {
+     "file": "NEET FACULTIES/Poonam.png",
+     "kind": "NEET FACULTIES cutout",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "prince_sir_chemistry",
+   "caption_name": "Prince Sir",
+   "full_name": "",
+   "subject": "Chemistry",
+   "role": "faculty",
+   "title": "INORGANIC CHEMISTRY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/prince_sir_chemistry/prince_sir_chemistry_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/prince_sir_chemistry/prince_sir_chemistry_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    },
+    {
+     "file": "NEET FACULTIES/princee sirrr new.png",
+     "kind": "NEET FACULTIES cutout",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "ritu_maam_biology",
+   "caption_name": "Ritu Ma'am",
+   "full_name": "",
+   "subject": "Biology",
+   "role": "faculty",
+   "title": "BIOLOGY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/ritu_maam_biology/ritu_maam_biology_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/ritu_maam_biology/ritu_maam_biology_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    },
+    {
+     "file": "NEET FACULTIES/Ritu ma'am.png",
+     "kind": "NEET FACULTIES cutout",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "shivani_maam_biology",
+   "caption_name": "Shivani Ma'am",
+   "full_name": "",
+   "subject": "Biology",
+   "role": "faculty",
+   "title": "BIOLOGY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/shivani_maam_biology/shivani_maam_biology_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/shivani_maam_biology/shivani_maam_biology_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "srishti_maam_biology",
+   "caption_name": "Srishti (SS) Ma'am",
+   "full_name": "",
+   "subject": "Biology",
+   "role": "faculty",
+   "title": "BIOLOGY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/srishti_maam_biology/srishti_maam_biology_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/srishti_maam_biology/srishti_maam_biology_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "suryabhan_sir_physics",
+   "caption_name": "Suryabhan Sir",
+   "full_name": "",
+   "subject": "Physics",
+   "role": "faculty",
+   "title": "PHYSICS",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/suryabhan_sir_physics/suryabhan_sir_physics_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/suryabhan_sir_physics/suryabhan_sir_physics_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "thakur_sir_zoology",
+   "caption_name": "The Thakur Sir",
+   "full_name": "",
+   "subject": "Zoology",
+   "role": "faculty",
+   "title": "ZOOLOGY",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/thakur_sir_zoology/thakur_sir_zoology_original_photo.png",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Faculty/thakur_sir_zoology/thakur_sir_zoology_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "mahesh_kumar_air1",
+   "caption_name": "Mahesh Kumar",
+   "full_name": "",
+   "subject": "",
+   "role": "mentor",
+   "title": "AIR 1 · NEET 2025",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Mentor/mahesh_kumar_air1/mahesh_kumar_air1_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Mentor/mahesh_kumar_air1/mahesh_kumar_air1_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    },
+    {
+     "file": "AIR 1234/MAHESH KUMAR AIR 1.png",
+     "kind": "AIR card",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "ritesh_singh_chandel_founder",
+   "caption_name": "Ritesh Singh Chandel",
+   "full_name": "",
+   "subject": "",
+   "role": "leadership",
+   "title": "FOUNDER & CEO, ARIVIHAN",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Leadership/ritesh_singh_chandel_founder/ritesh_singh_chandel_founder_original_photo.jpg",
+     "kind": "original photo",
+     "faces": 1
+    },
+    {
+     "file": "NEETGPT_Asset_Pack/NEETGPT_Asset_Pack/02_People/Leadership/ritesh_singh_chandel_founder/ritesh_singh_chandel_founder_portrait_black.jpg",
+     "kind": "kit portrait (AI re-shoot)",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "topper_krishang_joshi",
+   "caption_name": "Krishang Joshi",
+   "full_name": "Krishang Joshi",
+   "subject": "",
+   "role": "topper",
+   "title": "AIR 3",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "AIR 1234/KRISHANG JOSHI AIR 3.png",
+     "kind": "AIR card",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "topper_mrinal_koshore_jha",
+   "caption_name": "Mrinal Koshore Jha",
+   "full_name": "Mrinal Koshore Jha",
+   "subject": "",
+   "role": "topper",
+   "title": "AIR 4",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "AIR 1234/MRINAL KOSHORE JHA AIR 4.png",
+     "kind": "AIR card",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "topper_uplakshya_goyal",
+   "caption_name": "Uplakshya Goyal",
+   "full_name": "Uplakshya Goyal",
+   "subject": "",
+   "role": "topper",
+   "title": "AIR 3 · NEET 2026",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "AIR 1234/UPLAKSHYA GOYAL AIR 3 2026.png",
+     "kind": "AIR card",
+     "faces": 1
+    }
+   ]
+  },
+  {
+   "id": "topper_utkarsh_awadhiya",
+   "caption_name": "Utkarsh Awadhiya",
+   "full_name": "Utkarsh Awadhiya",
+   "subject": "",
+   "role": "topper",
+   "title": "AIR 2",
+   "aliases": [],
+   "fan_group": "",
+   "face_match": true,
+   "reviewed": true,
+   "notes": "",
+   "photos": [
+    {
+     "file": "AIR 1234/UTKARSH AWADHIYA AIR 2.png",
+     "kind": "AIR card",
+     "faces": 1
+    }
+   ]
+  }
+ ]
+}

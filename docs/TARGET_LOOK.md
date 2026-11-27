@@ -156,8 +156,8 @@ Apple's emoji font can't be redistributed. Use Noto Color Emoji or Twemoji as im
 
 # The second kind: event-atmosphere ("mahol") reels
 
-Two reference reels about a PW event in Kota. It may be the same event the Drive footage comes
-from.
+Two reference reels from another brand (PW), about its own event in Kota. They show how reels
+from a Kota event get cut. Our footage is from Arivihan's event.
 
 | | Event Night at KOTA PhysicsWallah | PW Aagaz Event Kota 🔥 Online Famous Faculty Live 😱 Full Reality |
 |---|---|---|

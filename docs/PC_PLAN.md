@@ -193,8 +193,7 @@ In the repo folder, run `claude` and say: **"Read docs/PC_PLAN.md and start Phas
 ### A8. What Claude will ask you for
 
 - The three Drive links (A4).
-- **Which event this is.** The reference reels show "PW Aagaz" in Kota. Is the footage from that
-  event?
+- **Which event this is:** its name and dates.
 - **What was filmed:** pro cameras only, or phone and handheld footage too?
 - **The run-of-show for each event day:**
   - the date;
@@ -352,6 +351,26 @@ New settings go in `config/settings.json` with a `_note`.
 - **Run-of-show** lives in `config/events/<event>.json`: time ranges mapped to a teacher and a
   segment (talk, Q&A, entry, games…). You provide it, or Claude drafts it from the transcript for
   you to fix.
+
+### C7b. Who is on screen (faculty recognition)
+
+- **The gallery is `config/people.json`,** built and checked on the people page from Arivihan's
+  official NEET kit (`NEET Assets/`). It holds faculty, mentors and toppers with:
+  - the name to show on screen;
+  - subject and title;
+  - what students also call them;
+  - their fan group name;
+  - reference photos.
+  Photo paths are relative to `kit_root`; set `kit_root` per machine. On the PC, copy the
+  `NEET Assets` folder over and point `kit_root` at it.
+- **Matching.** Compute a face embedding for each reference photo of a person with
+  `face_match: true` (OpenCV's SFace model, which pairs with YuNet). Compare faces in each
+  segment's frames against these and record `people: [{id, confidence}]` per segment.
+- **Name the teacher in Claude's prompts.** Matches go into the labelling and moment prompts, so
+  Claude knows who is speaking or on screen and uses the right name in captions and titles. This
+  also fills in the run-of-show automatically; the user corrects it rather than writing it.
+- **Only gallery people are identified.** Audience faces are compared and then discarded: no
+  embeddings or identities of students are stored.
 
 ### C8. Moments on the event timeline (extend `steps/moments.py`)
 
