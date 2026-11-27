@@ -19,6 +19,17 @@ stations exist as code; the inputs arrive over time. The overview is
 | 11 | Post | `fp publish` (dry run), `fp publish --live` | `publish/` |
 | 12 | Track | `fp track`, `fp track --report` | `track.py` |
 
+## The footage PC and the Kota event
+
+- **The footage:** three Google Drive links, mostly a multi-camera event in Kota.
+- **Where it's processed:** a dedicated PC. It downloads the footage, analyses it, keeps the usable
+  clips and filler, and deletes the local raw copies.
+- **The plan** (setup, build list, phases, rules) is in `docs/PC_PLAN.md`. On the PC, read it first.
+- **The target look and voice** are in `docs/TARGET_LOOK.md`. Read it before writing prompts,
+  titles or templates.
+- **Google Drive is read-only.** Never change or delete anything there.
+- **Local raw files** are deleted only through `fp prune`, after verification.
+
 ## When the user hands something over
 
 ### Raw footage
@@ -81,7 +92,8 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
 
 - **Publishing is outward-facing.** `fp publish` is a dry run; only run `--live` when the
   user has said to post. Only approved slots go out.
-- **Be gentle with the machine.** These laptops run other heavy sessions (arts-reels).
+- **Be gentle with the machine.** These laptops run other heavy sessions (arts-reels). The
+  dedicated footage PC is the exception: see `docs/PC_PLAN.md`.
   - Every render and face-tracking job already runs at low priority.
   - Run tests on 8–10 s slices, one at a time.
   - Use the hardware encoder (VideoToolbox, NVENC), which `encoders.py` picks.

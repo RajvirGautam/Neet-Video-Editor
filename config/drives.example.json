@@ -1,0 +1,9 @@
+{
+  "_note": "Copy to config/drives.local.json on the footage PC (git-ignored). One entry per Google Drive link. The folder id is the part of the link after /folders/. The rclone remote must be read-only (scope drive.readonly); see docs/PC_PLAN.md § A4.",
+  "remote": "gdrive",
+  "drives": [
+    {"name": "kota-1", "link": "https://drive.google.com/drive/folders/<folder id>", "event": "kota-event", "notes": "what is in it, if you know (days, cameras)"},
+    {"name": "kota-2", "link": "https://drive.google.com/drive/folders/<folder id>", "event": "kota-event", "notes": ""},
+    {"name": "other-1", "link": "https://drive.google.com/drive/folders/<folder id>", "event": "", "notes": ""}
+  ]
+}

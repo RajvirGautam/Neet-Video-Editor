@@ -60,3 +60,7 @@ config/settings.local.json
 !assets/**
 assets/_local/
 assets/**/.DS_Store
+
+# ── Footage PC: Drive links and reference reels stay local ──
+config/drives.local.json
+references/

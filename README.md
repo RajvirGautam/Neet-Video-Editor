@@ -11,6 +11,9 @@ What they still need from you: the footage, the editors' kit (`assets/`), refere
 for the looks, the channel list and account access. The technical spec is
 [fanpages/README.md](fanpages/README.md); notes for Claude sessions are in [CLAUDE.md](CLAUDE.md).
 
+**The Kota event footage** is processed on a dedicated PC. Setup, plan and rules are in
+[docs/PC_PLAN.md](docs/PC_PLAN.md). The target look is in [docs/TARGET_LOOK.md](docs/TARGET_LOOK.md).
+
 ## Set up a machine (once)
 
 Works on **Windows, macOS and Linux**. Clone the repo, then:
