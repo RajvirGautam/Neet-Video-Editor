@@ -7,6 +7,7 @@
   sample [MOMENT]               render one moment with every template, for comparing looks
   montage PLAN.json             an event-atmosphere reel: clips cut on the beat, a label, music
   people [--kit DIR]            who is who: names and reference photos (config/people.json), on a local page
+  sort [--labels|--page|--status]  sort the footage into data/library/ (proxies, sheets, faces, labels)
   queue build|show|render       line up the week per page, then render every planned slot
   review [--host H]             the review page (Approve / Changes / Reject)
   publish [--live] [--loop]     post approved slots (dry run unless --live)
@@ -43,6 +44,14 @@ def add(sub) -> None:
     s = sub.add_parser("sample")
     s.add_argument("moment", nargs="?", help=PLAN_HELP + " (default: the best-scoring one)")
     s.add_argument("-t", "--templates", nargs="*")
+    so = sub.add_parser("sort", help="sort the footage: download, analyse and file every clip, then delete the raw")
+    so.add_argument("--labels", action="store_true", help="have Claude label the contact sheets")
+    so.add_argument("--page", action="store_true", help="rebuild the index, folders and library.html")
+    so.add_argument("--status", action="store_true")
+    so.add_argument("--limit", type=int)
+    so.add_argument("--only", nargs="*", help="clip ids or path fragments (for tests)")
+    so.add_argument("--batch", type=int, default=6, help="clips per labelling call")
+    so.add_argument("--retry-failed", action="store_true")
     pe = sub.add_parser("people", help="check and edit who is who (names + reference photos)")
     pe.add_argument("--kit", help="the NEET Assets folder (default: kits.neet_assets in settings)")
     pe.add_argument("--port", type=int, default=8791)
@@ -137,6 +146,19 @@ def run(a) -> bool:
                 print_record(engine.render(engine.plan(m, n)))
             except StepError as e:
                 log(f"sample {n}: {e}")
+    elif a.cmd == "sort":
+        from . import library
+        if a.status:
+            print(library.status())
+        elif a.labels:
+            print(library.label(a.batch, a.limit))
+            library.index()
+        elif a.page:
+            print(f"{len(library.index())} clips in {library.LIB / 'library.html'}")
+        else:
+            print(library.run(a.limit, a.retry_failed, a.only))
+            library.index()
+            print(library.status())
     elif a.cmd == "people":
         from . import people
         people.serve(a.kit, a.port, not a.no_browser)

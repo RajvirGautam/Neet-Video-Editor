@@ -52,6 +52,9 @@
   "kits": {"neet_assets": "~/Downloads/NEET Assets", "editing_pack": "~/Downloads/Editing pack"},
   "_kits_note": "Where the two kits (not in git) live on this machine. Plans write {neet_assets}/... or {editing_pack}/...; set the PC's paths in settings.local.json.",
 
+  "sort_reserve_gb": 1.5,
+  "sort_safe_to_clear": [],
+
   "repeat_days": 30,
   "track_gap_posts": 8,
   "max_len_s": {"instagram": 180, "youtube": 180},
