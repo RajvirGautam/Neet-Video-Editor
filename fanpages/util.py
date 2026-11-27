@@ -15,7 +15,18 @@ def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", file=sys.stderr, flush=True)
 
 
-def run(cmd: list, what: str, **kw) -> subprocess.CompletedProcess:
+def low_priority() -> dict:
+    """subprocess kwargs that run a heavy job (render, face tracking) below normal priority, so the
+    machine stays usable and other work (another session, a call) is not starved."""
+    import os
+    if os.name == "nt":
+        return {"creationflags": 0x00004000}               # BELOW_NORMAL_PRIORITY_CLASS
+    return {"preexec_fn": lambda: os.nice(10)}
+
+
+def run(cmd: list, what: str, low: bool = False, **kw) -> subprocess.CompletedProcess:
+    if low:
+        kw = {**low_priority(), **kw}
     r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True,
                        encoding="utf-8", errors="replace", **kw)
     if r.returncode:

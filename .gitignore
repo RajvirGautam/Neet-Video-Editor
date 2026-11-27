@@ -52,3 +52,11 @@ __pycache__/
 .env
 .env.*
 config/settings.local.json
+
+# ── assets/ is the editors' kit (music, SFX, overlays, fonts, LUTs, templates) ──
+# Tracked, so every machine that clones the repo has the same kit. The pre-commit hook in
+# .githooks/ blocks single files over 95 MB (GitHub's hard limit is 100 MB) and huge commits.
+# Put anything too big for git in assets/_local/ (ignored) and copy it to each machine by hand.
+!assets/**
+assets/_local/
+assets/**/.DS_Store

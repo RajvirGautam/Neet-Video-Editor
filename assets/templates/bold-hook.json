@@ -1,0 +1,16 @@
+{
+  "description": "Full-frame teacher, yellow box hook, big word-by-word captions. The all-rounder.",
+  "kinds": [],
+  "layout": {"mode": "fill", "zoom": 1.0, "face_y": 0.40},
+  "grade": {"contrast": 1.06, "saturation": 1.08},
+  "hook": {"start": 0, "end": 3.2, "y": 0.13, "anim": "pop",
+           "style": {"font": "fonts/_default/Anton-Regular.ttf", "size": 92, "box": "#FFD400", "fill": "#111111",
+                     "stroke_width": 0, "shadow": null, "uppercase": true}},
+  "captions": {"y": 0.72, "max_words": 3,
+               "style": {"font": "fonts/_default/Hind-Bold.ttf", "size": 78, "stroke_width": 8},
+               "active": {"fill": "#FFD400"}},
+  "music": {"asset": "music/hype", "gain_db": -17},
+  "sfx": [{"asset": "sfx/whoosh", "at": "start", "gain_db": -8},
+          {"asset": "sfx/pop", "at": "hook_end", "gain_db": -10}],
+  "overlays": [{"asset": "overlays/emoji", "at": "hook_end", "dur": 1.4, "x": 0.82, "y": 0.30, "width": 0.20, "anim": "pop"}]
+}

@@ -33,5 +33,27 @@
   "llm_model": "claude-opus-5-5",
   "llm_effort": "high",
   "llm_parallel": 3,
-  "claude_cli": "claude"
+  "claude_cli": "claude",
+
+  "cut_sample_fps": 3,
+  "face_min_ratio": 0.8,
+
+  "render_encoder": "auto",
+  "render_bitrate": "8M",
+  "render_maxrate": "12M",
+  "render_preset": "medium",
+  "render_crf": 20,
+  "render_threads": 0,
+  "loudness_lufs": -14,
+  "true_peak_db": -1.5,
+  "loudness_tolerance": 1.5,
+  "safe_zones": [[0.0, 0.0, 1.0, 0.10], [0.0, 0.82, 1.0, 1.0], [0.86, 0.45, 1.0, 0.86]],
+
+  "repeat_days": 30,
+  "track_gap_posts": 8,
+  "max_len_s": {"instagram": 180, "youtube": 180},
+
+  "instagram_graph_version": "v23.0",
+  "youtube_client_secret": "",
+  "publish_every_min": 5
 }

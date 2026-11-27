@@ -1,0 +1,16 @@
+#!/bin/sh
+# Size guard for the editors' kit (and anything else): GitHub rejects files over 100 MB and
+# pushes over 2 GB. Enabled by setup (git config core.hooksPath .githooks). Bypass: --no-verify.
+limit=$((95 * 1024 * 1024)); warn=$((25 * 1024 * 1024)); total=0; bad=0
+IFS='
+'
+for f in $(git -c core.quotePath=false diff --cached --name-only --diff-filter=AM); do
+  [ -f "$f" ] || continue
+  case "$f" in footage/*|data/*) echo "pre-commit: refusing $f (raw footage and pipeline data never go in git)"; bad=1; continue;; esac
+  s=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+  total=$((total + s))
+  if [ "$s" -gt "$limit" ]; then echo "pre-commit: $f is $((s / 1048576)) MB, over GitHub's limit. Compress it, or move it to assets/_local/."; bad=1
+  elif [ "$s" -gt "$warn" ]; then echo "pre-commit: note, $f is $((s / 1048576)) MB"; fi
+done
+if [ "$total" -gt $((1536 * 1024 * 1024)) ]; then echo "pre-commit: this commit adds $((total / 1048576)) MB; split it into smaller commits (GitHub refuses pushes over 2 GB)."; bad=1; fi
+exit $bad

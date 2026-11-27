@@ -16,6 +16,10 @@
   preview ID...           cut quick 720p previews of moments into data/previews/
   report                  rebuild data/moments.json and data/review.html
 
+Making and posting (see fanpages/cli_make.py):
+  assets scan|list|check · templates · cut · render · sample · queue build|show|render
+  review · publish [--live] · auth youtube|instagram · track
+
 REF is a source id (or its first few characters), part of a file name, or part of a path.
 --force redoes a step even if its output exists. --retry-failed retries sources whose last attempt failed.
 """
@@ -284,6 +288,39 @@ def cmd_doctor(a) -> None:
         print(f"  ..   moments AI: Anthropic API / {config.get('llm_model')}, key "
               f"{'set' if os.environ.get('ANTHROPIC_API_KEY') else 'NOT set'}")
     print(f"  ..   kinds: {', '.join(config.kind_names())}")
+    # making and posting
+    from PIL import features
+    from . import assets, pages as pg, templates as tp
+    from .render import encoders
+    from .steps.cut import yunet_path
+    check("Devanagari shaping (Pillow raqm)", lambda: "yes" if features.check("raqm") else
+          (_ for _ in ()).throw(RuntimeError("no raqm: Hindi captions would render broken; reinstall Pillow from a wheel")))
+    check("render encoder", lambda: encoders.choose())
+    print(f"  ..   face model: {yunet_path(download=False) or 'not downloaded (Haar fallback); run setup'}")
+    try:
+        cat = assets.catalog()
+        kinds = {}
+        for x in cat.values():
+            kinds[x["kind"]] = kinds.get(x["kind"], 0) + 1
+        print(f"  ..   kit: " + (", ".join(f"{k} {v}" for k, v in sorted(kinds.items())) or "empty"))
+        ready = [n for n in tp.names() if not tp.blocking(tp.load(n))]
+        print(f"  ..   templates: {len(ready)}/{len(tp.names())} ready")
+    except Exception as e:
+        print(f"  ..   kit: {e}")
+    try:
+        from .publish import creds, instagram
+        for page in pg.all_pages():
+            have = [pl for pl in pg.platforms(page) if creds.path(page["id"], pl).exists()]
+            miss = [pl for pl in pg.platforms(page) if pl not in have]
+            extra = ""
+            if "instagram" in have:
+                left = instagram.token_days_left(page["id"])
+                if left is not None and left < 10:
+                    extra = f" · Instagram token expires in {left:.0f} days"
+            print(f"  {'ok' if not miss else '..'}   page {page['id']}: posting set up for {', '.join(have) or 'nothing'}"
+                  + (f"; not yet: {', '.join(miss)} (fp auth)" if miss else "") + extra)
+    except StepError as e:
+        print(f"  ..   channel list: {str(e)[:90]}")
     if a.bench is not None and ok:
         try:
             bench(a.bench or None)
@@ -305,6 +342,13 @@ def cmd_worker(a) -> None:
             log("worker pass: " + ", ".join(f"{k} {v}" for k, v in tally.items()))
         if "moments" in units:
             review.rebuild()
+        if a.with_render:
+            from . import cli_make
+            import argparse as _ap
+            try:
+                cli_make.run(_ap.Namespace(cmd="queue", action="render", page=None, force=False, days=7))
+            except StepError as e:
+                log(f"worker: render pass: {e}")
         if not a.loop:
             break
         if not tally.get("done"):
@@ -328,6 +372,7 @@ def main(argv=None) -> None:
     w = sub.add_parser("worker")
     w.add_argument("--loop", action="store_true")
     w.add_argument("--with-moments", action="store_true")
+    w.add_argument("--with-render", action="store_true", help="also render planned queue slots")
     w.add_argument("--retry-failed", action="store_true")
     r = sub.add_parser("run")
     r.add_argument("refs", nargs="*")
@@ -351,6 +396,8 @@ def main(argv=None) -> None:
     pv = sub.add_parser("preview")
     pv.add_argument("ids", nargs="+")
     sub.add_parser("report")
+    from . import cli_make
+    cli_make.add(sub)
     a = p.parse_args(argv)
 
     config.DATA.mkdir(parents=True, exist_ok=True)
@@ -388,6 +435,8 @@ def main(argv=None) -> None:
             cmd_preview(a)
         elif a.cmd == "report":
             review.rebuild()
+        elif not cli_make.run(a):
+            p.error(f"unknown command {a.cmd}")
     except KeyboardInterrupt:
         log("stopped")
         sys.exit(130)

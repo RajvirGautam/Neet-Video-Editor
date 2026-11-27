@@ -1,0 +1,13 @@
+{
+  "description": "Minimal: white outlined hook, no box, clean captions, thin progress bar. For relatable and calm moments.",
+  "kinds": ["relatable", "motivation", "insight"],
+  "layout": {"mode": "fill", "zoom": 1.05, "face_y": 0.38},
+  "hook": {"start": 0, "end": 3.0, "y": 0.13, "anim": "fade",
+           "style": {"font": "fonts/_default/Poppins-ExtraBold.ttf", "size": 80, "box": null, "fill": "#FFFFFF",
+                     "stroke": "#000000", "stroke_width": 6, "shadow": "#000000AA"}},
+  "captions": {"y": 0.73, "max_words": 4, "anim": null,
+               "style": {"font": "fonts/_default/Hind-SemiBold.ttf", "size": 64, "stroke_width": 6},
+               "active": {"fill": "#FFFFFF"}},
+  "progress": {"enabled": true, "color": "#FFFFFF", "height": 6, "y": 0.0},
+  "music": {"asset": "music/chill", "gain_db": -20}
+}

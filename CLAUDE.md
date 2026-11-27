@@ -1,0 +1,93 @@
+# Fan-Page Factory: working notes for Claude
+
+The pipeline turns raw NEET-teacher footage into reels for about ten fan pages. All twelve
+stations exist as code; the inputs arrive over time. The overview is
+`Fan-Page Factory.html`; the technical spec is `fanpages/README.md`. Commands are run as
+`./fp …` (or `fp.bat …` on Windows, or `.venv/bin/python -m fanpages …`).
+
+## Stations and commands
+
+| # | Station | Command | Code |
+|---|---|---|---|
+| 1–3 | Scan, audio, speech | `fp worker` / `fp run` | `steps/scan.py`, `audio.py`, `speech.py` |
+| 4 | Moments | `fp moments` | `steps/moments.py`, `config/prompts/moments.md`, `config/kinds.json` |
+| 5 | Cut (face tracking) | inside `fp render` | `steps/cut.py`, `render/reframe.py` |
+| 6–7 | Edit + render | `fp render <moment> -t <template>`, `fp sample` | `render/engine.py`, `render/graphics.py`, `templates.py` |
+| 8 | Checks | inside every render | `checks.py` |
+| 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
+| 10 | Review | `fp review` | `reviewserver.py` |
+| 11 | Post | `fp publish` (dry run), `fp publish --live` | `publish/` |
+| 12 | Track | `fp track`, `fp track --report` | `track.py` |
+
+## When the user hands something over
+
+### Raw footage
+
+1. It goes in `footage/<TeacherName>/…`, or a path added to `footage_roots`.
+2. Run `fp worker` (transcribe), then `fp moments`.
+3. Check the picks in `data/review.html` and `fp list`.
+4. Footage is git-ignored. Never commit it.
+
+**Test footage: 3–4 minutes at most** (the user's rule).
+
+### The editors' kit (music, SFX, overlays, fonts, LUTs)
+
+1. Sort it into `assets/<kind>/<category>/`. The folder is the category (see `assets/README.md`).
+   - **Music folders by mood:** `emotional`, `hype`, `funny`, `chill`, and so on. Listen to the
+     tracks, or read their names and loudness, and file each one.
+2. Licences go in sidecar `.json` files or `assets/licenses.json`. Without `cleared`, the
+   music check waits; ask the user what each source allows.
+3. Run `fp assets scan`, then `fp assets check`, for files over 95 MB, which go in `assets/_local/`.
+4. Run `fp templates` to see what each template still lacks.
+
+### Reference reels (the look the pages want)
+
+1. Study them: hook style (font, box, colour, position, how long it stays), caption style
+   (words at a time, highlight colour, position), zooms and cuts, stickers, music energy,
+   colour grade, pacing.
+2. Write a template per look in `assets/templates/<name>.json`. Use `"extends": "<base>"`
+   for variations, so each page gets its own set (pages must not share a set).
+3. Render `fp sample <moment> -t <name>` on a short moment. Pull frames with
+   `ffmpeg -vf select=…,tile` and look at them before showing the user.
+4. Fonts the references use: find an OFL/free equivalent, put it in `assets/fonts/`, and
+   reference it by path.
+
+### The channel list
+
+Copy `config/pages.example.json` to `config/pages.json`. Each page needs:
+- teacher, handle, post times and timezone;
+- `weekly_mix`;
+- its own `templates` set;
+- music category per kind;
+- platform ids.
+
+Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them in the repo.
+
+### Account access
+
+**YouTube**
+1. Create a Google Cloud project with the YouTube Data API v3.
+2. Create a Desktop OAuth client and save its JSON to `<tools folder>/credentials/youtube_client_secret.json`.
+3. Run `fp auth youtube --page <id>`.
+4. New projects are capped at about 6 uploads a day and stay private until Google's audit.
+
+**Instagram**
+1. The account must be Business or Creator, linked to a Facebook Page, with a Meta app that
+   has `instagram_content_publish`.
+2. Run `fp auth instagram --page <id> --token <long-lived> --ig-user-id <id>`.
+3. Tokens last about 60 days.
+
+## Rules that are easy to break
+
+- **Publishing is outward-facing.** `fp publish` is a dry run; only run `--live` when the
+  user has said to post. Only approved slots go out.
+- **Be gentle with the machine.** These laptops run other heavy sessions (arts-reels).
+  - Every render and face-tracking job already runs at low priority.
+  - Run tests on 8–10 s slices, one at a time.
+  - Use the hardware encoder (VideoToolbox, NVENC), which `encoders.py` picks.
+- **No ffmpeg text.** The Homebrew ffmpeg has no drawtext or libass. All text is drawn with
+  Pillow (`render/graphics.py`), which shapes Devanagari through raqm.
+- **The repo is code only.** `.githooks/pre-commit` blocks files over 95 MB and anything in
+  `footage/` or `data/`.
+- **Whisper:** large-v3-turbo with no temperature fallback (`-nf`), about 3× faster with the
+  same text. Pieces are 12–28 s, cut at quiet points. Don't decode whole files; they drift.

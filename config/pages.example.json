@@ -1,0 +1,26 @@
+{
+  "_note": "Copy to config/pages.json (tracked, shared by every machine). One entry per fan page. Ids and handles only — tokens never go here (they live in each machine's tools folder, see `fp auth`).",
+  "pages": [
+    {
+      "id": "page-bio-1",
+      "name": "Biology fan page 1",
+      "teacher": "BioTeacher",
+      "handle": "@example.bio.fanpage",
+      "post_times": ["18:30"],
+      "timezone": "Asia/Kolkata",
+      "weekly_mix": ["motivation", "motivation", "funny", "funny", "savage", "relatable", "insight"],
+      "templates": ["bold-hook", "card-insight", "clean-captions"],
+      "music": {
+        "motivation": "music/emotional",
+        "funny": "music/funny",
+        "savage": "music/hype",
+        "relatable": "music/chill",
+        "insight": "music/chill"
+      },
+      "platforms": {
+        "instagram": {"enabled": true, "ig_user_id": "", "account_type": "business"},
+        "youtube": {"enabled": true, "channel_id": "", "privacy": "public"}
+      }
+    }
+  ]
+}

@@ -3,11 +3,13 @@
 Raw teacher footage in, finished reels out for the NEET teacher fan pages. The overview of
 the whole line (sort → make → review → post) is in [Fan-Page Factory.html](Fan-Page%20Factory.html).
 
-**Built so far: the sorting half.** Find every video → pull the audio → transcribe the
-Hindi/Hinglish speech with word times → AI picks moments of 8–60 s, each with a kind
-(motivation, funny, savage, relatable, insight), a hook and the reason it was picked. Cut,
-edit, render, review queue and posting come next. The technical spec is
-[fanpages/README.md](fanpages/README.md).
+**All twelve stations are built.** Scan → audio → transcribe (Hindi/Hinglish, word times) →
+AI picks moments (motivation, funny, savage, relatable, insight) → cut (face-tracked 9:16)
+→ edit + render from templates (hook, captions, stickers, music, SFX, grade) → nine checks →
+weekly queue per page → review page → post to Instagram Reels and YouTube Shorts → track.
+What they still need from you: the footage, the editors' kit (`assets/`), reference reels
+for the looks, the channel list and account access. The technical spec is
+[fanpages/README.md](fanpages/README.md); notes for Claude sessions are in [CLAUDE.md](CLAUDE.md).
 
 ## Set up a machine (once)
 
@@ -44,6 +46,30 @@ fp doctor --bench          (Windows)
    source file. Or use `fp list --kind savage --min-score 7`.
 
 `fp run` does steps 1–4 in one go on this machine. `fp status` shows where everything stands.
+
+## Making reels
+
+| Step | Command |
+|---|---|
+| Take in the editors' kit (see [assets/README.md](assets/README.md)) | `fp assets scan` |
+| See which looks are ready | `fp templates` |
+| One reel from one moment | `fp render <moment id> -t bold-hook` |
+| The best moment in every look, side by side | `fp sample` |
+| Line up the week for every page (needs `config/pages.json`) | `fp queue build` |
+| Render every planned slot, run the nine checks | `fp queue render` |
+| Watch and decide: Approve / Changes / Reject (A C R, J K) | `fp review` |
+| Show what would be posted (dry run) | `fp publish` |
+| Post approved reels at their slots (one machine) | `fp publish --live --loop` |
+| Pull views and likes back; averages by kind, template and track | `fp track` |
+
+Connect each page once per posting machine:
+- `fp auth youtube --page <id>` (browser sign-in);
+- `fp auth instagram --page <id> --token … --ig-user-id …`.
+
+Tokens stay in that machine's tools folder, never in git.
+
+Renders use the machine's hardware encoder (VideoToolbox on Mac, NVENC on NVIDIA) and run
+at low priority, so they don't starve other work on the machine.
 
 ## Several machines, one archive
 

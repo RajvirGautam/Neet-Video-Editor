@@ -287,11 +287,27 @@ def setup() -> dict:
         log(f"whisper.cpp: testing {variant} build ({exe})")
         ok, info = smoke_test(exe, model)
         if ok:
-            rec = {"whisper_cli": str(exe), "variant": variant, "device": info, "model": str(model),
+            rec = {**(read_json(TOOLS_FILE, {}) or {}),
+                   "whisper_cli": str(exe), "variant": variant, "device": info, "model": str(model),
                    "build": config.get("whisper_build"), "machine": config.machine(),
                    "platform": config.platform_tag()}
             write_json(TOOLS_FILE, rec)
             log(f"whisper.cpp: using {variant} (device: {info})")
-            return rec
+            setup_making()
+            return read_json(TOOLS_FILE, rec)
         log(f"whisper.cpp: {variant} build failed its test:\n{info}")
     raise StepError("no whisper.cpp build ran on this machine; see the errors above")
+
+
+def setup_making() -> None:
+    """The parts the cut/edit/render stations need: face model, encoder, git size guard, kit index."""
+    from .render import encoders
+    from .steps.cut import yunet_path
+    from . import assets
+    p = yunet_path()
+    log(f"face model: {p or 'not downloaded; the Haar cascade bundled with OpenCV will be used'}")
+    log(f"render encoder: {encoders.choose(force=True)}")
+    if (config.REPO / ".git").exists() and shutil.which("git"):
+        subprocess.run(["git", "-C", str(config.REPO), "config", "core.hooksPath", ".githooks"], check=False)
+        log("git: size guard on (.githooks/pre-commit)")
+    assets.scan()

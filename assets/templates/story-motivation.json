@@ -1,0 +1,15 @@
+{
+  "description": "Warm grade, slow push-in, soft hook, emotional music swelling under the voice. For motivation.",
+  "kinds": ["motivation"],
+  "layout": {"mode": "fill", "zoom": 1.0, "face_y": 0.38},
+  "grade": {"contrast": 1.05, "saturation": 0.95, "brightness": 0.01, "gamma": 1.02, "vignette": true},
+  "zooms": [{"at": "start", "scale": 1.08, "ramp": 6.0, "hold": 60}],
+  "hook": {"start": 0.2, "end": 3.6, "y": 0.13, "anim": "fade",
+           "style": {"font": "fonts/_default/Poppins-ExtraBold.ttf", "size": 78, "box": "#000000B3", "fill": "#FFE7B3",
+                     "stroke_width": 0, "shadow": null, "box_radius": 18}},
+  "captions": {"y": 0.73, "max_words": 4, "anim": null,
+               "style": {"font": "fonts/_default/Hind-SemiBold.ttf", "size": 66, "stroke_width": 6},
+               "active": {"fill": "#FFC857"}},
+  "music": {"asset": "music/emotional", "gain_db": -15, "fade_in": 1.5, "fade_out": 2.0},
+  "end_hold": 0.6
+}

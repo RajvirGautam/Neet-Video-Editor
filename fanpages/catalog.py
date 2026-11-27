@@ -125,8 +125,8 @@ def _pid_alive(pid: int) -> bool:
         return True
 
 
-def claim_info(sid: str) -> dict | None:
-    c = read_json(_dir(sid) / "claim.json")
+def claim_info(sid: str, d: Path | None = None) -> dict | None:
+    c = read_json((d or _dir(sid)) / "claim.json")
     if not c:
         return None
     age_min = (time.time() - c.get("beat", 0)) / 60
@@ -137,9 +137,14 @@ def claim_info(sid: str) -> dict | None:
     return c
 
 
-@contextmanager
 def claim(sid: str, what: str):
-    """Hold the source for `what` (e.g. "transcribe"). Yields a heartbeat() to call during long work.
+    """Hold a source (see claim_dir)."""
+    return claim_dir(_dir(sid), what, sid)
+
+
+@contextmanager
+def claim_dir(d: Path, what: str, label: str | None = None):
+    """Hold a folder (a source, a render, a queue slot) for `what`. Yields a heartbeat() to call during long work.
 
     The claim file is created with O_CREAT|O_EXCL, which is atomic on local disks and SMB/NFS
     shares. On a synced folder (Google Drive, Dropbox) two machines can still both win in the
@@ -147,7 +152,8 @@ def claim(sid: str, what: str):
     keyed by the video's fingerprint and comes out the same. A claim whose heartbeat is older
     than claim_stale_min (a machine that crashed or went to sleep) can be taken over.
     """
-    f = _dir(sid) / "claim.json"
+    sid = label or d.name
+    f = d / "claim.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     me = {"machine": config.machine(), "pid": os.getpid(), "what": what, "since": now_iso()}
 
@@ -166,7 +172,7 @@ def claim(sid: str, what: str):
             write(os.open(f, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
         except FileExistsError:
-            c = claim_info(sid) or {}
+            c = claim_info(sid, d) or {}
             if c.get("machine") == me["machine"] and c.get("pid") == me["pid"]:
                 break
             if c.get("stale") and attempt == 0:

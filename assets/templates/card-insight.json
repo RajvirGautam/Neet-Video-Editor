@@ -1,0 +1,17 @@
+{
+  "description": "The whole lecture frame as a card over its own blur, so the board stays readable. For tricks and concepts.",
+  "kinds": ["insight"],
+  "layout": {"mode": "card", "card_y": 0.47, "card_width": 1.0},
+  "background": {"type": "blur", "blur": 48, "dim": 0.5},
+  "grade": {"contrast": 1.04, "saturation": 1.05},
+  "hook": {"start": 0, "end": 4.0, "y": 0.12, "anim": "pop",
+           "style": {"font": "fonts/_default/Poppins-ExtraBold.ttf", "size": 74, "box": "#FFFFFF", "fill": "#111111",
+                     "stroke_width": 0, "shadow": null, "box_radius": 26}},
+  "captions": {"y": 0.76, "max_words": 4,
+               "style": {"font": "fonts/_default/Hind-Bold.ttf", "size": 66, "stroke_width": 6},
+               "active": {"fill": "#7CF0FF"}},
+  "progress": {"enabled": true, "color": "#7CF0FF", "height": 8, "y": 0.0},
+  "music": {"asset": "music/chill", "gain_db": -19},
+  "sfx": [{"asset": "sfx/ding", "at": "hook_end", "gain_db": -10}],
+  "face_required": false
+}

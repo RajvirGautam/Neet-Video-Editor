@@ -1,8 +1,8 @@
 # fanpages: technical spec
 
-The package behind `python -m fanpages` (`fp`). Stations 1–4 of the line are built: **scan,
-audio, speech, moments**. Stations 5+ (cut, edit, render, checks, queue, publish, monitor)
-are stubs in the plan and come next.
+The package behind `python -m fanpages` (`fp`). All twelve stations of the line are built.
+Stations 1–4 (scan, audio, speech, moments) are described first; stations 5–12 (cut, edit,
+render, checks, queue, review, post, track) follow under "Making and posting".
 
 ## Layout
 
@@ -131,3 +131,21 @@ Model default: `claude-opus-5-5`, effort `high`.
 - **moments** is claimed separately, so it can run on whichever machine has Claude.
 - Permanent failures (no audio stream) are never retried. Other failures are retried with
   `--retry-failed`.
+
+## Making and posting (stations 5–12)
+
+| Station | Module | Notes |
+|---|---|---|
+| 5 Cut | `steps/cut.py`, `render/reframe.py` | YuNet face detector (Haar fallback) at 3 fps over the moment only, low priority. The camera has a dead zone and glides, clamped, as a piecewise-linear crop `x(t)`. Card layouts keep the whole frame. Output: `DATA/sources/<id>/cuts/<moment>.json`. |
+| 6 Edit | `templates.py`, `render/graphics.py`, `assets.py` | Templates are JSON layer stacks (`extends` for variations). All text is drawn with Pillow plus raqm, because Homebrew's ffmpeg has no drawtext or libass. Frames are written only when something changes, plus 4-frame pops, as one ffconcat stream. The hook is auto-placed off the face and out of the app zones. |
+| 7 Render | `render/engine.py`, `render/encoders.py` | `plan()` → `render_id` (a hash of everything that shapes the reel). Audio is two-pass: measure the mix, then `loudnorm` linear to −14 LUFS / −1.5 dBTP. Music is levelled by LUFS and ducked with `sidechaincompress`; SFX are levelled by peak with `adelay` on cues. Hardware encoder per machine. One ffmpeg pass using `-/filter_complex graph.txt`. |
+| 8 Checks | `checks.py` | speech · face · hook · length · loudness · repeat · rotation · music · lineage. Each is pass, fail (held) or wait (can't run, with the reason). |
+| 9 Queue | `queue.py`, `pages.py` | One file per slot in `DATA/queue/` (conflict-free). Kind by rolling deficit against `weekly_mix`, never twice running. No moment, or overlapping cut, within `repeat_days`. Templates are least recently used, never twice running. Tracks rotate over `track_gap_posts`. |
+| 10 Review | `reviewserver.py` | stdlib HTTP server, range requests for seeking, A/C/R and J/K. An edited hook triggers a re-render (and auto-approves if approved). Changes carry a note; Reject frees the slot and bans the moment. |
+| 11 Post | `publish/` | YouTube: OAuth with PKCE (loopback), resumable 8 MB chunks, `publishAt` scheduling. Instagram: Graph API REELS with `upload_type=resumable`, poll until FINISHED, then publish. A claim per slot and platform. A dry run unless `--live`. Records `DATA/posts/<slot>.<platform>.json`. |
+| 12 Track | `track.py` | YouTube `videos.list statistics`. Instagram media insights (`views`, falling back to `plays`). Snapshots go on the post record; the report gives averages by kind, template, track, teacher and platform. |
+
+Render outputs go in `DATA/renders/<render id>/`:
+- `video.mp4`, `thumb.jpg`;
+- `plan.json`, `record.json` (lineage, encoder, measured loudness, checks);
+- `faces.json`, `graph.txt`.
