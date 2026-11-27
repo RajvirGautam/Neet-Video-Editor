@@ -44,7 +44,27 @@ fetched again by its Drive file id.
   PC. The Mac draft read clips straight from Drive through their download links, fetching only
   the needed seconds.
 - **The first draft** used `fp montage` (`fanpages/montage.py`) with the plan in
-  `data/montage/plans/kota-mahol-01.json`.
+  `config/montage/kota-mahol-01.json`. The user approved it.
+- **The full inventory is `config/footage/kota_inventory.json`:**
+  - 390 clips, 387 of them unique, 37.9 GB, about 1.5 hours of footage;
+  - every clip's Drive id, size and duplicate flag;
+  - probe details for the clips checked so far.
+  Build the analysis from it rather than listing Drive again.
+
+## Where the analysis runs (decided 27 Nov 2026)
+
+The PC is busy with other work, so **the full analysis runs on the Mac, but only when the user
+says to start.**
+
+**How to run it on the Mac:**
+- Stream the clips: download one (about 2 MB/s from Drive), analyse it, keep a 540p proxy, frames
+  and labels, then delete the raw file. The disk is tight, with about 4 GB free.
+- Measured on the Mac (M2): downloading takes 4.5–6.5 hours. Frames, faces, audio and proxies take
+  0.3–1× the footage length and overlap with the downloads. Expect 6–8 hours in all, mostly
+  unattended.
+- Full-quality clips for reels are cut later, from Drive, only for what is kept.
+
+On the PC the same work would take about 1.5–2 hours.
 
 ## What you end up with
 
@@ -172,7 +192,14 @@ Copy both folders from the Mac's `Downloads` to the PC, for example `D:\FanPages
 | `NEET Assets` | 2.1 GB | Arivihan's official kit: faculty photos (the people gallery's reference photos), brand music, sound effects, transitions, name tags |
 | `Editing pack` | 4.1 GB | The editors' meme and edit kit: sound effects, music beds, light leaks, film overlays, transitions, emoji and skull stickers, animated letters, presets |
 
-Then set `kit_root` in `config/people.json` to the PC's `NEET Assets` path.
+Then put the PC's paths in `config/settings.local.json`:
+
+```json
+{"kits": {"neet_assets": "D:/FanPages/kits/NEET Assets", "editing_pack": "D:/FanPages/kits/Editing pack"}}
+```
+
+Plans refer to kit files as `{editing_pack}/...` and `{neet_assets}/...`. Then run `fp people` once:
+it reads `kits.neet_assets`, and on save it updates `kit_root` in `config/people.json`.
 
 ### A4. Google Drive access (read-only)
 
@@ -196,8 +223,9 @@ rclone lsf  gdrive: --drive-root-folder-id <folder id> --max-depth 1
 rclone size gdrive: --drive-root-folder-id <folder id>
 ```
 
-Then copy `config\drives.example.json` to `config\drives.local.json` (git-ignored) and paste in the
-three links, with a short name and the event each belongs to.
+The three Kota links, their subfolders and every clip are already in
+`config/footage/kota_inventory.json`. For new links, copy `config\drives.example.json` to
+`config\drives.local.json` (git-ignored) and add them there.
 
 ### A5. A Claude API key for labelling images
 
@@ -529,7 +557,8 @@ There are none yet. Add small ones with made-up inputs:
 7. **The audience is identifiable students, many under 18.** Filler can show the crowd. Never pick
    a moment that mocks or singles out an identifiable student; the moment prompt already says this.
 8. **Git.** Commit code to a branch, and push when the user says so. Never commit footage, `data/`,
-   keys or `config/drives.local.json`.
+   keys or `config/drives.local.json`. The Kota inventory (`config/footage/`) is committed on purpose:
+   the repo is private.
 9. **When something needs the user, stop and say so plainly.** For example: Drive access fails,
    labels look wrong, or the disk is filling up.
 

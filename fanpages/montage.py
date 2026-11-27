@@ -32,8 +32,8 @@ Plan:
 An overlay is placed at "at" seconds, or with "at_clip" on the cut into that clip (0-based),
 starting "lead" seconds (0.35) before it.
 
-Each clip gives "beats" (with snap_to_beats) or "dur" in seconds. Relative paths resolve
-against the plan file's folder; "~" expands.
+Each clip gives "beats" (with snap_to_beats) or "dur" in seconds. Paths can be URLs,
+"{editing_pack}/..." or "{neet_assets}/..." (the `kits` setting), "~/...", or relative to the plan file.
 
 Output: DATA/montage/<name>/video.mp4, thumb.jpg and record.json (the plan, the resolved timings
 and the measured loudness).
@@ -77,8 +77,14 @@ LABEL_STYLES = {
 
 
 def _resolve(p: str, base: Path) -> str:
+    """A path in a plan: a URL, "{editing_pack}/..." or "{neet_assets}/..." (the `kits` setting),
+    "~/...", absolute, or relative to the plan file."""
     if re.match(r"^https?://", p):
         return p
+    kits = config.settings().get("kits") or {}
+    p = re.sub(r"\{(\w+)\}", lambda m: str(kits.get(m.group(1), m.group(0))), p)
+    if "{" in p:
+        raise StepError(f"unknown kit in {p!r}; set it under \"kits\" in config/settings.local.json")
     q = Path(p).expanduser()
     return str(q if q.is_absolute() else (base / q).resolve())
 

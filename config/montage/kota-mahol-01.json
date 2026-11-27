@@ -1,0 +1,94 @@
+{
+ "name": "kota-mahol-01",
+ "label": {
+  "text": "Arivihan Kota Mahol 🔥🔥",
+  "style": {
+   "size": 84,
+   "max_width": 0.8,
+   "y": 0.18
+  }
+ },
+ "music": {
+  "file": "{editing_pack}/1 Editing Pack/Sfx/background music/Book The Rental Wit It - RAGE.mp3",
+  "start": 10.0,
+  "gain_db": 0,
+  "snap_to_beats": true,
+  "fade_out": 1.2
+ },
+ "live_gain_db": -12,
+ "clips": [
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1vqN8pV7QZAmgLpGx7qMO5CqwATjTMHFK&export=download&confirm=t",
+   "start": 4.5,
+   "beats": 6,
+   "note": "B8989 · huge crowd, light beams"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=15jj3pBYs9j-1pHIGOECJOcWCxzboi_6r&export=download&confirm=t",
+   "start": 1.0,
+   "beats": 4,
+   "note": "A2204 · crowd facing the lit stage"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1XVGOKgEiJSuwOFrSv6Vwbd8ay7Z8ztCk&export=download&confirm=t",
+   "start": 8.0,
+   "beats": 4,
+   "note": "A2230 · stage wide, NEETGPT wall"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1mVVuQHNnXfPdv-EJkIIckc6M1IZHOjf8&export=download&confirm=t",
+   "start": 3.0,
+   "beats": 4,
+   "note": "B9006 · faculty hyping with the mic"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1adTpHxzpWbPgryYmPEYq3VqEc2a02G4o&export=download&confirm=t",
+   "start": 8.0,
+   "beats": 5,
+   "note": "B9098 · Ritu Ma'am, Team Biology"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1kuPp6SU6FyOhNf3pzJRAH1MHosBBn4-V&export=download&confirm=t",
+   "start": 2.0,
+   "beats": 4,
+   "note": "A2256 · students at the barricade"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1SD-f0p7EdHIRXRanU-Ya9p9CxI0fDMOl&export=download&confirm=t",
+   "start": 9.5,
+   "beats": 4,
+   "note": "B9043 · faculty with students at the barricade"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1fZhhWs3kOKYUj6B-KQCkmWXZcMomROSv&export=download&confirm=t",
+   "start": 7.0,
+   "beats": 4,
+   "note": "B9130 · faculty selfie with the crowd"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1xtO1q3HMWJpxji7oIxWXMwjJSatJdiKP&export=download&confirm=t",
+   "start": 13.5,
+   "beats": 4,
+   "note": "B9153 · selfie, arms up"
+  },
+  {
+   "src": "https://drive.usercontent.google.com/download?id=1WzC6Kz9kNXBj0QNNBdHUsLatWXHsWM_x&export=download&confirm=t",
+   "start": 5.0,
+   "beats": 10,
+   "note": "A2243 · selfie with the crowd, held"
+  }
+ ],
+ "overlays": [
+  {
+   "file": "{editing_pack}/LIGHT LEAKS/_3.mov",
+   "at": 0.0,
+   "opacity": 0.85
+  },
+  {
+   "file": "{editing_pack}/LIGHT LEAKS/_14.mov",
+   "at_clip": 9,
+   "opacity": 0.8
+  }
+ ],
+ "_note": "First draft, 27 Nov 2026. Clips are read straight from Drive (config/footage/kota_inventory.json); music and light leaks come from the editing pack. Render: fp montage config/montage/kota-mahol-01.json"
+}

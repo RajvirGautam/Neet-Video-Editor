@@ -6,6 +6,7 @@
   render MOMENT [-t T] [-p P]   one reel: plan → cut → edit → render → checks
   sample [MOMENT]               render one moment with every template, for comparing looks
   montage PLAN.json             an event-atmosphere reel: clips cut on the beat, a label, music
+  people [--kit DIR]            who is who: names and reference photos (config/people.json), on a local page
   queue build|show|render       line up the week per page, then render every planned slot
   review [--host H]             the review page (Approve / Changes / Reject)
   publish [--live] [--loop]     post approved slots (dry run unless --live)
@@ -42,6 +43,10 @@ def add(sub) -> None:
     s = sub.add_parser("sample")
     s.add_argument("moment", nargs="?", help=PLAN_HELP + " (default: the best-scoring one)")
     s.add_argument("-t", "--templates", nargs="*")
+    pe = sub.add_parser("people", help="check and edit who is who (names + reference photos)")
+    pe.add_argument("--kit", help="the NEET Assets folder (default: kits.neet_assets in settings)")
+    pe.add_argument("--port", type=int, default=8791)
+    pe.add_argument("--no-browser", action="store_true")
     mo = sub.add_parser("montage", help="render an event-atmosphere montage from a plan file")
     mo.add_argument("plan", help="plan JSON (see fanpages/montage.py)")
     mo.add_argument("--force", action="store_true", help="prepare every clip again")
@@ -132,6 +137,9 @@ def run(a) -> bool:
                 print_record(engine.render(engine.plan(m, n)))
             except StepError as e:
                 log(f"sample {n}: {e}")
+    elif a.cmd == "people":
+        from . import people
+        people.serve(a.kit, a.port, not a.no_browser)
     elif a.cmd == "montage":
         from pathlib import Path
         from . import montage

@@ -14,7 +14,8 @@ stations exist as code; the inputs arrive over time. The overview is
 | 5 | Cut (face tracking) | inside `fp render` | `steps/cut.py`, `render/reframe.py` |
 | 6–7 | Edit + render | `fp render <moment> -t <template>`, `fp sample` | `render/engine.py`, `render/graphics.py`, `templates.py` |
 | 8 | Checks | inside every render | `checks.py` |
-| 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `data/montage/plans/` |
+| 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `config/montage/` |
+| — | Who is who (names, reference photos) | `fp people` | `people.py`, `config/people.json` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
 | 10 | Review | `fp review` | `reviewserver.py` |
 | 11 | Post | `fp publish` (dry run), `fp publish --live` | `publish/` |
@@ -22,9 +23,14 @@ stations exist as code; the inputs arrive over time. The overview is
 
 ## The footage PC and the Kota event
 
-- **The footage:** three Google Drive links, mostly a multi-camera event in Kota.
-- **Where it's processed:** a dedicated PC. It downloads the footage, analyses it, keeps the usable
-  clips and filler, and deletes the local raw copies.
+- **The footage:** three Google Drive links of iPhone clips from Arivihan's NEETGPT launch night in
+  Kota. Every clip is listed in `config/footage/kota_inventory.json` (390 clips, 37.9 GB, about
+  1.5 hours).
+- **Where it's processed:** the PC is busy elsewhere. The full analysis runs on this Mac, but
+  **only when the user says to start**. See "Where the analysis runs" in `docs/PC_PLAN.md`.
+- **The approved first draft** is `config/montage/kota-mahol-01.json` (render with `fp montage`).
+- **The kits** (`NEET Assets`, `Editing pack`) aren't in git. The `kits` setting says where they
+  are, and plans use `{editing_pack}/...` paths.
 - **The plan** (setup, build list, phases, rules) is in `docs/PC_PLAN.md`. On the PC, read it first.
 - **The target look and voice** are in `docs/TARGET_LOOK.md`. Read it before writing prompts,
   titles or templates.

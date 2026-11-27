@@ -49,6 +49,9 @@
   "loudness_tolerance": 1.5,
   "safe_zones": [[0.0, 0.0, 1.0, 0.10], [0.0, 0.82, 1.0, 1.0], [0.86, 0.45, 1.0, 0.86]],
 
+  "kits": {"neet_assets": "~/Downloads/NEET Assets", "editing_pack": "~/Downloads/Editing pack"},
+  "_kits_note": "Where the two kits (not in git) live on this machine. Plans write {neet_assets}/... or {editing_pack}/...; set the PC's paths in settings.local.json.",
+
   "repeat_days": 30,
   "track_gap_posts": 8,
   "max_len_s": {"instagram": 180, "youtube": 180},
