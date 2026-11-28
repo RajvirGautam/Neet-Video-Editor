@@ -139,7 +139,13 @@ Details:
   - The user chose open on 28 Nov 2026.
 - **The link changes every time the tunnel restarts.** `url` prints the current one, and the
   manager needs the new link each time.
+  - Quick tunnels die for good after a network drop or a sleep ("Tunnel not found").
+  - The watchdog (`watch`, started by `start`) checks the link every minute. After 3 failures it
+    starts a new tunnel, shows a Mac notification with the new link and copies it.
+  - Every link so far is in `data/host/links.log`. `newlink` forces a new one.
 - **Renders run on this Mac,** so the studio works only while it's on: plugged in, lid open.
+  - On 28 Nov the battery ran down and the Mac slept, which took the studio offline.
+  - `caffeinate` can't stop sleep on battery or with the lid closed.
 - **No paid services:** for a fixed link later, a free Cloudflare account with a named tunnel
   works, but it needs a domain.
 
