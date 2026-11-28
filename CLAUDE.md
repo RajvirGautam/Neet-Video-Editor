@@ -17,7 +17,7 @@ stations exist as code; the inputs arrive over time. The overview is
 | 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `config/montage/` |
 | — | Music: tempo, beats, drops, hype | `fp music` | `music.py` → `data/music/` |
 | 6–7c | Reels from the library (teacher on the drop) | `fp reels make --kind fan_edit --person "…"`, `--kind mahol`, `fp reels faces` | `reels.py`, `config/prompts/reel_text.md` → `data/reels/` |
-| 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload | `fp studio` (port 8770) | `studio.py` |
+| 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload | `fp studio` (port 8770); hosted with `scripts/host_studio.sh start` | `studio.py` |
 | — | Who is who (names, reference photos) | `fp people` | `people.py`, `config/people.json` |
 | — | Sort the footage (proxies, sheets, faces, labels) | `fp sort`, `fp sort --labels`, `--status`, `--page`, `--export`, `--from-drive` | `library.py` → `data/library/`, labels → `config/footage/kota_labels.json` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
@@ -122,6 +122,22 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
    has `instagram_content_publish`.
 2. Run `fp auth instagram --page <id> --token <long-lived> --ig-user-id <id>`.
 3. Tokens last about 60 days.
+
+## Hosting the studio (free)
+
+`scripts/host_studio.sh start|stop|restart|url|status|password` runs three things from this Mac:
+- the studio;
+- a Cloudflare quick tunnel (free, no account), which gives an https `trycloudflare.com` link;
+- `caffeinate`, so the Mac stays awake.
+
+Details:
+- **Password:** `studio_password` in `config/settings.local.json` (not in git), made on first
+  start. Any user name works.
+- **The link changes every time the tunnel restarts.** `url` prints the current one, and the
+  manager needs the new link each time.
+- **Renders run on this Mac,** so the studio works only while it's on: plugged in, lid open.
+- **No paid services:** for a fixed link later, a free Cloudflare account with a named tunnel
+  works, but it needs a domain.
 
 ## Rules that are easy to break
 
