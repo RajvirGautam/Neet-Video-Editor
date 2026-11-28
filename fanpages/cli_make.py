@@ -6,6 +6,9 @@
   render MOMENT [-t T] [-p P]   one reel: plan → cut → edit → render → checks
   sample [MOMENT]               render one moment with every template, for comparing looks
   montage PLAN.json             an event-atmosphere reel: clips cut on the beat, a label, music
+  music [--refresh]             every track's tempo, drops and hype (kits, assets/_local/music, uploads)
+  reels make|list|faces         plan reels on the music (teacher on the drop), words by Claude, render
+  studio [--host H]             the manager's page: review reels, edit title/caption/hashtags, pass for upload
   people [--kit DIR]            who is who: names and reference photos (config/people.json), on a local page
   sort [--labels|--page|--status|--export|--from-drive]  sort the footage into data/library/ (proxies, sheets, faces, labels)
   queue build|show|render       line up the week per page, then render every planned slot
@@ -61,6 +64,18 @@ def add(sub) -> None:
     mo = sub.add_parser("montage", help="render an event-atmosphere montage from a plan file")
     mo.add_argument("plan", help="plan JSON (see fanpages/montage.py)")
     mo.add_argument("--force", action="store_true", help="prepare every clip again")
+    mu = sub.add_parser("music", help="every track's tempo, drops and hype")
+    mu.add_argument("--refresh", action="store_true", help="analyse every track again")
+    rl = sub.add_parser("reels", help="plan and render reels from the sorted footage")
+    rl.add_argument("action", choices=["make", "list", "faces", "text"])
+    rl.add_argument("--kind", choices=["fan_edit", "mahol"], default="fan_edit")
+    rl.add_argument("--person", nargs="*", help="teacher name(s) for fan edits")
+    rl.add_argument("--track", help="a track name or file (default: the best one)")
+    rl.add_argument("--ids", nargs="*", help="reel ids (for text)")
+    st = sub.add_parser("studio", help="the manager's page for reels")
+    st.add_argument("--host", default="127.0.0.1")
+    st.add_argument("--port", type=int, default=8770)
+    st.add_argument("--no-browser", action="store_true")
     q = sub.add_parser("queue")
     q.add_argument("action", choices=["build", "show", "render"])
     q.add_argument("--days", type=int, default=7)
@@ -174,6 +189,30 @@ def run(a) -> bool:
         print(f"\n{rec['file']}\n  {rec['duration']:.1f} s · {len(rec['timeline'])} clips · "
               f"{rec['measured_out']['lufs']} LUFS · {rec['encoder']}"
               + (f" · cuts on the beat at {rec['beat']['bpm']} BPM" if rec.get("beat") else ""))
+    elif a.cmd == "music":
+        from . import music
+        if a.refresh:
+            music.tracks(force=True)
+        print(music.summary())
+    elif a.cmd == "reels":
+        from . import reels
+        if a.action == "faces":
+            print(f"{reels.scan_all()} clips scanned for faces")
+        elif a.action == "list":
+            for r in reels.all_reels():
+                print(f"{r['status']:<10} {r['id']:<28} {r.get('duration') or 0:5.1f} s  ♪ {(r.get('track') or {}).get('name', '')[:28]:<28} {r.get('title', '')}")
+        elif a.action == "text":
+            print(f"words for {reels.write_text(a.ids or [r['id'] for r in reels.all_reels()], only_empty=not a.ids)} reel(s)")
+        else:
+            specs = [(a.kind, p) for p in a.person] if a.kind == "fan_edit" and a.person else [(a.kind, None)]
+            if a.kind == "fan_edit" and not a.person:
+                raise SystemExit("give --person for a fan edit")
+            for rid in reels.make(specs):
+                r = reels.get(rid)
+                print(f"{rid}: {r['status']} · {r.get('duration') or 0:.1f} s · {r.get('title', '')}")
+    elif a.cmd == "studio":
+        from . import studio
+        studio.serve(a.host, a.port, not a.no_browser)
     elif a.cmd == "queue":
         if a.action == "build":
             made = queue.build(days=a.days, only_page=a.page)

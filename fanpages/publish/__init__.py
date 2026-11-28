@@ -1,6 +1,7 @@
 """Step 11 · post — approved videos go out on Instagram Reels and YouTube Shorts at their slot.
 
 `fp publish` is a dry run: it lists what would go out and when. `fp publish --live` posts.
+It posts approved queue slots and reels passed for upload on the studio page (`fp studio`).
 `fp publish --live --loop` keeps doing that every few minutes (run it on ONE machine; a claim
 per slot stops two machines from posting the same slot, but one poster is simpler).
 
@@ -42,8 +43,9 @@ def due(it: dict, platform: str, now: dt.datetime) -> bool:
 
 
 def run(live: bool = False, only_page: str | None = None, now_override: bool = False) -> list[dict]:
+    from .. import reels
     now = dt.datetime.now(dt.timezone.utc)
-    done = []
+    done = reels.publish(live, only_page, now_override)       # reels passed on the studio page
     for it in queue.items(status=("approved",)):
         if only_page and it["page"] != only_page:
             continue

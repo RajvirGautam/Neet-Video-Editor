@@ -30,7 +30,17 @@ Plan:
     }
 
 An overlay is placed at "at" seconds, or with "at_clip" on the cut into that clip (0-based),
-starting "lead" seconds (0.35) before it.
+starting "lead" seconds (0.35) before it. "sfx" entries ({"file", "at" or "at_clip", "from",
+"gain_db"}) are mixed in the same way: a riser that ends on the drop, a boom on it.
+
+Per clip, optional: "focus_x" (0–1, where to crop a horizontal source, e.g. the teacher's face),
+"punch" (zoom punch-in on the cut), "flash" (a white flash on the cut), "push" (slow push-in).
+
+With "period" in "music" (from `fanpages.music`), the plan's own beat grid is used as given and
+"start" must sit on a beat; otherwise the grid is found from the track.
+
+Sources are read once into data/montage/_segs/ (1080×1920, standard colour, a few seconds
+from "start"), so a new track or a new label re-renders without reading Drive again.
 
 Each clip gives "beats" (with snap_to_beats) or "dur" in seconds. Paths can be URLs,
 "{editing_pack}/..." or "{neet_assets}/..." (the `kits` setting), "~/...", or relative to the plan file.
@@ -104,29 +114,99 @@ def _probe(src: str) -> dict:
 
 
 # ── 1. prepare ───────────────────────────────────────────────────────────────
-def prepare(clip: dict, dur: float, work: Path, enc: str, force: bool = False) -> Path:
-    """One clip → a 1080×1920 / 30 fps / SDR / 48 kHz stereo intermediate of exactly `dur` seconds."""
-    start = float(clip.get("start", 0))
-    key = hashlib.sha1(json.dumps([clip["src"], start, round(dur, 4), SDR_FROM_HDR, enc, W, H, FPS]).encode()).hexdigest()[:12]
-    out = work / f"clip_{key}.mp4"
-    if out.exists() and not force:
-        return out
-    meta = _probe(clip["src"])
-    if start + dur > meta["duration"] + 0.05:
-        raise StepError(f"clip {clip.get('note') or clip['src'][-40:]}: {start:.2f} s + {dur:.2f} s runs past its end "
+SEGS = OUT / "_segs"
+SEG_MIN = 8.0                               # seconds read from a source, so other cut lengths reuse it
+
+
+def _crop_vf(fx: float, fy: float = 0.5) -> str:
+    return (f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,"
+            f"crop={W}:{H}:x='(iw-ow)*{fx:.4f}':y='(ih-oh)*{fy:.4f}',fps={FPS},setsar=1,format=yuv420p")
+
+
+def segment(clip: dict, need: float, enc: str) -> Path:
+    """The source from clip["start"] for at least `need` seconds, as a local 1080×1920 / 30 fps /
+    standard-colour file. Read once (from Drive, if the source is a URL) and reused."""
+    from .library import HTTP_IN
+    src, start = clip["src"], float(clip.get("start", 0))
+    fx = min(1.0, max(0.0, float(clip.get("focus_x", 0.5))))
+    key = hashlib.sha1(json.dumps([src, round(start, 2), round(fx, 3), SDR_FROM_HDR, W, H, FPS, "seg1"]).encode()).hexdigest()[:14]
+    f, mf = SEGS / f"{key}.mp4", SEGS / f"{key}.json"
+    info = json.loads(mf.read_text()) if mf.exists() and f.exists() else None
+    if info and (info["length"] >= need - 0.01 or info["length"] >= info["available"] - 0.05):
+        if need > info["available"] + 0.05:
+            raise StepError(f"clip {clip.get('note') or src[-40:]}: {start:.2f} s + {need:.2f} s runs past its end "
+                            f"({start + info['available']:.2f} s)")
+        return f
+    remote = src.startswith("http")
+    try:
+        meta = (info or {}).get("meta") or _probe(src)
+    except StepError:
+        m = re.search(r"[?&]id=([\w-]+)", src)
+        if remote and m:
+            from .library import drive_refusal
+            why = drive_refusal(m.group(1))
+            if why:
+                raise StepError(f"Drive won't serve {clip.get('note') or 'a clip'} right now ({why}) "
+                                f"[drive-refused:{m.group(1)}]") from None
+        raise
+    available = meta["duration"] - start
+    if need > available + 0.05:
+        raise StepError(f"clip {clip.get('note') or src[-40:]}: {start:.2f} s + {need:.2f} s runs past its end "
                         f"({meta['duration']:.2f} s)")
-    vf = (SDR_FROM_HDR + "," if meta["hdr"] else "") + \
-        f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={FPS},setsar=1,format=yuv420p"
-    cmd = [tools.find("ffmpeg"), "-v", "error", "-y", "-ss", f"{start:.3f}", "-i", clip["src"]]
+    length = min(available, max(SEG_MIN, need + 1.0))
+    SEGS.mkdir(parents=True, exist_ok=True)
+    vf = (SDR_FROM_HDR + "," if meta["hdr"] else "") + _crop_vf(fx)
+    cmd = [tools.find("ffmpeg"), "-v", "error", "-y"] + (HTTP_IN if remote else []) + ["-ss", f"{start:.3f}", "-i", src]
     if meta["audio"]:
         amap = ["-map", "0:v:0", "-map", "0:a:0"]
     else:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
         amap = ["-map", "0:v:0", "-map", "1:a:0"]
+    tmp = f.with_suffix(".part.mp4")
+    cmd += amap + ["-t", f"{length:.3f}", "-vf", vf, "-af", "aresample=48000,aformat=channel_layouts=stereo"] + \
+        (["-c:v", "h264_videotoolbox", "-b:v", "14M"] if enc == "h264_videotoolbox" else ["-c:v", "libx264", "-crf", "16", "-preset", "veryfast"]) + \
+        ["-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)]
+    r = subprocess.run(cmd, capture_output=True, text=True, **low_priority())
+    if r.returncode:
+        m = re.search(r"[?&]id=([\w-]+)", src)
+        if remote and m:
+            from .library import drive_refusal
+            why = drive_refusal(m.group(1))
+            if why:
+                raise StepError(f"Drive won't serve {clip.get('note') or 'a clip'} right now ({why}) "
+                                f"[drive-refused:{m.group(1)}]")
+        raise StepError(f"reading {clip.get('note') or src[-40:]} failed:\n{r.stderr[-800:]}")
+    tmp.replace(f)
+    mf.write_text(json.dumps({"src": src, "start": start, "length": round(length, 3), "available": round(available, 3),
+                              "meta": meta}))
+    return f
+
+
+def _effects(clip: dict, dur: float) -> str:
+    """Per-frame zoom (punch-in on the cut, slow push) and a flash, on a 1080×1920 clip."""
+    punch = 0.14 if clip.get("punch") is True else float(clip.get("punch") or 0)
+    push = 0.06 if clip.get("push") is True else float(clip.get("push") or 0)
+    vf = []
+    if punch or push:
+        z = f"(1+{punch}*pow(max(0,1-t/0.4),2)+{push}*t/{max(dur, 0.1):.3f})"
+        vf.append(f"scale=w='trunc({W}*{z}/2)*2':h='trunc({H}*{z}/2)*2':eval=frame:flags=bicubic,crop={W}:{H},setsar=1")
+    if clip.get("flash"):
+        vf.append(f"eq=brightness='{0.45 if clip['flash'] is True else float(clip['flash'])}*max(0,1-t/0.22)':eval=frame")
+    return ",".join(vf)
+
+
+def prepare(clip: dict, dur: float, work: Path, enc: str, force: bool = False) -> Path:
+    """One clip → a 1080×1920 / 30 fps / SDR / 48 kHz stereo intermediate of exactly `dur` seconds."""
+    seg = segment(clip, dur, enc)
+    fx = _effects(clip, dur)
+    key = hashlib.sha1(json.dumps([seg.name, round(dur, 4), fx, enc]).encode()).hexdigest()[:12]
+    out = work / f"clip_{key}.mp4"
+    if out.exists() and not force:
+        return out
     tmp = out.with_suffix(".part.mp4")
-    cmd += amap + ["-t", f"{dur:.4f}", "-vf", vf, "-af", "aresample=48000,aformat=channel_layouts=stereo"] + \
-        encoders.args(enc) + ["-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k",
-                              "-movflags", "+faststart", str(tmp)]
+    cmd = [tools.find("ffmpeg"), "-v", "error", "-y", "-i", str(seg), "-t", f"{dur:.4f}"] + \
+        (["-vf", fx + ",setsar=1,format=yuv420p"] if fx else []) + encoders.args(enc) + \
+        ["-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)]
     r = subprocess.run(cmd, capture_output=True, text=True, **low_priority())
     if r.returncode:
         raise StepError(f"preparing {clip.get('note') or clip['src'][-40:]} failed:\n{r.stderr[-800:]}")
@@ -136,33 +216,13 @@ def prepare(clip: dict, dur: float, work: Path, enc: str, force: bool = False) -
 
 # ── 2. timing ────────────────────────────────────────────────────────────────
 def beat_grid(music: str, start: float, seconds: float) -> tuple[float, float]:
-    """(time of the first beat at or after `start`, beat period in seconds), from bass onsets."""
-    sr, hop, win = 22050, 220, 1024
-    r = subprocess.run([tools.find("ffmpeg"), "-v", "error", "-ss", f"{start:.3f}", "-t", f"{seconds + 6:.3f}", "-i", music,
-                        "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"], capture_output=True)
-    x = np.frombuffer(r.stdout, np.float32)
-    if len(x) < sr * 4:
-        raise StepError("music too short to find its beat")
-    n = (len(x) - win) // hop
-    w = np.hanning(win)
-    fr = np.fft.rfftfreq(win, 1 / sr)
-    low = (fr >= 30) & (fr < 150)
-    env = np.array([np.abs(np.fft.rfft(x[i * hop:i * hop + win] * w))[low].mean() for i in range(n)])
-    on = np.diff(20 * np.log10(env + 1e-9))
-    on[on < 0] = 0
-    c = on - on.mean()
-    ac = np.correlate(c, c, "full")[len(c) - 1:]
-    lags = np.arange(len(ac)) * hop / sr
-    ok = (lags > 60 / 180) & (lags < 60 / 70)
-    period = float(lags[ok][np.argmax(ac[ok])])
-    step = period * sr / hop                                       # beat period in onset frames
-    best, best_s = 0.0, -1.0
-    for off in np.arange(0, step, 0.5):                            # phase: where the beats line up with onsets
-        idx = (off + step * np.arange(int((len(on) - off) / step))).astype(int)
-        s = on[idx[idx < len(on)]].sum()
-        if s > best_s:
-            best, best_s = off, s
-    return start + best * hop / sr, period
+    """(time of the first beat at or after `start`, beat period in seconds), from the whole-track
+    analysis in fanpages.music (one steady grid, checked not to drift)."""
+    import math
+    from . import music as mu
+    a = mu.analyse(music)
+    k = max(0, math.ceil((start - a["first_beat"]) / a["period"] - 1e-6))
+    return a["first_beat"] + k * a["period"], a["period"]
 
 
 # ── 3. label ─────────────────────────────────────────────────────────────────
@@ -257,7 +317,14 @@ def render(plan_file: Path, force: bool = False) -> dict:
     mfile = _resolve(music["file"], base) if music.get("file") else None
     clips = [{**c, "src": _resolve(c["src"], base)} for c in plan["clips"]]
     beat = None
-    if mfile and music.get("snap_to_beats", True) and all("beats" in c for c in clips):
+    if mfile and music.get("period") and all("beats" in c for c in clips):      # the plan's own grid (fanpages.music)
+        mstart, period = float(music.get("start", 0)), float(music["period"])
+        beat = {"first": round(mstart, 3), "period": round(period, 5), "bpm": round(60 / period, 1),
+                "drop_at": music.get("drop_at")}
+        durs = [c["beats"] * period for c in clips]
+        log(f"montage {name}: {60 / period:.1f} BPM from the track analysis; cuts on the beat"
+            + (f", drop at {music['drop_at']:.2f} s" if music.get("drop_at") is not None else ""))
+    elif mfile and music.get("snap_to_beats", True) and all("beats" in c for c in clips):
         approx = sum(c["beats"] for c in clips) * 0.5 + 2
         mstart, period = beat_grid(mfile, float(music.get("start", 0)), approx)
         beat = {"first": round(mstart, 3), "period": round(period, 4), "bpm": round(60 / period, 1)}
@@ -320,10 +387,26 @@ def render(plan_file: Path, force: bool = False) -> dict:
         inputs += ["-ss", f"{mstart:.3f}", "-t", f"{D + 0.5:.3f}", "-i", mfile]
         ga.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
                   f"volume={float(music.get('gain_db', 0))}dB,afade=t=out:st={max(0, D - fo):.3f}:d={fo}[mus]")
-        ga.append("[live][mus]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
+        ga.append("[live][mus]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix0]")
         idx += 1
     else:
-        ga.append("[live]anull[mix]")
+        ga.append("[live]anull[mix0]")
+    fx_in = []
+    for k, fx in enumerate(plan.get("sfx", [])):
+        at = (max(0.0, sum(durs[:int(fx["at_clip"])]) - float(fx.get("lead", 0))) if "at_clip" in fx
+              else float(fx.get("at", 0)))
+        frm = float(fx.get("from", 0))
+        if at < 0:                                   # starts before the reel: skip its head
+            frm, at = frm - at, 0.0
+        inputs += ["-ss", f"{frm:.3f}", "-i", _resolve(fx["file"], base)]
+        ga.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
+                  f"volume={float(fx.get('gain_db', -6))}dB,adelay={int(at * 1000)}:all=1[fx{k}]")
+        fx_in.append(f"[fx{k}]")
+        idx += 1
+    if fx_in:
+        ga.append(f"[mix0]{''.join(fx_in)}amix=inputs={1 + len(fx_in)}:duration=first:dropout_transition=0:normalize=0[mix]")
+    else:
+        ga.append("[mix0]anull[mix]")
     I, TP = float(s.get("loudness_lufs", -14)), float(s.get("true_peak_db", -1.5))
     ff = tools.find("ffmpeg")
 
@@ -352,6 +435,7 @@ def render(plan_file: Path, force: bool = False) -> dict:
     from .checks import measure
     rec = {"name": name, "plan_file": str(plan_file), "plan": plan, "duration": D, "beat": beat,
            "timeline": [{"note": c.get("note", ""), "src": c["src"][-80:], "start": c.get("start", 0),
+                         "role": c.get("role"), "who": c.get("who"), "clip_id": c.get("clip_id"),
                          "at": round(sum(durs[:k]), 3), "dur": round(d, 3)} for k, (c, d) in enumerate(zip(clips, durs))],
            "encoder": enc, "measured_mix": m, "measured_out": measure(final), "render_seconds": round(time.time() - t0, 1),
            "machine": config.machine(), "created": now_iso(), "file": str(final)}

@@ -15,6 +15,9 @@ stations exist as code; the inputs arrive over time. The overview is
 | 6–7 | Edit + render | `fp render <moment> -t <template>`, `fp sample` | `render/engine.py`, `render/graphics.py`, `templates.py` |
 | 8 | Checks | inside every render | `checks.py` |
 | 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `config/montage/` |
+| — | Music: tempo, beats, drops, hype | `fp music` | `music.py` → `data/music/` |
+| 6–7c | Reels from the library (teacher on the drop) | `fp reels make --kind fan_edit --person "…"`, `--kind mahol`, `fp reels faces` | `reels.py`, `config/prompts/reel_text.md` → `data/reels/` |
+| 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload | `fp studio` (port 8770) | `studio.py` |
 | — | Who is who (names, reference photos) | `fp people` | `people.py`, `config/people.json` |
 | — | Sort the footage (proxies, sheets, faces, labels) | `fp sort`, `fp sort --labels`, `--status`, `--page`, `--export`, `--from-drive` | `library.py` → `data/library/`, labels → `config/footage/kota_labels.json` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
@@ -38,6 +41,22 @@ stations exist as code; the inputs arrive over time. The overview is
     every clip's setting, shot types, best moments, reel fit, the faculty recognised and the loud
     moments. Read it to find shots. The library itself (proxies, sheets) stays on the Mac.
 - **The approved first draft** is `config/montage/kota-mahol-01.json` (render with `fp montage`).
+- **Reels from the library** (`fp reels`, `fp studio`):
+  - Each reel is planned on the music: the music starts so its drop lands on the drop shot.
+  - The drop shot is the teacher's biggest sustained close-up, from the face timelines in
+    `data/library/timeline/`. It gets a punch, a flash, a light leak, a riser and a boom.
+  - Sources are read from Drive once, into `data/montage/_segs/`. Changing the music or the text
+    re-renders locally, which keeps Drive's download quota safe.
+  - Claude writes the on-screen text, title, caption and hashtags (`config/prompts/reel_text.md`).
+  - The manager edits them on the studio page and passes the reel for upload. `fp publish`
+    posts passed reels, but only with `--live` and a page set up in `config/pages.json`.
+- **Music for reels:**
+  - The kits' music folders, `assets/_local/music/` (the team's own audios), and uploads on
+    the studio page.
+  - **Never download copyrighted songs** from YouTube or elsewhere. Trending audio is the
+    team's call: they add files they have the rights to, or add the sound in the Instagram app
+    when posting.
+  - Tracks prefixed `ES_` are Epidemic Sound and need Arivihan's licence.
 - **The kits** (`NEET Assets`, `Editing pack`) aren't in git. The `kits` setting says where they
   are, and plans use `{editing_pack}/...` paths.
 - **The plan** (setup, build list, phases, rules) is in `docs/PC_PLAN.md`. On the PC, read it first.
