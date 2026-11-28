@@ -1,22 +1,22 @@
 {
- "updated": "2026-11-28T04:04:10+0530",
+ "updated": "2026-11-29T00:14:08+0530",
  "about": "Labels for config/footage/kota_inventory.json, written by `fp sort --export`. Faculty names come from face recognition against config/people.json; other faces are never stored.",
- "clips_sorted": 386,
- "labelled": 386,
- "minutes": 95.9,
+ "clips_sorted": 387,
+ "labelled": 387,
+ "minutes": 98.5,
  "by_setting": {
   "stage": 164,
   "crowd": 51,
   "barricade": 51,
   "venue": 49,
   "outdoor_day": 31,
-  "backstage": 24,
+  "backstage": 25,
   "indoor": 15,
   "vehicle": 1
  },
  "by_reel_fit": {
   "mahol_montage": 322,
-  "establishing": 160,
+  "establishing": 161,
   "fan_edit": 147,
   "single_take": 104,
   "reaction_cutaway": 89,
@@ -25,16 +25,16 @@
  },
  "clips_per_person": {
   "Prince Sir": 104,
-  "Anushka Ma'am": 101,
+  "Anushka Ma'am": 102,
   "Ritesh Singh Chandel": 98,
   "Suryabhan Sir": 79,
   "Poonam Lakhani Ma'am": 72,
   "Ritu Ma'am": 64,
   "Shivani Ma'am": 60,
   "Gaurav Sir": 57,
-  "Mahesh Kumar": 27,
-  "Uplakshya Goyal": 8,
-  "Utkarsh Awadhiya": 5,
+  "Mahesh Kumar": 28,
+  "Uplakshya Goyal": 9,
+  "Utkarsh Awadhiya": 6,
   "Mohit Sir": 1,
   "Mrinal Koshore Jha": 1
  },
@@ -29808,6 +29808,106 @@
      "neetgpt",
      "candid",
      "stage floor"
+    ]
+   }
+  },
+  {
+   "id": "1BzFRZPNC-AAoWj-_W0y_Rh0Lrpj9DS6g",
+   "link": "kota-3",
+   "path": "Iphone 12/ALL DATA/IMG_1620.MOV",
+   "duration": 159.77,
+   "orientation": "vertical",
+   "fps": 59.95,
+   "hdr": false,
+   "faces": {
+    "faces_max": 7,
+    "faces_mean": 3.45,
+    "crowd_ratio": 0.044,
+    "face_ratio": 1.0,
+    "closeup_ratio": 0.0
+   },
+   "faculty": [
+    {
+     "name": "Mahesh Kumar",
+     "seconds": 106,
+     "first": 0.5,
+     "last": 159.5,
+     "best": 0.643
+    },
+    {
+     "name": "Utkarsh Awadhiya",
+     "seconds": 78,
+     "first": 13.5,
+     "last": 159.5,
+     "best": 0.661
+    },
+    {
+     "name": "Uplakshya Goyal",
+     "seconds": 48,
+     "first": 3.5,
+     "last": 159.5,
+     "best": 0.684
+    },
+    {
+     "name": "Anushka Ma'am",
+     "seconds": 26,
+     "first": 2.5,
+     "last": 159.5,
+     "best": 0.728
+    }
+   ],
+   "loud_moments": [],
+   "label": {
+    "summary": "Before the show, beside the stage truss at night: a woman in a green Arivihan polo (possibly Anushka Ma'am) clips lav mics on three young men in casual clothes. They take turns talking to camera, and she speaks to camera near the end.",
+    "setting": "backstage",
+    "shot_types": [
+     "backstage",
+     "backstage_talk_to_camera",
+     "teacher_medium",
+     "setup_or_empty"
+    ],
+    "actions": [
+     "mic_setup",
+     "talking_to_camera",
+     "gesturing",
+     "briefing"
+    ],
+    "people": "few",
+    "faculty_on_screen": true,
+    "quality": "ok",
+    "usable": true,
+    "filler_score": 3,
+    "hero_score": 2,
+    "best_moments": [
+     {
+      "from": 42,
+      "to": 70,
+      "why": "Young man in a white hoodie talks to camera with hand gestures while a mic is fixed on him; clean BTS beat"
+     },
+     {
+      "from": 125,
+      "to": 140,
+      "why": "Young man in a varsity jacket speaks into the mic in front of the lit stage truss; good night backdrop"
+     },
+     {
+      "from": 145,
+      "to": 159,
+      "why": "Woman in a green Arivihan polo talks to camera, then the group lines up together; works as a 'before the night' intro"
+     }
+    ],
+    "reel_fit": [
+     "establishing"
+    ],
+    "tags": [
+     "behind the scenes",
+     "pre-event",
+     "lav mic",
+     "stage truss",
+     "night",
+     "green polo",
+     "arivihan",
+     "talking to camera",
+     "anushka maam?"
     ]
    }
   },

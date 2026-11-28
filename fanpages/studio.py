@@ -34,6 +34,15 @@ from .util import StepError, log, read_json
 
 MONTAGE = config.DATA / "montage"
 MAX_UPLOAD = 60 * 1024 * 1024
+MIN_FREE_GB = 0.8                 # below this, no new renders (a full disk can take the Mac down)
+
+
+def _disk_ok() -> None:
+    import shutil
+    free = shutil.disk_usage(config.DATA).free / 1e9
+    if free < MIN_FREE_GB:
+        raise StepError(f"The Mac's disk is nearly full ({free:.1f} GB free). Free some space on it before making or "
+                        f"re-rendering reels; everything else here still works.")
 
 
 # ── the background worker (renders, plans, words) ────────────────────────────
@@ -257,6 +266,7 @@ class Handler(BaseHTTPRequestHandler):
         path = u.path
         try:
             if path == "/api/music/upload":
+                _disk_ok()
                 n = int(self.headers.get("Content-Length") or 0)
                 if not n or n > MAX_UPLOAD:
                     raise StepError("the file is empty or over 60 MB")
@@ -283,6 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             d = self._body()
             who = (d.get("who") or "").strip()[:40]
             if path == "/api/new":
+                _disk_ok()
                 kind = d.get("kind")
                 if kind not in reels.KINDS:
                     raise StepError("choose what kind of reel")
@@ -296,6 +307,8 @@ class Handler(BaseHTTPRequestHandler):
             if not m:
                 return self._json({"error": "not found"}, 404)
             rid, act = m.groups()
+            if act in ("render", "music", "replan"):
+                _disk_ok()
             r = reels.get(rid)
             if (r.get("status") == "rendering" or reels.rendering_elsewhere(rid)) and act in ("render", "music", "replan"):
                 raise StepError("it's rendering; wait for it to finish")
