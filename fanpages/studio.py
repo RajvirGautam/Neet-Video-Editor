@@ -15,6 +15,7 @@ moment it changes.
 **Sharing it.** `--host 0.0.0.0` lets others on the same network open it (or a tunnel puts it on
 the internet). Then a password is required: set `studio_password` in config/settings.local.json
 (not in git) or FP_STUDIO_PASSWORD. The browser asks for it once (any user name).
+`"studio_open": true` (or FP_STUDIO_OPEN=1) turns the password off: anyone with the link can use it.
 """
 from __future__ import annotations
 
@@ -329,8 +330,11 @@ class Handler(BaseHTTPRequestHandler):
 def serve(host: str = "127.0.0.1", port: int = 8770, open_browser: bool = True) -> None:
     global WORK, PASSWORD
     import os
-    PASSWORD = os.environ.get("FP_STUDIO_PASSWORD") or config.settings().get("studio_password") or ""
-    if host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD:
+    is_open = bool(os.environ.get("FP_STUDIO_OPEN") or config.settings().get("studio_open"))
+    PASSWORD = "" if is_open else (os.environ.get("FP_STUDIO_PASSWORD") or config.settings().get("studio_password") or "")
+    if is_open:
+        log("studio: open to anyone with the link (studio_open is on; no password)")
+    if host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD and not is_open:
         raise StepError("the studio would be open to other machines with no password: set studio_password in "
                         "config/settings.local.json (or FP_STUDIO_PASSWORD) first")
     WORK = Worker()

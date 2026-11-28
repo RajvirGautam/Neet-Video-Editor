@@ -133,6 +133,10 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
 Details:
 - **Password:** `studio_password` in `config/settings.local.json` (not in git), made on first
   start. Any user name works.
+  - **`open` turns it off** (`"studio_open": true`): anyone with the link can approve, edit,
+    upload and start reels. **`lock` turns it back on.**
+  - Both restart only the studio, so the link stays the same.
+  - The user chose open on 28 Nov 2026.
 - **The link changes every time the tunnel restarts.** `url` prints the current one, and the
   manager needs the new link each time.
 - **Renders run on this Mac,** so the studio works only while it's on: plugged in, lid open.

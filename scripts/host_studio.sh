@@ -8,7 +8,10 @@
 # Renders run on this Mac, so the link works only while the Mac is on.
 # The link changes every time the tunnel starts: `scripts/host_studio.sh url` prints the current one.
 #
-#   scripts/host_studio.sh start | stop | restart | url | status | password
+# `open` turns the password off (anyone with the link can use the studio); `lock` turns it back on.
+# Both restart only the studio, so the link stays the same.
+#
+#   scripts/host_studio.sh start | stop | restart | url | status | password | open | lock
 set -u
 cd "$(dirname "$0")/.."
 RUN=data/host
@@ -18,11 +21,18 @@ mkdir -p $RUN
 alive() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
 
 password() {
-  .venv/bin/python - <<'PY'
-import json, secrets
+  .venv/bin/python - "${1:-}" <<'PY'
+import json, secrets, sys
 from pathlib import Path
 f = Path("config/settings.local.json")
 d = json.loads(f.read_text()) if f.exists() else {}
+mode = sys.argv[1]
+if mode in ("open", "lock"):
+    d["studio_open"] = mode == "open"
+    f.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+if d.get("studio_open"):
+    print("none (open to anyone with the link)")
+    raise SystemExit
 if not d.get("studio_password"):
     words = ["kota", "mahol", "neet", "aura", "drop", "beat", "stage", "crowd", "lights", "reel"]
     d["studio_password"] = "-".join(secrets.choice(words) for _ in range(3)) + "-" + str(secrets.randbelow(900) + 100)
@@ -57,8 +67,17 @@ start() {
   [ -n "$url" ] || { echo "The tunnel didn't give a link; see $RUN/tunnel.log"; exit 1; }
   echo "$url" > $RUN/url.txt
   echo "Studio: $url"
-  echo "Password: $pw  (any user name)"
+  case "$pw" in none*) echo "Password: $pw" ;; *) echo "Password: $pw  (any user name)" ;; esac
   echo "On this Mac: http://127.0.0.1:$PORT/"
+}
+
+restart_studio() {
+  if alive studio; then
+    pid=$(cat $RUN/studio.pid); pkill -TERM -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null
+    for i in {1..10}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  fi
+  rm -f $RUN/studio.pid $RUN/awake.pid
+  start
 }
 
 stop() {
@@ -78,10 +97,12 @@ case "${1:-status}" in
   start) start ;;
   stop) stop ;;
   restart) stop; sleep 1; start ;;
+  open) password open >/dev/null; restart_studio ;;
+  lock) password lock >/dev/null; restart_studio ;;
   url) cat $RUN/url.txt 2>/dev/null || echo "Not hosted (scripts/host_studio.sh start)" ;;
   password) password ;;
   status)
     for p in studio tunnel awake; do alive $p && echo "$p: running" || echo "$p: stopped"; done
     [ -f $RUN/url.txt ] && echo "link: $(cat $RUN/url.txt)" ;;
-  *) echo "usage: $0 start|stop|restart|url|status|password"; exit 1 ;;
+  *) echo "usage: $0 start|stop|restart|url|status|password|open|lock"; exit 1 ;;
 esac
