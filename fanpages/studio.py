@@ -10,8 +10,11 @@
 - **Add music:** upload an audio file; its beat and drops are found and it joins the track list.
 
 Renders run one at a time in the background. Everything is saved in data/reels/<id>/reel.json the
-moment it changes. `--host 0.0.0.0` lets others on the same network open it (no login: only on a
-trusted network).
+moment it changes.
+
+**Sharing it.** `--host 0.0.0.0` lets others on the same network open it (or a tunnel puts it on
+the internet). Then a password is required: set `studio_password` in config/settings.local.json
+(not in git) or FP_STUDIO_PASSWORD. The browser asks for it once (any user name).
 """
 from __future__ import annotations
 
@@ -133,9 +136,32 @@ def _safe_name(s: str) -> str:
 
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────
+PASSWORD = ""
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+    def _allowed(self) -> bool:
+        """Basic auth when a password is set (any user name)."""
+        if not PASSWORD:
+            return True
+        import base64
+        import hmac
+        h = self.headers.get("Authorization") or ""
+        if h.startswith("Basic "):
+            try:
+                given = base64.b64decode(h[6:]).decode("utf-8", "replace").split(":", 1)[1]
+            except Exception:
+                given = ""
+            if hmac.compare_digest(given.encode(), PASSWORD.encode()):
+                return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Reels Studio", charset="UTF-8"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
 
     def _json(self, data, code=200):
         body = json.dumps(data, ensure_ascii=False).encode()
@@ -183,6 +209,8 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(buf)
 
     def do_GET(self):
+        if not self._allowed():
+            return
         u = urlparse(self.path)
         path = u.path
         try:
@@ -222,6 +250,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": False, "error": str(e)}, 400)
 
     def do_POST(self):
+        if not self._allowed():
+            return
         u = urlparse(self.path)
         path = u.path
         try:
@@ -297,7 +327,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(host: str = "127.0.0.1", port: int = 8770, open_browser: bool = True) -> None:
-    global WORK
+    global WORK, PASSWORD
+    import os
+    PASSWORD = os.environ.get("FP_STUDIO_PASSWORD") or config.settings().get("studio_password") or ""
+    if host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD:
+        raise StepError("the studio would be open to other machines with no password: set studio_password in "
+                        "config/settings.local.json (or FP_STUDIO_PASSWORD) first")
     WORK = Worker()
     for r in reels.all_reels():                          # renders cut off by a restart: do them again
         if r.get("status") == "rendering" and not reels.rendering_elsewhere(r["id"]):
