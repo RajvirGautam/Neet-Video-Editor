@@ -356,67 +356,93 @@ def serve(host: str = "127.0.0.1", port: int = 8770, open_browser: bool = True) 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reels Studio · Arivihan fan pages</title><style>
 :root{--bg:#0B0D11;--s:#14171D;--r:#1B1F27;--l:#262B35;--fg:#E9ECF2;--m:#969EAD;--f:#626A79;--a:#7C6CFF;--ok:#3FBF74;--w:#E6A33C;--bad:#E5484D;--drop:#FF4D6D;color-scheme:dark}
-*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Inter,-apple-system,system-ui,sans-serif;display:flex;flex-direction:column}
-button,select,input,textarea{font:inherit;color:var(--fg);background:var(--s);border:1px solid var(--l);border-radius:8px;padding:7px 11px}
-button{cursor:pointer;white-space:nowrap}button:hover{border-color:#3a4150}button:disabled{opacity:.45;cursor:default}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Inter,-apple-system,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{font:inherit;color:var(--fg);background:var(--s);border:1px solid var(--l);border-radius:8px;padding:7px 11px;max-width:100%}
+button,.btn{cursor:pointer;white-space:nowrap}button:hover,.btn:hover{border-color:#3a4150}button:disabled{opacity:.45;cursor:default}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--l);border-radius:8px;padding:7px 11px;background:var(--s);color:var(--fg);text-decoration:none;font-size:14px}
 button.pri{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:600}button.acc{background:var(--a);border-color:var(--a);color:#fff}
-button.bad{color:var(--bad);border-color:#5a2a2c}textarea{width:100%;resize:vertical}input[type=text],input:not([type]){width:100%}
-header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--l);flex-wrap:wrap}
-h1{font-size:17px;margin:0 14px 0 0;letter-spacing:-.01em}.tabs{display:flex;gap:4px;flex-wrap:wrap}
-.tabs button{border-color:transparent;background:none;color:var(--m)}.tabs button.on{background:var(--r);color:var(--fg);border-color:var(--l)}
+button.bad{color:var(--bad);border-color:#5a2a2c}textarea{width:100%;resize:vertical}input:not([type]),input[type=text]{width:100%}
+select{text-overflow:ellipsis}
+/* header: brand · tabs (scroll sideways when narrow) · actions; on small screens the tabs get their own row */
+header{display:flex;align-items:center;gap:8px 14px;padding:10px 16px;border-bottom:1px solid var(--l)}
+h1{font-size:17px;margin:0;letter-spacing:-.01em;white-space:nowrap;flex:none}
+.tabs{flex:1 1 auto;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.tabs::-webkit-scrollbar{display:none}
+.tabs button{border-color:transparent;background:none;color:var(--m);flex:none}.tabs button.on{background:var(--r);color:var(--fg);border-color:var(--l)}
 .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--l);font-size:11px;text-align:center;color:var(--fg)}
-.sp{flex:1}.who{width:140px!important}.work{color:var(--m);font-size:12px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.work b{color:var(--w);font-weight:500}
-.app{flex:1;display:grid;grid-template-columns:310px 1fr;min-height:0}
-.list{border-right:1px solid var(--l);overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
-.item{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:8px;border:1px solid var(--l);border-radius:10px;background:var(--s);cursor:pointer;text-align:left}
-.item.cur{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}.item img,.item .ph{width:54px;height:96px;object-fit:cover;border-radius:6px;background:#000}
-.item .t{font-weight:600;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.item .s{color:var(--m);font-size:12px;margin-top:4px}
-.pill{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:5px;background:var(--r);color:var(--m)}
+.hacts{flex:none;display:flex;gap:8px;align-items:center}.who{width:130px!important}
+.work{padding:6px 16px;border-bottom:1px solid var(--l);color:var(--m);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.work:empty{display:none}.work b{color:var(--w);font-weight:500}
+.app{flex:1;display:grid;grid-template-columns:320px minmax(0,1fr);min-height:0}
+/* the reel list */
+.list{border-right:1px solid var(--l);overflow-y:auto;overflow-x:hidden;padding:10px;display:flex;flex-direction:column;gap:8px}
+.item{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;padding:8px;border:1px solid var(--l);border-radius:10px;background:var(--s);cursor:pointer;text-align:left;white-space:normal;width:100%;flex:none}
+.item.cur{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}.item img,.item .ph{width:54px;height:96px;object-fit:cover;border-radius:6px;background:#000;display:block}
+.item .t{font-weight:600;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.item .s{color:var(--m);font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:5px;background:var(--r);color:var(--m);white-space:nowrap}
 .pill.review{background:#2a2550;color:#B9B0FF}.pill.approved{background:#123322;color:var(--ok)}.pill.changes{background:#3a2a10;color:var(--w)}
 .pill.rejected{background:#3a1416;color:var(--bad)}.pill.posted{background:#10283a;color:#6CC4FF}.pill.rendering,.pill.planned{background:#33290f;color:var(--w)}.pill.failed{background:#3a1416;color:var(--bad)}
-.detail{overflow:auto;padding:16px 20px 60px}.empty{color:var(--m);padding:40px;text-align:center}
-.grid{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:22px;align-items:start}
-.vid{position:sticky;top:0}video{width:100%;aspect-ratio:9/16;background:#000;border-radius:12px;display:block}
-.noimg{width:100%;aspect-ratio:9/16;border-radius:12px;background:var(--s);border:1px dashed var(--l);display:flex;align-items:center;justify-content:center;color:var(--m);text-align:center;padding:20px}
+/* the open reel */
+.detail{overflow-y:auto;overflow-x:hidden;padding:16px 20px 60px}.empty{color:var(--m);padding:40px 10px;text-align:center}
+.grid{display:grid;grid-template-columns:minmax(240px,360px) minmax(0,1fr);gap:24px;align-items:start;max-width:1200px}
+.vid{position:sticky;top:0}video{width:100%;max-height:78vh;aspect-ratio:9/16;background:#000;border-radius:12px;display:block;object-fit:contain}
+.noimg{width:100%;aspect-ratio:9/16;max-height:78vh;border-radius:12px;background:var(--s);border:1px dashed var(--l);display:flex;align-items:center;justify-content:center;color:var(--m);text-align:center;padding:20px}
 .tl{position:relative;display:flex;height:30px;margin-top:10px;border-radius:6px;overflow:hidden;border:1px solid var(--l)}
-.tl div{height:100%;border-right:1px solid var(--bg);cursor:pointer;font-size:9.5px;color:#0B0D11;overflow:hidden;white-space:nowrap;padding:2px 3px;font-weight:600}
+.tl div{height:100%;border-right:1px solid var(--bg);cursor:pointer;font-size:9.5px;color:#0B0D11;overflow:hidden;white-space:nowrap;padding:2px 3px;font-weight:600;flex:none}
 .tl .hero,.tl .peak_drop{background:var(--drop)}.tl .teacher,.tl .teacher_end,.tl .any_teacher,.tl .tease{background:#9C8CFF}.tl .crowd,.tl .peak{background:#E6A33C}
 .tl .build{background:#5FA8D3}.tl .aura{background:#4DB38A}.tl .mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;border:0;padding:0}
-.legend{display:flex;gap:10px;flex-wrap:wrap;color:var(--m);font-size:11.5px;margin-top:6px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-.form{display:flex;flex-direction:column;gap:14px;min-width:0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-label{display:block;color:var(--m);font-size:12px;margin-bottom:5px}label .c{float:right;color:var(--f)}
+.legend{display:flex;gap:6px 12px;flex-wrap:wrap;color:var(--m);font-size:11.5px;margin-top:6px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.form{display:flex;flex-direction:column;gap:14px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1 1 220px}
+.head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.head b{overflow-wrap:anywhere}
+label{display:flex;justify-content:space-between;gap:10px;color:var(--m);font-size:12px;margin-bottom:5px}label .c{color:var(--f);text-align:right}
 .ost{font-size:16px;font-weight:700}.ttl{font-size:15px;font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:7px;border:1px solid var(--l);border-radius:8px;background:var(--s)}
-.chip{background:var(--r);border:1px solid var(--l);border-radius:14px;padding:2px 4px 2px 9px;font-size:13px;display:flex;align-items:center;gap:3px}
-.chip button{border:0;background:none;padding:0 5px;color:var(--m);line-height:1}.chips input{border:0;background:none;flex:1;min-width:140px;padding:3px}
-.card{border:1px solid var(--l);border-radius:12px;padding:12px;background:var(--s)}.muted{color:var(--m);font-size:12.5px}
-.warn{color:var(--w);font-size:12.5px}.err{color:var(--bad);font-size:12.5px}.acts{display:flex;gap:8px;flex-wrap:wrap}
-.hist{font-size:12px;color:var(--m);max-height:150px;overflow:auto}.hist div{padding:2px 0;border-bottom:1px solid var(--r)}
+.chip{background:var(--r);border:1px solid var(--l);border-radius:14px;padding:2px 4px 2px 9px;font-size:13px;display:inline-flex;align-items:center;gap:3px;max-width:100%;overflow-wrap:anywhere}
+.chip button{border:0;background:none;padding:0 5px;color:var(--m);line-height:1}.chips input{border:0;background:none;flex:1 1 140px;padding:3px;width:auto}
+.card{border:1px solid var(--l);border-radius:12px;padding:12px;background:var(--s);overflow-wrap:anywhere}.muted{color:var(--m);font-size:12.5px;overflow-wrap:anywhere}
+.warn{color:var(--w);font-size:12.5px}.err{color:var(--bad);font-size:12.5px;overflow-wrap:anywhere}.acts{display:flex;gap:8px;flex-wrap:wrap}
+.hist{font-size:12px;color:var(--m);max-height:150px;overflow:auto}.hist div{padding:2px 0;border-bottom:1px solid var(--r);overflow-wrap:anywhere}
+.shots{font-size:12px;color:var(--m);max-height:170px;overflow:auto}.shots div{padding:2px 0;overflow-wrap:anywhere}
+summary{cursor:pointer}
 dialog{background:var(--s);color:var(--fg);border:1px solid var(--l);border-radius:14px;padding:18px;width:min(520px,92vw)}
-dialog::backdrop{background:#000a}.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--r);border:1px solid var(--l);padding:9px 14px;border-radius:9px;display:none;z-index:9}
-.shots{font-size:12px;color:var(--m);max-height:170px;overflow:auto}.shots div{padding:2px 0}
-@media(max-width:900px){.app{grid-template-columns:1fr}.list{max-height:34vh;border-right:0;border-bottom:1px solid var(--l)}.grid{grid-template-columns:1fr}.vid{position:static}}
+dialog::backdrop{background:#000a}dialog select{width:100%}.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:92vw;background:var(--r);border:1px solid var(--l);padding:9px 14px;border-radius:9px;display:none;z-index:9;overflow-wrap:anywhere}
+/* below wide desktops the tabs get their own row */
+@media(max-width:1280px){header{flex-wrap:wrap}h1{flex:1 1 auto}.tabs{order:3;flex:1 1 100%}}
+/* laptops */
+@media(max-width:1100px){.app{grid-template-columns:280px minmax(0,1fr)}.grid{grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:18px}}
+/* tablets: list on top, reel below */
+@media(max-width:860px){
+ header{flex-wrap:wrap}h1{flex:1 1 auto}.tabs{order:3;flex:1 1 100%}
+ body{overflow:auto;height:auto}.app{display:block}
+ .list{border-right:0;border-bottom:1px solid var(--l);flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:10px 12px}
+ .item{width:260px;flex:none}
+ .detail{overflow:visible;padding:14px 14px 60px}.grid{grid-template-columns:minmax(0,1fr)}.vid{position:static;max-width:420px;margin:0 auto;width:100%}
+ video,.noimg{max-height:72vh}
+}
+/* phones */
+@media(max-width:520px){label .hint{display:none}h1{font-size:16px}.who{width:96px!important}.hacts .btn span.lbl,.hacts button span.lbl{display:none}.item{width:230px}}
 </style></head><body>
-<header><h1>Reels Studio</h1><div class="tabs" id="tabs"></div><span class="sp"></span>
-<span class="work" id="work"></span><button class="acc" onclick="openNew()">+ New reel</button>
-<label style="margin:0"><input type="file" id="up" accept="audio/*" style="display:none" onchange="upload(this)"><span class="b" style="display:inline-block;border:1px solid var(--l);border-radius:8px;padding:7px 11px;cursor:pointer;color:var(--fg);font-size:14px">♪ Add music</span></label>
-<input class="who" id="who" placeholder="your name"></header>
+<header><h1>Reels Studio</h1><div class="tabs" id="tabs"></div>
+<div class="hacts"><button class="acc" onclick="openNew()" title="New reel">+<span class="lbl"> New reel</span></button>
+<label class="btn" style="margin:0" title="Add music">♪<span class="lbl"> Add music</span><input type="file" id="up" accept="audio/*" style="display:none" onchange="upload(this)"></label>
+<input class="who" id="who" placeholder="your name"></div></header><div class="work" id="work"></div>
 <div class="app"><div class="list" id="list"></div><div class="detail" id="detail"><div class="empty">Pick a reel on the left.</div></div></div>
 <dialog id="dlg"><h3 style="margin-top:0">New reel</h3>
 <div class="form"><div><label>Kind</label><select id="nk" onchange="nkChange()"></select></div>
 <div id="npw"><label>Teacher</label><select id="np"></select></div>
 <div><label>Music</label><select id="nt"><option value="">Pick the best one for me</option></select></div>
-<p class="muted">It's planned on the music (the teacher's best close-up lands on the drop), Claude writes the words, then it renders. About 2–4 minutes.</p>
+<p class="muted">It's planned on the music (the teacher's best close-up lands on the drop), Claude writes the words, then it renders. It takes a few minutes (longer when Drive is slow).</p>
 <div class="acts"><button class="pri" onclick="makeNew()">Make it</button><button onclick="dlg.close()">Cancel</button></div></div></dialog>
 <div class="toast" id="toast"></div>
 <script>
 const TABS=[["review","To review"],["changes","Changes asked"],["approved","Ready to upload"],["posted","Posted"],["making","Being made"],["rejected","Rejected"]];
 const MAKING=["planned","rendering","failed"];
 let st={reels:[],counts:{}},opts=null,tab="review",cur=null,reel=null,dirty=false,timer=null;
-const $=id=>document.getElementById(id),who=$("who");who.value=localStorage.who||"";who.oninput=()=>localStorage.who=who.value;
+const $=id=>document.getElementById(id),who=$("who");
+const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+who.value=store.get("who");who.oninput=()=>store.set("who",who.value);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clean=t=>String(t||"").replace(/\s*#[\w]+/g,"").trim();
 function toast(t,bad){const e=$("toast");e.textContent=t;e.style.display="block";e.style.color=bad?"var(--bad)":"";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",bad?6000:2500);}
 async function api(path,body){const r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,who:who.value})});
 const j=await r.json();if(j.ok===false||(!r.ok&&j.error)){toast(j.error||"failed",true);throw new Error(j.error);}return j;}
@@ -430,7 +456,7 @@ function drawTabs(){$("tabs").innerHTML=TABS.map(([k,l])=>{const n=k==="making"?
 function setTab(k){tab=k;drawTabs();drawList();}
 function drawList(){const rs=st.reels.filter(r=>inTab(r,tab));
  $("list").innerHTML=rs.map(r=>`<button class="item ${r.id===cur?"cur":""}" onclick="load('${r.id}')">${r.thumb?`<img src="${r.thumb}?${esc(r.updated)}" loading="lazy">`:`<div class="ph"></div>`}
- <div><div class="t">${esc(r.title||r.on_screen_text||r.id)}</div><div class="s"><span class="pill ${r.status}">${esc(r.status)}</span> ${r.duration?r.duration.toFixed(0)+" s":""}</div>
+ <div><div class="t">${esc(clean(r.title)||r.on_screen_text||r.id)}</div><div class="s"><span class="pill ${r.status}">${esc(r.status)}</span> ${r.duration?r.duration.toFixed(0)+" s":""}</div>
  <div class="s">${esc(r.subject||"Mahol montage")}${r.track?" · ♪ "+esc(r.track):""}</div>${r.needs_render?`<div class="s warn">needs a re-render</div>`:""}</div></button>`).join("")||`<div class="empty">Nothing here.</div>`;}
 async function load(id,quiet){cur=id;reel=await api("/api/reel/"+id);dirty=false;drawList();drawDetail(quiet);}
 function chipsHTML(){return (reel.hashtags||[]).map((t,i)=>`<span class="chip">#${esc(t)}<button title="remove" onclick="rmTag(${i})">×</button></span>`).join("")+`<input id="tagin" placeholder="add a hashtag, Enter" onkeydown="tagKey(event)">`;}
@@ -447,22 +473,22 @@ function drawDetail(quiet){const r=reel,D=$("detail");if(!r){D.innerHTML="";retu
  <div class="legend"><span><i style="background:var(--drop)"></i>drop shot</span><span><i style="background:#9C8CFF"></i>teacher</span><span><i style="background:#E6A33C"></i>crowd</span><span><i style="background:#5FA8D3"></i>build-up</span><span><i style="background:#4DB38A"></i>outro</span></div>`:""}
  <p class="muted">${esc(r.id)} · ${r.duration?r.duration.toFixed(1)+" s":""} ${r.loudness?"· "+r.loudness+" LUFS":""}</p></div>
  <div class="form">
- <div class="row"><span class="pill ${r.status}">${esc(r.status==="approved"?"ready to upload":r.status)}</span><b>${esc(r.subject||"Mahol montage")}</b><span class="muted">${esc(opts?.kinds?.[r.kind]||r.kind)}</span></div>
+ <div class="head"><span class="pill ${r.status}">${esc(r.status==="approved"?"ready to upload":r.status)}</span><b>${esc(r.subject||"Mahol montage")}</b><span class="muted">${esc(opts?.kinds?.[r.kind]||r.kind)}</span></div>
  ${r.status==="changes"&&r.note?`<div class="card warn">Changes asked: ${esc(r.note)}</div>`:""}${r.error?`<div class="card err">${esc(r.error)}</div>`:""}
- <div><label>On-screen text <span class="c">burned into the video · changing it needs a re-render</span></label><input class="ost" id="f_on_screen_text" value="${esc(r.on_screen_text)}" ${done?"disabled":""}></div>
+ <div><label>On-screen text <span class="c hint">burned into the video · changing it needs a re-render</span></label><input class="ost" id="f_on_screen_text" value="${esc(r.on_screen_text)}" ${done?"disabled":""}></div>
  ${r.needs_render?`<div class="row warn">The on-screen text changed. <button class="acc" onclick="act('render')">Re-render now</button></div>`:""}
  <div><label>Title <span class="c" id="c_title">${(r.title||"").length}/100</span></label><input class="ttl" id="f_title" value="${esc(r.title)}" maxlength="100" ${done?"disabled":""}></div>
  <div><label>Caption (description)</label><textarea id="f_caption" rows="4" ${done?"disabled":""}>${esc(r.caption)}</textarea></div>
  <div><label>Hashtags <span class="c" id="c_tags">${(r.hashtags||[]).length}</span></label><div class="chips" id="chips">${chipsHTML()}</div></div>
- <div class="row"><div style="flex:1;min-width:180px"><label>Page</label><input id="f_page" list="pagelist" value="${esc(r.page)}" placeholder="which fan page posts it" ${done?"disabled":""}>
+ <div class="row"><div class="grow"><label>Page</label><input id="f_page" list="pagelist" value="${esc(r.page)}" placeholder="which fan page posts it" ${done?"disabled":""}>
  <datalist id="pagelist">${(st.pages||[]).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} ${esc(p.handle)}</option>`).join("")}</datalist></div>
- <div style="width:220px"><label>Post at (optional)</label><input id="f_post_at" type="datetime-local" value="${esc(r.post_at)}" ${done?"disabled":""}></div></div>
- <div class="card"><label>Music <span class="c">the drop moves with the track</span></label><div class="row"><select id="trk" style="flex:1;min-width:200px" ${busy||done?"disabled":""}>${tracks}</select>
+ <div class="grow"><label>Post at (optional)</label><input id="f_post_at" type="datetime-local" value="${esc(r.post_at)}" ${done?"disabled":""}></div></div>
+ <div class="card"><label>Music <span class="c hint">the drop moves with the track</span></label><div class="row"><select id="trk" class="grow" ${busy||done?"disabled":""}>${tracks}</select>
  <button onclick="preview()" title="hear the drop">▶ drop</button><button onclick="setMusic()" ${busy||done?"disabled":""}>Use this track</button></div>${lic}<audio id="aud" style="display:none"></audio></div>
  <div class="acts">${!done&&!ready?`<button class="pri" onclick="decide('approve')" ${busy||!r.video?"disabled":""}>✓ Pass for upload</button>
  <button onclick="decide('changes')" ${busy?"disabled":""}>Ask for changes</button><button class="bad" onclick="decide('reject')" ${busy?"disabled":""}>Reject</button>`:""}
  ${ready?`<button class="pri" onclick="copy('title')">Copy title</button><button class="pri" onclick="copy('caption')">Copy caption + hashtags</button>
- ${r.download?`<a href="${r.download}"><button>⬇ Download video</button></a>`:""}<button onclick="decide('posted')">Mark as posted</button><button onclick="decide('reopen')">Back to review</button>`:""}
+ ${r.download?`<a class="btn" href="${r.download}">⬇ Download video</a>`:""}<button onclick="decide('posted')">Mark as posted</button><button onclick="decide('reopen')">Back to review</button>`:""}
  ${done?`<button onclick="decide('reopen')">Back to review</button>`:""}</div>
  <textarea id="note" rows="2" placeholder="Note (for Ask for changes), or the post link (for Mark as posted)"></textarea>
  ${!done?`<div class="acts"><button onclick="act('replan')" ${busy?"disabled":""} title="same music, other clips">↻ Other shots</button><button onclick="act('words')" ${busy?"disabled":""}>✎ Rewrite the words (Claude)</button><button onclick="act('render')" ${busy?"disabled":""}>Re-render</button></div>`:""}
@@ -502,5 +528,5 @@ async function upload(inp){const f=inp.files[0];if(!f)return;toast("Adding "+f.n
  if(!j.ok){toast(j.error||"upload failed",true);return;}opts=await api("/api/options");toast(`Added ${j.track.name}: ${j.track.bpm.toFixed(0)} BPM, ${j.track.drops} drop(s)`);if(reel)drawDetail();}
 document.addEventListener("keydown",e=>{if(["TEXTAREA","INPUT","SELECT"].includes(document.activeElement.tagName))return;
  const rs=st.reels.filter(r=>inTab(r,tab)),i=rs.findIndex(r=>r.id===cur);if(e.key==="j"&&rs[i+1])load(rs[i+1].id);if(e.key==="k"&&i>0)load(rs[i-1].id);});
-(async()=>{opts=await api("/api/options");await refresh();const first=st.reels.find(r=>inTab(r,tab));if(first)load(first.id);})();
+(async()=>{opts=await api("/api/options");await refresh();const first=st.reels.find(r=>inTab(r,tab));if(first)await load(first.id);})();
 </script></body></html>"""
