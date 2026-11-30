@@ -8,6 +8,7 @@
 #   scripts/cloud.sh schema         apply cloud/schema.sql (safe to repeat)
 #   scripts/cloud.sh deploy         put cloud/web on Cloudflare Pages and print the link
 #   scripts/cloud.sh start|stop     the Mac's worker (restarted if it crashes; survives sleep)
+#   scripts/cloud.sh reload         load new code after the current job (restart cuts a job off)
 #   scripts/cloud.sh status|log|url
 #
 # Needs `supabase login` and `wrangler login` once on this Mac (each opens the browser).
@@ -147,6 +148,7 @@ case "${1:-status}" in
   start)  start ;;
   stop)   stop ;;
   restart) stop; start ;;
+  reload) touch "$RUN/reload"; echo "worker: reloads with the new code after its current job" ;;
   log)    tail -n 40 "$RUN/worker.log" ;;
   url)    setting cloud_page_url ;;
   status)

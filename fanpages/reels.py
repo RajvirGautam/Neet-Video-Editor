@@ -54,6 +54,8 @@ AURA = {"phone_lights", "night_lights", "crowd_wide", "stage_wide", "standing_ov
 CLOSE = {"teacher_close", "teacher_reaction", "selfie_moment", "felicitation", "teacher_entry"}
 TEASE = {"teacher_entry", "teacher_in_crowd", "barricade_line", "backstage", "teacher_medium", "welcome"}
 
+STUDENT_FOCUS = {"gift_or_fan_art", "audience_close_reaction"}   # at most one per reel: never single out a student
+ONE_STUDENT = re.compile(r"^(an? |the )?(student|girl|boy|fan)\b", re.I)          # a label whose subject is one student
 KIT_FX = {"riser": "{neet_assets}/SFX/Riser.wav", "boom": "{neet_assets}/SFX/Boom 1.mp3",
           "leak_open": "{editing_pack}/LIGHT LEAKS/_3.mov", "leak_drop": "{editing_pack}/LIGHT LEAKS/_14.mov"}
 
@@ -222,8 +224,9 @@ def person_shots(pid: str, recs: dict[str, dict], used: Counter, eyes=None) -> l
 
 
 def label_shots(role: str, recs: dict[str, dict], used: Counter, person: str | None = None) -> list[dict]:
-    """Shots for a role from the labels. In a teacher's fan edit (person given), crowd shots that
-    feature another teacher are left out."""
+    """Shots for a role from the labels. In a teacher's fan edit (person given), shots that are
+    another teacher's moment are left out: crowd, peak and outro shots where another teacher is on
+    screen longer, and build-ups with another teacher but not this one."""
     want = {"build": BUILD, "crowd": CROWD, "peak": PEAK, "aura": AURA}[role]
     out = []
     for r in recs.values():
@@ -233,9 +236,14 @@ def label_shots(role: str, recs: dict[str, dict], used: Counter, person: str | N
         if not hit:
             continue
         on_screen = ((r.get("look") or {}).get("people") or {})
-        if person and role in ("crowd", "peak") and person not in on_screen and (lab.get("faculty_on_screen") or any(
-                pid != person and (v["seconds"] >= 2 or v["best"] >= 0.55) for pid, v in on_screen.items())):
-            continue                                       # another teacher's moment, not this one's crowd
+        if person:                                         # another teacher's moment, not this one's
+            mine = (on_screen.get(person) or {}).get("seconds", 0)
+            others = [v["seconds"] for pid, v in on_screen.items() if pid != person and (v["seconds"] >= 2 or v["best"] >= 0.55)]
+            absent_but_others = person not in on_screen and (lab.get("faculty_on_screen") or others)
+            if role in ("crowd", "peak", "aura") and (absent_but_others or any(o > mine for o in others)):
+                continue
+            if role == "build" and absent_but_others:
+                continue
         score = (0.6 * lab.get("filler_score", 0) + 0.4 * lab.get("hero_score", 0) + 0.7 * len(hit)
                  + (1 if lab.get("quality") == "good" else 0) - 2.5 * used[r["id"]])
         if role == "aura" and "outro_aura" in lab.get("reel_fit", []):
@@ -354,13 +362,19 @@ def plan(kind: str, person: str | None = None, track: str | None = None, seed: i
         pools[role] = label_shots(role, recs, used, pid)
 
     recs_taken: list[tuple] = []
+    n_solo = [0]
 
     def near(s: dict) -> bool:                          # filmed within 2 recordings of a shot already used
         link, n = s.get("rec") or (None, None)
         return n is not None and any(l == link and m is not None and abs(m - n) <= 2 for l, m in recs_taken)
 
+    def solo(s: dict) -> bool:                          # a shot built around one student (fan art, a close reaction)
+        lab = recs[s["clip_id"]]["label"]
+        return bool(set(lab.get("shot_types", [])) & STUDENT_FOCUS) or bool(ONE_STUDENT.match(lab.get("summary") or ""))
+
     def pick(pool: list[dict], dur: float, taken: set, pred=lambda s: True, top: int = 4) -> dict | None:
-        return _pick(pool, dur, taken, lambda s: pred(s) and not near(s), top) or _pick(pool, dur, taken, pred, top)
+        ok = lambda s: pred(s) and not (n_solo[0] and solo(s))       # at most one such shot per reel
+        return _pick(pool, dur, taken, lambda s: ok(s) and not near(s), top) or _pick(pool, dur, taken, ok, top)
 
     def _pick(pool: list[dict], dur: float, taken: set, pred, top: int) -> dict | None:
         ok = []
@@ -393,8 +407,9 @@ def plan(kind: str, person: str | None = None, track: str | None = None, seed: i
             # one no other reel has used for its drop comes first
             big = lambda s: s["size"] >= 0.08 and s["run"][1] - s["run"][0] >= min(dur, 2.0)
             got = first_fresh(pools["teacher"], dur, big, top=1) or pick(pools["teacher"], dur, taken, top=1)
-        elif role == "tease":
-            got = first_fresh(pools["teacher"][3:], dur, lambda s: s["tease"]) or first_fresh(pools["build"], dur)
+        elif role == "tease":                           # the teacher on screen for most of the cut
+            got = first_fresh(pools["teacher"][3:], dur, lambda s: s["tease"] and s["run"][1] - s["run"][0] >= min(0.7 * dur, 1.5)) \
+                or first_fresh(pools["build"], dur)
         elif role in ("teacher", "teacher_end"):
             got = first_fresh(pools["teacher"], dur, top=5 if role == "teacher" else 2, fresh_pred=lambda s: s["size"] >= 0.05) \
                 or first_fresh(pools["crowd"], dur)
@@ -407,6 +422,7 @@ def plan(kind: str, person: str | None = None, track: str | None = None, seed: i
         if not got:
             raise StepError(f"no clip left for the {role} shot ({dur:.1f} s)")
         taken.add(got["clip_id"])
+        n_solo[0] += solo(got)
         recs_taken.append(got.get("rec") or (None, None))
         r = recs[got["clip_id"]]
         clips.append({"src": library.DRIVE_DL.format(r["id"]), "start": got["start"], "beats": beats,

@@ -36,6 +36,7 @@ from .util import StepError, log, low_priority, now_iso, read_json, write_json
 MONTAGE = config.DATA / "montage"
 STATE = config.DATA / "cloud" / "state.json"
 PREVIEWS = config.DATA / "cloud" / "previews"
+RELOAD = config.DATA / "cloud" / "reload"
 BUCKET = "reels"
 MIN_FREE_GB = 0.8
 PAGE_FIELDS = ("status", "on_screen_text", "title", "caption", "hashtags", "page", "post_at", "note", "needs_render")
@@ -513,6 +514,10 @@ def run(poll: float = 5.0) -> None:
 
     last_prune = 0.0
     while True:
+        if RELOAD.exists():                          # scripts/cloud.sh reload: new code, between jobs
+            RELOAD.unlink()
+            log("cloud: reloading (new code)")
+            return
         try:
             pull()
             if _disk_free() >= MIN_FREE_GB:
