@@ -55,6 +55,7 @@ CLOSE = {"teacher_close", "teacher_reaction", "selfie_moment", "felicitation", "
 TEASE = {"teacher_entry", "teacher_in_crowd", "barricade_line", "backstage", "teacher_medium", "welcome"}
 
 STUDENT_FOCUS = {"gift_or_fan_art", "audience_close_reaction"}   # at most one per reel: never single out a student
+FACULTY_BANNER = re.compile(r"top facult|faculty (banner|poster|standee|photos)", re.I)  # the printed faculty banner
 ONE_STUDENT = re.compile(r"^(an? |the )?(student|girl|boy|fan)\b", re.I)          # a label whose subject is one student
 KIT_FX = {"riser": "{neet_assets}/SFX/Riser.wav", "boom": "{neet_assets}/SFX/Boom 1.mp3",
           "leak_open": "{editing_pack}/LIGHT LEAKS/_3.mov", "leak_drop": "{editing_pack}/LIGHT LEAKS/_14.mov"}
@@ -253,8 +254,9 @@ def person_shots(pid: str, recs: dict[str, dict], used: Counter, eyes=None) -> l
         if pid not in ((r.get("look") or {}).get("people") or {}):
             continue
         lab = r["label"]
-        if someone_else(lab.get("summary", ""), pid, names):
-            continue
+        summ = lab.get("summary", "")
+        if someone_else(summ, pid, names) or (FACULTY_BANNER.search(summ) and not re.search(rf"\b{re.escape(names.get(pid, '~'))}\b", summ)):
+            continue                                      # another teacher's moment, or the faculty banner's photo of this one
         name = r["look"]["people"][pid]["name"]
         types = set(lab.get("shot_types", []))
         for run in _runs(timeline(r, eyes), pid):
