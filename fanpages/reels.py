@@ -234,12 +234,27 @@ def _shot(r: dict, role: str, score: float, start_hint: float, note: str, who: s
             "focus_x": focus_x if r["probe"].get("orientation") == "horizontal" else 0.5}
 
 
+def _first_names() -> dict[str, str]:
+    """pid → first name as the labels write it (Prince, Anushka, Ritesh…)."""
+    return {p["id"]: p["name"].split()[0] for p in people_with_clips()}
+
+
+def someone_else(summary: str, pid: str, names: dict[str, str]) -> bool:
+    """The label is about another teacher: it names one of them and not this one (a face on a
+    poster behind them is what the face match found)."""
+    said = {n for n in names.values() if re.search(rf"\b{re.escape(n)}\b", summary or "")}
+    return bool(said) and names.get(pid) not in said
+
+
 def person_shots(pid: str, recs: dict[str, dict], used: Counter, eyes=None) -> list[dict]:
     out = []
+    names = _first_names()
     for r in recs.values():
         if pid not in ((r.get("look") or {}).get("people") or {}):
             continue
         lab = r["label"]
+        if someone_else(lab.get("summary", ""), pid, names):
+            continue
         name = r["look"]["people"][pid]["name"]
         types = set(lab.get("shot_types", []))
         for run in _runs(timeline(r, eyes), pid):
@@ -261,6 +276,7 @@ def label_shots(role: str, recs: dict[str, dict], used: Counter, person: str | N
     another teacher's moment are left out: crowd, peak and outro shots where another teacher is on
     screen longer, and build-ups with another teacher but not this one."""
     want = {"build": BUILD, "crowd": CROWD, "peak": PEAK, "aura": AURA}[role]
+    names = _first_names() if person else {}
     out = []
     for r in recs.values():
         lab = r["label"]
@@ -270,6 +286,8 @@ def label_shots(role: str, recs: dict[str, dict], used: Counter, person: str | N
             continue
         on_screen = ((r.get("look") or {}).get("people") or {})
         if person:                                         # another teacher's moment, not this one's
+            if someone_else(lab.get("summary", ""), person, names):
+                continue
             mine = (on_screen.get(person) or {}).get("seconds", 0)
             others = [v["seconds"] for pid, v in on_screen.items() if pid != person and (v["seconds"] >= 2 or v["best"] >= 0.55)]
             absent_but_others = person not in on_screen and (lab.get("faculty_on_screen") or others)
