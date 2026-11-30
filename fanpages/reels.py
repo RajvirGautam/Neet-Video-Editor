@@ -407,7 +407,7 @@ def plan(kind: str, person: str | None = None, track: str | None = None, seed: i
     if kind == "mahol" or any(r == "any_teacher" for r, _, _ in seq):
         anyt = []
         for p in people_with_clips()[:9]:
-            if p["role"] in ("topper", "student"):
+            if p["role"] in ("topper", "student", "mentor"):   # mentors look like students to face matching
                 continue
             anyt += person_shots(p["id"], recs, used, eyes)[:6]
         pools["any_teacher"] = sorted(anyt, key=lambda s: -s["score"])
