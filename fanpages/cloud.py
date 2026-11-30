@@ -1,0 +1,532 @@
+"""The studio in the cloud: the manager's page runs on Cloudflare Pages + Supabase (free), so it is
+always up; this Mac only makes the videos.
+
+- **Supabase** holds the reels (words, status, history), the job queue and the media (bucket
+  `reels`: the upload-quality video, a 720p preview for watching, the thumbnail, music previews).
+- **The page** (`cloud/web/`) edits the words and decisions straight in Supabase and queues jobs:
+  new reel, re-render, other shots, other music, rewrite the words, add music.
+- **This Mac** (`fp cloud run`) polls the queue, runs each job with `fanpages.reels`, uploads the
+  result, and pulls the page's edits into data/reels/ (so `fp publish` and the CLI see them). When
+  the Mac sleeps, the page still works; jobs wait and start when it's back.
+
+Settings (config/settings.local.json, never in git): `cloud_url`, `cloud_secret_key` (the worker),
+`cloud_publishable_key` (the page; public by design), `cloud_page_url`.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from . import config, music, reels
+from .util import StepError, log, low_priority, now_iso, read_json, write_json
+
+MONTAGE = config.DATA / "montage"
+STATE = config.DATA / "cloud" / "state.json"
+PREVIEWS = config.DATA / "cloud" / "previews"
+BUCKET = "reels"
+MIN_FREE_GB = 0.8
+PAGE_FIELDS = ("status", "on_screen_text", "title", "caption", "hashtags", "page", "post_at", "note", "needs_render")
+TEXT_FIELDS = ("on_screen_text", "title", "caption", "hashtags")
+MAC_STATUSES = ("planned", "rendering", "failed")
+PRUNE_AFTER = {"rejected": timedelta(days=2), "posted": timedelta(days=14)}   # cloud copies only; the Mac keeps its own
+
+
+# ── talking to Supabase ──────────────────────────────────────────────────────
+def configured() -> bool:
+    s = config.settings()
+    return bool(s.get("cloud_url") and s.get("cloud_secret_key"))
+
+
+def _cfg() -> tuple[str, str]:
+    s = config.settings()
+    url = (os.environ.get("FP_CLOUD_URL") or s.get("cloud_url") or "").rstrip("/")
+    key = os.environ.get("FP_CLOUD_SECRET") or s.get("cloud_secret_key") or ""
+    if not url or not key:
+        raise StepError("the cloud isn't set up: cloud_url and cloud_secret_key go in config/settings.local.json "
+                        "(scripts/cloud.sh setup)")
+    return url, key
+
+
+def _req(method: str, path: str, body=None, headers: dict | None = None, raw: bytes | None = None,
+         timeout: int = 60, tries: int = 4):
+    url, key = _cfg()
+    h = {"apikey": key, "Authorization": f"Bearer {key}"}
+    data = raw
+    if raw is None and body is not None:
+        data = json.dumps(body, ensure_ascii=False).encode()
+        h["Content-Type"] = "application/json"
+    h.update(headers or {})
+    for attempt in range(tries):
+        req = urllib.request.Request(url + path, data=data, method=method, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                out = r.read()
+                if not out:
+                    return None
+                return json.loads(out) if "json" in (r.headers.get("Content-Type") or "") else out
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode("utf-8", "replace")[:500]
+            if e.code >= 500 and attempt < tries - 1:
+                time.sleep(2 * (attempt + 1))
+                continue
+            raise StepError(f"cloud: {method} {path.split('?')[0]} → {e.code} {msg}")
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            if attempt < tries - 1:
+                time.sleep(3 * (attempt + 1))
+                continue
+            raise StepError(f"cloud unreachable ({e})")
+
+
+def _q(v) -> str:
+    return urllib.parse.quote(str(v), safe="")
+
+
+def rest(method: str, q: str, body=None, prefer: str | None = None):
+    return _req(method, "/rest/v1/" + q, body, {"Prefer": prefer} if prefer else None)
+
+
+def upload(path: str, f: Path, ctype: str, bucket: str = BUCKET) -> None:
+    _req("POST", f"/storage/v1/object/{bucket}/{urllib.parse.quote(path)}", raw=f.read_bytes(), timeout=600, tries=3,
+         headers={"Content-Type": ctype, "x-upsert": "true", "cache-control": "max-age=31536000"})
+
+
+def listing(prefix: str, bucket: str = BUCKET) -> list[str]:
+    out = _req("POST", f"/storage/v1/object/list/{bucket}", {"prefix": prefix, "limit": 1000}) or []
+    return [prefix.rstrip("/") + "/" + o["name"] for o in out if o.get("id")]
+
+
+def remove(paths: list[str], bucket: str = BUCKET) -> None:
+    if paths:
+        _req("DELETE", f"/storage/v1/object/{bucket}", {"prefixes": paths})
+
+
+def _iso(s: str | None) -> str | None:
+    if not s:
+        return None
+    try:
+        return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S%z").isoformat()
+    except ValueError:
+        return s
+
+
+def _tid(file: str | None) -> str:
+    return hashlib.sha1(str(file or "").encode()).hexdigest()[:10]
+
+
+def _track_file(tid: str | None) -> str | None:
+    if not tid:
+        return None
+    for t in music.tracks():
+        if _tid(t["file"]) == tid:
+            return t["file"]
+    raise StepError("that track isn't on the Mac any more")
+
+
+# ── a reel as a row ──────────────────────────────────────────────────────────
+def _row(r: dict, text: bool = False, owned: bool = False) -> dict:
+    """The Mac's part of a reel; plus the words when `text`, and the status when the Mac set it
+    (`owned`), so a decision made on the page while the Mac slept is never overwritten."""
+    p = read_json(reels.REELS / r["id"] / "plan.json", {}) or {}
+    tr = r.get("track") or {}
+    row = {"id": r["id"], "kind": r["kind"], "subject": r.get("subject"), "error": (r.get("error") or "")[-600:],
+           "track": {"id": _tid(tr.get("file")), "name": tr.get("name"), "bpm": tr.get("bpm"),
+                     "source": tr.get("source", ""), "drop_in_track": tr.get("drop_in_track")} if tr else {},
+           "drop_at": r.get("drop_at"), "duration": r.get("duration"), "loudness": r.get("loudness"),
+           "timeline": [{k: c.get(k) for k in ("role", "who", "at", "dur", "note")} for c in r.get("timeline") or []],
+           "shots": [{"role": c.get("role"), "who": c.get("who"), "beats": c.get("beats"),
+                      "clip": c.get("path") or c.get("clip_id"), "start": c.get("start"), "note": c.get("note")}
+                     for c in p.get("clips", [])]}
+    if text:
+        row.update({k: r.get(k) or ([] if k == "hashtags" else "") for k in TEXT_FIELDS})
+    if owned or r["status"] in MAC_STATUSES:
+        row.update({"status": r["status"], "needs_render": bool(r.get("needs_render"))})
+    return row
+
+
+def _remote(rid: str) -> dict | None:
+    got = rest("GET", f"reels?id=eq.{_q(rid)}&select=*")
+    return got[0] if got else None
+
+
+def _push_history(r: dict) -> None:
+    """The reel's own history (written by fanpages.reels) goes up as events; entries that came from
+    the page (src: page) are already there."""
+    n = int(r.get("cloud_hist") or 0)
+    hist = r.get("history") or []
+    new = [{"reel_id": r["id"], "at": _iso(h.get("at")), "who": (h.get("who") or "Mac")[:40], "event": h["event"][:200],
+            "note": (h.get("note") or "")[:2000], "source": "mac"}
+           for h in hist[n:] if h.get("event") and h.get("src") != "page"]
+    if new:
+        rest("POST", "events", new, "return=minimal")
+    if len(hist) != n:
+        write_json(reels.REELS / r["id"] / "reel.json", r | {"cloud_hist": len(hist)})
+
+
+def push(rid: str, text: bool = False, media: bool = True, owned: bool = False) -> dict:
+    """Send this reel's state up (inserting it the first time, with its words and history)."""
+    r = reels.get(rid)
+    cur = _remote(rid)
+    if cur is None:
+        row = _row(r, text=True, owned=True) | {"page": r.get("page") or "", "post_at": r.get("post_at") or "",
+                                                "note": r.get("note") or "", "created_at": _iso(r.get("created")),
+                                                "posted_url": ((r.get("posted") or {}).get("manual") or {}).get("url", "")}
+        rest("POST", "reels", row, "return=minimal")
+        cur = {}
+    else:
+        rest("PATCH", f"reels?id=eq.{_q(rid)}", _row(r, text, owned), "return=minimal")
+    _push_history(r)
+    if media:
+        push_media(rid, cur)
+    return r
+
+
+def _preview(src: Path, out: Path) -> None:
+    enc = ["-c:v", "h264_videotoolbox", "-b:v", "2500k", "-maxrate", "3500k"] if config.IS_MAC else \
+          ["-c:v", "libx264", "-crf", "26", "-preset", "veryfast"]
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", "scale=720:-2", *enc,
+                        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)],
+                       capture_output=True, text=True, **low_priority())
+    if r.returncode:
+        raise StepError(f"preview encode failed: {r.stderr[-300:]}")
+
+
+def push_media(rid: str, cur: dict | None = None) -> bool:
+    """Upload the rendered video (if it's new): full quality, a 720p preview and the thumbnail."""
+    v, t = MONTAGE / rid / "video.mp4", MONTAGE / rid / "thumb.jpg"
+    if not v.exists():
+        return False
+    cur = cur if cur is not None else (_remote(rid) or {})
+    if (cur.get("media") or {}).get("removed"):
+        return False                                # pruned on purpose (posted / rejected long ago)
+    ver = int(v.stat().st_mtime)
+    if (cur.get("media") or {}).get("v") == ver:
+        return False
+    base = f"{rid}/{ver}"
+    with tempfile.TemporaryDirectory() as td:
+        pv = Path(td) / "p.mp4"
+        _preview(v, pv)
+        upload(base + ".mp4", v, "video/mp4")
+        upload(base + "-720.mp4", pv, "video/mp4")
+        size = v.stat().st_size + pv.stat().st_size
+    if t.exists():
+        upload(base + ".jpg", t, "image/jpeg")
+        size += t.stat().st_size
+    media = {"v": ver, "video": base + ".mp4", "preview": base + "-720.mp4",
+             "thumb": base + ".jpg" if t.exists() else None, "bytes": size}
+    rest("PATCH", f"reels?id=eq.{_q(rid)}", {"media": media}, "return=minimal")
+    old = [p for p in listing(rid + "/") if not p.startswith(base)]
+    remove(old)
+    log(f"cloud: {rid}: video up ({size / 1e6:.0f} MB){f', {len(old)} old file(s) removed' if old else ''}")
+    return True
+
+
+# ── the page's edits → data/reels ────────────────────────────────────────────
+def pull() -> int:
+    st = read_json(STATE, {}) or {}
+    since = st.get("pulled") or "1970-01-01T00:00:00+00:00"
+    rows = rest("GET", "reels?select=id,edited_at,posted_url," + ",".join(PAGE_FIELDS) +
+                f"&edited_at=gt.{_q(since)}&order=edited_at.asc") or []
+    last_ev = int(st.get("event_id") or 0)
+    evs = rest("GET", f"events?source=eq.page&id=gt.{last_ev}&order=id.asc&limit=500") or []
+    n = 0
+    by_reel: dict[str, list] = {}
+    for e in evs:
+        by_reel.setdefault(e["reel_id"], []).append(e)
+    for rid in {x["id"] for x in rows} | set(by_reel):
+        try:
+            r = reels.get(rid)
+        except StepError:
+            continue
+        row = next((x for x in rows if x["id"] == rid), None)
+        if row:
+            for k in PAGE_FIELDS:
+                if k == "status" and (r.get("status") in ("planned", "rendering") or row[k] in ("planned", "rendering", "failed")):
+                    continue                        # the Mac owns the status while it's making the reel
+                if k == "needs_render" and not row[k]:
+                    r.pop("needs_render", None)
+                    continue
+                r[k] = row[k]
+            if row.get("posted_url") and row.get("status") == "posted":
+                r.setdefault("posted", {})["manual"] = {"url": row["posted_url"], "at": row["edited_at"], "by": "page"}
+        for e in by_reel.get(rid, []):
+            r.setdefault("history", []).append({"at": e["at"], "who": e.get("who") or "", "event": e["event"], "src": "page",
+                                                **({"note": e["note"]} if e.get("note") else {})})
+        write_json(reels.REELS / rid / "reel.json", r | {"updated": now_iso()})
+        n += 1
+    if rows:
+        st["pulled"] = rows[-1]["edited_at"]
+    if evs:
+        st["event_id"] = evs[-1]["id"]
+    if rows or evs:
+        write_json(STATE, st)
+    return n
+
+
+# ── options for the page: tracks (with drop previews), teachers, kinds, pages ─
+def _track_preview(t: dict) -> dict:
+    drop = t["drops"][0]["t"] if t.get("drops") else None
+    start = max(0.0, (drop if drop is not None else 30.0) - 8.0)
+    tid = _tid(t["file"])
+    f = PREVIEWS / f"{tid}.mp3"
+    if not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", "18", "-i", t["file"],
+                            "-af", "afade=t=out:st=16.5:d=1.5", "-ac", "2", "-b:a", "112k", str(f)],
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise StepError(f"preview of {t['name']}: {r.stderr[-200:]}")
+        upload(f"music/{tid}.mp3", f, "audio/mpeg")
+    return {"id": tid, "name": t["name"], "bpm": round(t["bpm"], 1), "hype": t["hype"], "source": t.get("source", ""),
+            "duration": t["duration"], "drop": drop, "preview": f"music/{tid}.mp3",
+            "preview_drop": (drop - start) if drop is not None else None}
+
+
+def publish_options() -> None:
+    tracks = []
+    for t in music.tracks():
+        try:
+            tracks.append(_track_preview(t))
+        except StepError as e:
+            log(f"cloud: {e}")
+    from .studio import _pages
+    people = [p for p in reels.people_with_clips() if p.get("role") != "topper"]
+    rows = [{"key": "tracks", "value": tracks}, {"key": "people", "value": people},
+            {"key": "kinds", "value": reels.KINDS}, {"key": "pages", "value": _pages()}]
+    rest("POST", "meta?on_conflict=key", [x | {"updated_at": now_iso()} for x in rows],
+         "resolution=merge-duplicates,return=minimal")
+    log(f"cloud: options up ({len(tracks)} tracks, {len(people)} teachers)")
+
+
+# ── jobs ─────────────────────────────────────────────────────────────────────
+STATUS = {"busy": "", "note": ""}
+
+
+def _disk_free() -> float:
+    return shutil.disk_usage(config.DATA).free / 1e9
+
+
+def _render(rid: str, who: str) -> None:
+    r = reels.get(rid)
+    r["status"] = "rendering"
+    r.pop("error", None)
+    reels.save(r)
+    push(rid, media=False, owned=True)
+    r = reels.render(rid, who)
+    push(rid, owned=True)
+    if r["status"] == "failed":
+        raise StepError(r.get("error") or "the render failed")
+
+
+def _add_track(path: str, name: str) -> str:
+    stem, ext = Path(name).stem, Path(name).suffix.lower()
+    if ext not in music.AUDIO_EXT:
+        raise StepError(f"not an audio file ({ext}); use mp3, wav, m4a, aac, flac or ogg")
+    stem = re.sub(r"[^\w .()&'-]+", "", stem).strip()[:80] or "track"
+    music.UPLOADS.mkdir(parents=True, exist_ok=True)
+    dest = music.UPLOADS / f"{stem}{ext}"
+    k = 2
+    while dest.exists():
+        dest = music.UPLOADS / f"{stem} ({k}){ext}"
+        k += 1
+    data = _req("GET", f"/storage/v1/object/uploads/{urllib.parse.quote(path)}", timeout=300)
+    if not isinstance(data, (bytes, bytearray)) or len(data) < 50_000:
+        raise StepError("the upload is empty or too small")
+    dest.write_bytes(data)
+    try:
+        a = music.analyse(dest)
+        if a["duration"] < music.MIN_TRACK_S:
+            raise StepError(f"that's {a['duration']:.0f} s; a track needs at least {music.MIN_TRACK_S} s")
+    except StepError:
+        dest.unlink(missing_ok=True)
+        raise
+    finally:
+        remove([path], "uploads")
+    publish_options()
+    return f"{a['name']}: {a['bpm']:.0f} BPM, {len(a['drops'])} drop(s)"
+
+
+def do(job: dict) -> str:
+    a, rid, args, who = job["action"], job.get("reel_id"), job.get("args") or {}, (job.get("who") or "page")[:40]
+    if a == "new":
+        kind, person = args.get("kind"), args.get("person") or None
+        if kind not in reels.KINDS:
+            raise StepError("choose what kind of reel")
+        if kind == "fan_edit" and not person:
+            raise StepError("choose a teacher")
+        r = reels.create(kind, person, _track_file(args.get("track")), who)
+        rid = r["id"]
+        push(rid, text=True, media=False, owned=True)
+        rest("PATCH", f"jobs?id=eq.{job['id']}", {"reel_id": rid}, "return=minimal")
+        try:
+            reels.write_text([rid])
+            push(rid, text=True, media=False)
+        except StepError as e:
+            log(f"cloud: words for {rid}: {e}")
+        _render(rid, who)
+        return rid
+    if a == "track":
+        return _add_track(args["path"], args.get("name") or "track.mp3")
+    if not rid:
+        raise StepError("which reel?")
+    if reels.rendering_elsewhere(rid):
+        raise StepError("it's rendering in another process on the Mac")
+    pull()
+    if a == "render":
+        r = reels.get(rid)
+        r.pop("needs_render", None)
+        reels.save(r, "re-render asked", who)
+        _render(rid, who)
+    elif a == "replan":
+        reels.replan(rid, who)
+        push(rid, media=False, owned=True)
+        _render(rid, who)
+    elif a == "music":
+        r = reels.set_music(rid, _track_file(args.get("track")), who)
+        r.pop("needs_render", None)
+        reels.save(r)
+        push(rid, media=False, owned=True)
+        _render(rid, who)
+    elif a == "words":
+        before = reels.get(rid).get("on_screen_text")
+        reels.write_text([rid], only_empty=False)
+        r = reels.get(rid)
+        if r.get("video") and r.get("on_screen_text") != before:
+            r["needs_render"] = True
+            reels.save(r)
+        push(rid, text=True, media=False, owned=True)
+    return rid or ""
+
+
+def claim() -> dict | None:
+    rows = rest("GET", "jobs?status=eq.queued&order=id.asc&limit=1") or []
+    if not rows:
+        return None
+    got = rest("PATCH", f"jobs?id=eq.{rows[0]['id']}&status=eq.queued",
+               {"status": "running", "started_at": now_iso()}, "return=representation")
+    return got[0] if got else None
+
+
+def run_one(job: dict) -> None:
+    label = f"{job['action']}{' · ' + job['reel_id'] if job.get('reel_id') else ''}"
+    STATUS["busy"] = label
+    heartbeat()
+    awake = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())]) if config.IS_MAC else None
+    try:
+        out = do(job)
+        rest("PATCH", f"jobs?id=eq.{job['id']}", {"status": "done", "finished_at": now_iso(), "error": str(out)[:500]},
+             "return=minimal")
+        log(f"cloud: done {label}")
+    except Exception as e:
+        msg = str(e)[-600:] if isinstance(e, StepError) else f"{type(e).__name__}: {e}"[-600:]
+        log(f"cloud: {label} failed: {msg}\n{traceback.format_exc()[-800:]}")
+        try:
+            rest("PATCH", f"jobs?id=eq.{job['id']}", {"status": "failed", "finished_at": now_iso(), "error": msg},
+                 "return=minimal")
+            if job.get("reel_id"):
+                push(job["reel_id"], media=False)
+        except StepError as e2:
+            log(f"cloud: {e2}")
+    finally:
+        if awake:
+            awake.terminate()
+        STATUS["busy"] = ""
+        heartbeat()
+
+
+# ── housekeeping ─────────────────────────────────────────────────────────────
+def heartbeat() -> None:
+    free = _disk_free()
+    STATUS["note"] = "" if free >= MIN_FREE_GB else \
+        f"The Mac's disk is nearly full ({free:.1f} GB free): new videos wait until there's space."
+    try:
+        rest("POST", "meta?on_conflict=key", {"key": "worker", "updated_at": now_iso(), "value": {
+            "seen_at": now_iso(), "busy": STATUS["busy"], "note": STATUS["note"], "disk_gb": round(free, 1)}},
+             "resolution=merge-duplicates,return=minimal")
+    except StepError as e:
+        log(f"cloud: heartbeat: {e}")
+
+
+def prune() -> None:
+    """Free cloud space: the videos of reels rejected 2+ days ago or posted 2+ weeks ago."""
+    now = datetime.now(timezone.utc)
+    for row in rest("GET", "reels?select=id,status,updated_at,media&status=in.(rejected,posted)") or []:
+        m = row.get("media") or {}
+        age = now - datetime.fromisoformat(row["updated_at"])
+        if m.get("v") and not m.get("removed") and age > PRUNE_AFTER[row["status"]]:
+            remove(listing(row["id"] + "/"))
+            rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {"removed": True, "was": m}}, "return=minimal")
+            log(f"cloud: {row['id']}: removed its cloud video ({row['status']} {age.days} days ago; the Mac keeps it)")
+
+
+def push_all() -> None:
+    for r in reels.all_reels():
+        try:
+            push(r["id"])
+        except StepError as e:
+            log(f"cloud: {r['id']}: {e}")
+
+
+def status() -> dict:
+    jobs = rest("GET", "jobs?select=id,action,reel_id,status,error,created_at&order=id.desc&limit=10") or []
+    w = (rest("GET", "meta?key=eq.worker") or [{}])[0].get("value")
+    used = sum(((x.get("media") or {}).get("bytes") or 0) for x in rest("GET", "reels?select=media") or [])
+    return {"worker": w, "jobs": jobs, "storage_mb": round(used / 1e6), "page": config.settings().get("cloud_page_url")}
+
+
+def run(poll: float = 5.0) -> None:
+    """The worker: keep the cloud in step with this Mac and make what the page asks for."""
+    log(f"cloud: worker up ({_cfg()[0]})")
+    # jobs cut off by a restart go back in the queue
+    for j in rest("GET", "jobs?status=eq.running") or []:
+        rest("PATCH", f"jobs?id=eq.{j['id']}", {"status": "queued", "started_at": None}, "return=minimal")
+        log(f"cloud: job {j['id']} ({j['action']}) was cut off; queued again")
+    pull()                                           # decisions made while the Mac was away come first
+    push_all()
+    open_jobs = {j.get("reel_id") for j in rest("GET", "jobs?status=in.(queued,running)&select=reel_id") or []}
+    for r in reels.all_reels():                      # renders cut off by a restart: queue them again
+        if r.get("status") in ("planned", "rendering") and not reels.rendering_elsewhere(r["id"]) \
+                and r["id"] not in open_jobs:
+            try:
+                rest("POST", "jobs", {"reel_id": r["id"], "action": "render", "who": "Mac"}, "return=minimal")
+            except StepError as e:
+                log(f"cloud: {r['id']}: {e}")
+    publish_options()
+
+    def beat():
+        while True:
+            heartbeat()
+            time.sleep(30)
+    threading.Thread(target=beat, daemon=True).start()
+
+    last_prune = 0.0
+    while True:
+        try:
+            pull()
+            if _disk_free() >= MIN_FREE_GB:
+                job = claim()
+                if job:
+                    run_one(job)
+                    continue
+            if time.time() - last_prune > 3600:
+                prune()
+                last_prune = time.time()
+        except StepError as e:
+            log(f"cloud: {e}")
+            time.sleep(20)
+        except Exception as e:                       # never let one bad turn stop the worker
+            log(f"cloud: {type(e).__name__}: {e}\n{traceback.format_exc()[-800:]}")
+            time.sleep(20)
+        time.sleep(poll)

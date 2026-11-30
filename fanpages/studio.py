@@ -345,6 +345,9 @@ def serve(host: str = "127.0.0.1", port: int = 8770, open_browser: bool = True) 
     import os
     is_open = bool(os.environ.get("FP_STUDIO_OPEN") or config.settings().get("studio_open"))
     PASSWORD = "" if is_open else (os.environ.get("FP_STUDIO_PASSWORD") or config.settings().get("studio_password") or "")
+    if config.settings().get("cloud_url"):
+        log(f"studio: the studio is in the cloud now ({config.settings().get('cloud_page_url') or 'scripts/cloud.sh url'}); "
+            "edits made on this local page don't reach it")
     if is_open:
         log("studio: open to anyone with the link (studio_open is on; no password)")
     if host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD and not is_open:

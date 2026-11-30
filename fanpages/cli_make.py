@@ -9,6 +9,7 @@
   music [--refresh]             every track's tempo, drops and hype (kits, assets/_local/music, uploads)
   reels make|list|faces         plan reels on the music (teacher on the drop), words by Claude, render
   studio [--host H]             the manager's page: review reels, edit title/caption/hashtags, pass for upload
+  cloud run|push|status|options the studio in the cloud: this Mac's worker, upload reels, what's queued
   people [--kit DIR]            who is who: names and reference photos (config/people.json), on a local page
   sort [--labels|--page|--status|--export|--from-drive]  sort the footage into data/library/ (proxies, sheets, faces, labels)
   queue build|show|render       line up the week per page, then render every planned slot
@@ -76,6 +77,8 @@ def add(sub) -> None:
     st.add_argument("--host", default="127.0.0.1")
     st.add_argument("--port", type=int, default=8770)
     st.add_argument("--no-browser", action="store_true")
+    cl = sub.add_parser("cloud", help="the studio in the cloud (Supabase + Cloudflare Pages): the Mac's worker")
+    cl.add_argument("action", choices=["run", "push", "status", "options", "pull"])
     q = sub.add_parser("queue")
     q.add_argument("action", choices=["build", "show", "render"])
     q.add_argument("--days", type=int, default=7)
@@ -213,6 +216,21 @@ def run(a) -> bool:
     elif a.cmd == "studio":
         from . import studio
         studio.serve(a.host, a.port, not a.no_browser)
+    elif a.cmd == "cloud":
+        from . import cloud
+        if a.action == "run":
+            cloud.run()
+        elif a.action == "push":
+            cloud.pull()
+            cloud.push_all()
+            cloud.publish_options()
+        elif a.action == "pull":
+            print(f"{cloud.pull()} reel(s) updated from the page")
+        elif a.action == "options":
+            cloud.publish_options()
+        else:
+            import json as _json
+            print(_json.dumps(cloud.status(), indent=1, ensure_ascii=False))
     elif a.cmd == "queue":
         if a.action == "build":
             made = queue.build(days=a.days, only_page=a.page)

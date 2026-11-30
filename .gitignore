@@ -64,3 +64,9 @@ assets/**/.DS_Store
 # ── Footage PC: Drive links and reference reels stay local ──
 config/drives.local.json
 references/
+
+# the cloud page's connection (made by scripts/cloud.sh from settings.local.json)
+cloud/web/config.js
+# local caches of the Wrangler and Supabase command-line tools
+.wrangler/
+supabase/.temp/

@@ -17,7 +17,7 @@ stations exist as code; the inputs arrive over time. The overview is
 | 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `config/montage/` |
 | — | Music: tempo, beats, drops, hype | `fp music` | `music.py` → `data/music/` |
 | 6–7c | Reels from the library (teacher on the drop) | `fp reels make --kind fan_edit --person "…"`, `--kind mahol`, `fp reels faces` | `reels.py`, `config/prompts/reel_text.md` → `data/reels/` |
-| 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload | `fp studio` (port 8770); hosted with `scripts/host_studio.sh start` | `studio.py` |
+| 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload | in the cloud: https://arivihan-reels-studio.pages.dev, worker `fp cloud run` (`scripts/cloud.sh start`); locally `fp studio` | `cloud.py`, `cloud/`, `studio.py` |
 | — | Who is who (names, reference photos) | `fp people` | `people.py`, `config/people.json` |
 | — | Sort the footage (proxies, sheets, faces, labels) | `fp sort`, `fp sort --labels`, `--status`, `--page`, `--export`, `--from-drive` | `library.py` → `data/library/`, labels → `config/footage/kota_labels.json` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
@@ -123,31 +123,49 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
 2. Run `fp auth instagram --page <id> --token <long-lived> --ig-user-id <id>`.
 3. Tokens last about 60 days.
 
-## Hosting the studio (free)
+## Hosting the studio (free, always on)
 
-`scripts/host_studio.sh start|stop|restart|url|status|password` runs three things from this Mac:
-- the studio;
-- a Cloudflare quick tunnel (free, no account), which gives an https `trycloudflare.com` link;
-- `caffeinate`, so the Mac stays awake.
+Since 30 Nov 2026 the studio is in the cloud: **https://arivihan-reels-studio.pages.dev**. The link
+never changes. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
 
-Details:
-- **Password:** `studio_password` in `config/settings.local.json` (not in git), made on first
-  start. Any user name works.
-  - **`open` turns it off** (`"studio_open": true`): anyone with the link can approve, edit,
-    upload and start reels. **`lock` turns it back on.**
-  - Both restart only the studio, so the link stays the same.
-  - The user chose open on 28 Nov 2026.
-- **The link changes every time the tunnel restarts.** `url` prints the current one, and the
-  manager needs the new link each time.
-  - Quick tunnels die for good after a network drop or a sleep ("Tunnel not found").
-  - The watchdog (`watch`, started by `start`) checks the link every minute. After 3 failures it
-    starts a new tunnel, shows a Mac notification with the new link and copies it.
-  - Every link so far is in `data/host/links.log`. `newlink` forces a new one.
-- **Renders run on this Mac,** so the studio works only while it's on: plugged in, lid open.
-  - On 28 Nov the battery ran down and the Mac slept, which took the studio offline.
-  - `caffeinate` can't stop sleep on battery or with the lid closed.
-- **No paid services:** for a fixed link later, a free Cloudflare account with a named tunnel
-  works, but it needs a domain.
+- **The page** (`cloud/web/index.html`) is a static page on Cloudflare Pages (free, commercial use
+  allowed). The Cloudflare account belongs to the user.
+- **Supabase** (the user's own org "Tomar606's Org", free plan, project `arivihan-reels-studio`,
+  ref `qdubmzmkrlfgmkfumjji`, Mumbai). It holds:
+  - the reels, their history (`events`), the job queue (`jobs`) and the page's options (`meta`);
+  - the videos, in bucket `reels`: the upload-quality MP4, a 720p preview for watching, the
+    thumbnail, and 18 s music previews around each drop.
+- **The page talks to Supabase directly** with the publishable key. It edits the words and the
+  decisions, and queues jobs. `cloud/schema.sql` holds the guards (RLS plus triggers). The page
+  can't:
+  - change what the Mac owns (video, timeline, music);
+  - pass a reel without a video, title, caption and hashtags;
+  - add or delete reels;
+  - queue more than one job per reel, or more than 20 in all.
+- **This Mac is the worker.** `scripts/cloud.sh start` runs `fp cloud run` in a restart loop.
+  - It polls the queue every 5 s and runs each job: new reel, re-render, other shots, music,
+    words, add music. Then it uploads the result.
+  - It pulls the page's edits into data/reels/, so `fp publish` and the CLI see them.
+  - It sends a heartbeat every 30 s; the page shows "The Mac is on/off".
+  - When the Mac sleeps, the page still works (watch, edit, pass, download). Jobs wait for it.
+  - **After a reboot, run `scripts/cloud.sh start` again.** The log is `data/cloud/worker.log`.
+- **Keys:** `cloud_url`, `cloud_publishable_key`, `cloud_secret_key`, `cloud_ref` and
+  `cloud_db_password` are in `config/settings.local.json` (not in git). `cloud/web/config.js` is
+  made by `deploy` and isn't in git. `supabase login` and `wrangler login` are done on this Mac.
+- **Free limits:**
+  - Supabase storage is 1 GB. A reel takes about 27 MB, so about 35 fit at once.
+  - The worker removes the cloud video of a reel rejected 2+ days ago or posted 2+ weeks ago. The
+    Mac keeps its own copy.
+  - Egress is 5 GB a month.
+  - A free project pauses after a week with no activity; restore it from the Supabase dashboard.
+- **Open by the user's choice:** no password. Anyone with the link can edit and pass reels.
+- **Changing things:**
+  - The page: edit `cloud/web/index.html`, then run `scripts/cloud.sh deploy`.
+  - The database: edit `cloud/schema.sql`, then run `scripts/cloud.sh schema` (safe to repeat).
+  - The project was made on classic Pages (`--force` the first time). Newer Wrangler otherwise
+    tries to move it to Workers, which fails for a plain folder.
+- **Retired:** `scripts/host_studio.sh` (a quick tunnel from this Mac). Its link changed on every
+  network drop or sleep. `fp studio` still runs locally, but its edits don't reach the cloud.
 
 ## Rules that are easy to break
 

@@ -1,0 +1,157 @@
+#!/bin/zsh
+# The studio in the cloud, free: Supabase holds the reels and videos, Cloudflare Pages serves the
+# page, and this Mac runs the worker that makes the videos (`fp cloud run`). The page stays up
+# when the Mac sleeps; jobs wait for it.
+#
+#   scripts/cloud.sh setup ORG_ID   first time: create the Supabase project (Mumbai), keys → config/settings.local.json, schema
+#   scripts/cloud.sh keys           fetch the project's keys again into config/settings.local.json
+#   scripts/cloud.sh schema         apply cloud/schema.sql (safe to repeat)
+#   scripts/cloud.sh deploy         put cloud/web on Cloudflare Pages and print the link
+#   scripts/cloud.sh start|stop     the Mac's worker (restarted if it crashes; survives sleep)
+#   scripts/cloud.sh status|log|url
+#
+# Needs `supabase login` and `wrangler login` once on this Mac (each opens the browser).
+set -e
+SELF="${0:A}"
+REPO="${SELF:h:h}"
+cd "$REPO"
+RUN="$REPO/data/cloud"
+mkdir -p "$RUN"
+PROJECT="arivihan-reels-studio"
+PY="$REPO/.venv/bin/python"
+
+setting() {
+  "$PY" -c 'import json,sys;from pathlib import Path;f=Path("config/settings.local.json");d=json.loads(f.read_text()) if f.exists() else {};print(d.get(sys.argv[1],""))' "$1"
+}
+
+set_settings() {    # key=value ...
+  "$PY" - "$@" <<'PY'
+import json, sys
+from pathlib import Path
+f = Path("config/settings.local.json")
+d = json.loads(f.read_text()) if f.exists() else {}
+for kv in sys.argv[1:]:
+    k, v = kv.split("=", 1)
+    d[k] = v
+f.write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+PY
+}
+
+need_supabase() {
+  supabase projects list >/dev/null 2>&1 || { echo "Supabase isn't logged in on this Mac: run 'supabase login' first."; exit 1; }
+}
+
+need_wrangler() {
+  wrangler whoami 2>&1 | grep -qi "not authenticated" && { echo "Cloudflare isn't logged in on this Mac: run 'wrangler login' first."; exit 1; }
+  return 0
+}
+
+keys() {
+  need_supabase
+  local ref=$(setting cloud_ref)
+  [[ -n $ref ]] || { echo "No project yet: scripts/cloud.sh setup ORG_ID"; exit 1; }
+  local js=$(supabase projects api-keys --remote="$ref" --reveal --output-format json 2>/dev/null || supabase projects api-keys --remote="$ref" --reveal -o json)
+  local pk sk
+  pk=$(print -r -- "$js" | "$PY" -c '
+import json,sys
+d=json.load(sys.stdin); d=d.get("keys",d) if isinstance(d,dict) else d
+pick=[k for k in d if (k.get("type")=="publishable") and not k.get("disabled")] or [k for k in d if k.get("name")=="anon"]
+print(pick[0]["api_key"])')
+  sk=$(print -r -- "$js" | "$PY" -c '
+import json,sys
+d=json.load(sys.stdin); d=d.get("keys",d) if isinstance(d,dict) else d
+pick=[k for k in d if (k.get("type")=="secret") and not k.get("disabled")] or [k for k in d if k.get("name")=="service_role"]
+print(pick[0]["api_key"])')
+  set_settings cloud_url="https://$ref.supabase.co" cloud_publishable_key="$pk" cloud_secret_key="$sk"
+  echo "keys saved in config/settings.local.json (not in git)"
+}
+
+schema() {
+  need_supabase
+  local ref=$(setting cloud_ref)
+  supabase db query --remote="$ref" --file cloud/schema.sql --yes >/dev/null
+  echo "schema applied to $ref"
+}
+
+setup() {
+  need_supabase
+  local ref=$(setting cloud_ref)
+  if [[ -z $ref ]]; then
+    local org=${1:-$(setting cloud_org)}
+    [[ -n $org ]] || { echo "Give your Supabase organization id: scripts/cloud.sh setup ORG_ID"; exit 1; }
+    local pw=$(openssl rand -base64 30 | tr -d '/+=' | cut -c1-30)
+    local out=$(supabase projects create "$PROJECT" --org-id "$org" --db-password "$pw" --region ap-south-1 --output-format json --yes)
+    ref=$(print -r -- "$out" | "$PY" -c 'import json,sys;d=json.load(sys.stdin);d=d.get("project",d);print(d.get("ref") or d.get("id"))')
+    set_settings cloud_org="$org" cloud_ref="$ref" cloud_db_password="$pw"
+    echo "created $PROJECT ($ref); waiting for it to come up…"
+  fi
+  for i in {1..60}; do
+    supabase projects list --output-format json 2>/dev/null | "$PY" -c "
+import json,sys
+d=json.load(sys.stdin); d=d.get('projects',d) if isinstance(d,dict) else d
+s=[p.get('status') for p in d if (p.get('ref') or p.get('id'))=='$ref']
+sys.exit(0 if s and s[0]=='ACTIVE_HEALTHY' else 1)" && break
+    sleep 10
+  done
+  keys
+  schema
+}
+
+deploy() {
+  local url=$(setting cloud_url) key=$(setting cloud_publishable_key)
+  [[ -n $url && -n $key ]] || { echo "No cloud keys yet: scripts/cloud.sh setup ORG_ID"; exit 1; }
+  need_wrangler
+  printf 'window.CFG={url:"%s",key:"%s"};\n' "$url" "$key" > cloud/web/config.js
+  # first deploy only: --force makes a classic Pages project (newer Wrangler otherwise tries to
+  # turn it into a Workers project, which fails for a plain folder)
+  wrangler pages project list 2>/dev/null | grep -q "$PROJECT" || \
+    wrangler pages project create "$PROJECT" --production-branch main --force >/dev/null 2>&1 || true
+  wrangler pages deploy cloud/web --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | grep -v "^$" | tail -4
+  local page=$(wrangler pages project list 2>/dev/null | grep " $PROJECT " | grep -oE "[a-z0-9-]+\.pages\.dev" | head -1)
+  page="https://${page:-$PROJECT.pages.dev}"
+  set_settings cloud_page_url="$page"
+  echo "the page: $page"
+}
+
+worker_pid() {
+  local p=$(cat "$RUN/worker.pid" 2>/dev/null)
+  [[ -n $p ]] && kill -0 "$p" 2>/dev/null && echo "$p"
+}
+
+start() {
+  [[ -n $(setting cloud_secret_key) ]] || { echo "No cloud keys yet: scripts/cloud.sh setup ORG_ID"; exit 1; }
+  if [[ -n $(worker_pid) ]]; then echo "worker: already running"; return; fi
+  nohup zsh -c "cd '$REPO'; while true; do ./fp cloud run; echo \"[\$(date +%H:%M:%S)] worker stopped (exit \$?); starting again in 15 s\"; sleep 15; done" \
+    >> "$RUN/worker.log" 2>&1 &
+  echo $! > "$RUN/worker.pid"
+  echo "worker: started (log: data/cloud/worker.log)"
+}
+
+stop() {
+  local p=$(worker_pid)
+  if [[ -n $p ]]; then
+    pkill -P "$p" 2>/dev/null || true
+    kill "$p" 2>/dev/null || true
+    echo "worker: stopped"
+  else
+    echo "worker: not running"
+  fi
+  rm -f "$RUN/worker.pid"
+}
+
+case "${1:-status}" in
+  setup)  shift; setup "$@" ;;
+  keys)   keys ;;
+  schema) schema ;;
+  deploy) deploy ;;
+  start)  start ;;
+  stop)   stop ;;
+  restart) stop; start ;;
+  log)    tail -n 40 "$RUN/worker.log" ;;
+  url)    setting cloud_page_url ;;
+  status)
+    echo "page:   $(setting cloud_page_url)"
+    echo "worker: $([[ -n $(worker_pid) ]] && echo running || echo stopped)"
+    [[ -n $(setting cloud_secret_key) ]] && ./fp cloud status 2>/dev/null | head -30 || true ;;
+  *) sed -n 2,14p "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
