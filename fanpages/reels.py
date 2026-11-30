@@ -162,9 +162,42 @@ def timeline(r: dict, eyes=None) -> list[list]:
     return hits
 
 
+def _posters(hits: list[list]) -> set[tuple]:
+    """The hits (see _hkey) that are faces printed on a banner or poster, not people. Two teachers'
+    faces that keep the same distance from each other (to within ~0.8% of the frame) for 2 s or
+    more while the camera moves are on one flat sheet: the "Top faculties" banner behind the
+    selfie spot is the common case. Real people beside each other drift apart."""
+    best: dict[tuple, list] = {}
+    for h in hits:                                     # the best match per person per moment
+        k = (h[0], h[1])
+        if k not in best or h[6] > best[k][6]:
+            best[k] = h
+    by_pid: dict[str, dict] = {}
+    for (t, pid), h in best.items():
+        by_pid.setdefault(pid, {})[t] = h
+    out: set[tuple] = set()
+    pids = sorted(by_pid)
+    for i, a in enumerate(pids):
+        for b in pids[i + 1:]:
+            ts = sorted(set(by_pid[a]) & set(by_pid[b]))
+            if len(ts) < 4 or ts[-1] - ts[0] < 2.0:
+                continue
+            dx = [by_pid[a][t][4] - by_pid[b][t][4] for t in ts]
+            dy = [by_pid[a][t][5] - by_pid[b][t][5] for t in ts]
+            moving = max(np.std([by_pid[a][t][4] for t in ts]), np.std([by_pid[a][t][5] for t in ts])) > 0.01
+            if moving and np.std(dx) < 0.008 and np.std(dy) < 0.008:
+                out |= {_hkey(by_pid[a][t]) for t in ts} | {_hkey(by_pid[b][t]) for t in ts}
+    return out
+
+
+def _hkey(h: list) -> tuple:
+    return (h[0], h[1], round(h[4], 4), round(h[5], 4))
+
+
 def _runs(hits: list[list], pid: str) -> list[dict]:
-    """Stretches where one person is on screen (gaps up to 1 s bridged)."""
-    pts = sorted((x for x in hits if x[1] == pid), key=lambda x: x[0])
+    """Stretches where one person is on screen (gaps up to 1 s bridged); faces on posters don't count."""
+    fake = _posters(hits)
+    pts = sorted((x for x in hits if x[1] == pid and _hkey(x) not in fake), key=lambda x: x[0])
     out, cur = [], []
     for x in pts:
         if cur and x[0] - cur[-1][0] > 1.0:
