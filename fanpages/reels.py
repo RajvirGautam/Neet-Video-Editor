@@ -13,8 +13,8 @@ and passed for upload on the studio page (`fp studio`).
   every half second, from the proxy, with face size and position. The biggest, longest
   close-ups win; a horizontal clip is cropped around the face.
 - **Crowd, build and aura shots** come from Claude's labels (shot types, best moments, scores).
-- **No clip twice in a reel, and clips used by other reels count against them,** so a batch
-  doesn't repeat itself.
+- **No clip twice in a reel, and clips no other reel has used go first** (a drop shot is reused
+  only when no fresh close-up is left), so a batch doesn't repeat itself.
 
 **The store.** data/reels/<id>/reel.json holds what the studio page edits: status, the on-screen
 text, title, caption, hashtags, page, music, the history; plan.json is the montage plan. Video
@@ -378,24 +378,32 @@ def plan(kind: str, person: str | None = None, track: str | None = None, seed: i
         s, st = ok[0] if len(ok) == 1 else ok[min(len(ok) - 1, int(rng.random() ** 2 * len(ok)))]
         return {**s, "start": st}
 
+    def fresh(s: dict) -> bool:                         # in no other reel (and not this reel's old plan)
+        return not used[s["clip_id"]]
+
+    def first_fresh(pool: list[dict], dur: float, pred=lambda s: True, top: int = 4, fresh_pred=lambda s: True):
+        return pick(pool, dur, taken, lambda s: pred(s) and fresh(s) and fresh_pred(s), top) or pick(pool, dur, taken, pred, top)
+
     taken: set[str] = set()
     clips = []
     for role, beats, fx in seq:
         dur = beats * period
         if role == "hero":
-            # the biggest sustained close-up: face at least 8% of the frame, on screen for the whole cut
-            got = pick(pools["teacher"], dur, taken, lambda s: s["size"] >= 0.08 and s["run"][1] - s["run"][0] >= min(dur, 2.0), top=1) \
-                or pick(pools["teacher"], dur, taken, top=1)
+            # the biggest sustained close-up (face at least 8% of the frame, on screen for the whole cut);
+            # one no other reel has used for its drop comes first
+            big = lambda s: s["size"] >= 0.08 and s["run"][1] - s["run"][0] >= min(dur, 2.0)
+            got = first_fresh(pools["teacher"], dur, big, top=1) or pick(pools["teacher"], dur, taken, top=1)
         elif role == "tease":
-            got = pick(pools["teacher"][3:], dur, taken, lambda s: s["tease"]) or pick(pools["build"], dur, taken)
+            got = first_fresh(pools["teacher"][3:], dur, lambda s: s["tease"]) or first_fresh(pools["build"], dur)
         elif role in ("teacher", "teacher_end"):
-            got = pick(pools["teacher"], dur, taken, top=5 if role == "teacher" else 2) or pick(pools["crowd"], dur, taken)
+            got = first_fresh(pools["teacher"], dur, top=5 if role == "teacher" else 2, fresh_pred=lambda s: s["size"] >= 0.05) \
+                or first_fresh(pools["crowd"], dur)
         elif role == "any_teacher":
-            got = pick(pools["any_teacher"], dur, taken, top=6) or pick(pools["crowd"], dur, taken)
+            got = first_fresh(pools["any_teacher"], dur, top=6) or first_fresh(pools["crowd"], dur)
         elif role == "peak_drop":
-            got = pick(pools["peak"], dur, taken, top=2)
+            got = first_fresh(pools["peak"], dur, top=2)
         else:
-            got = pick(pools[role], dur, taken, top=6) or pick(pools["crowd"], dur, taken)
+            got = first_fresh(pools[role], dur, top=6) or first_fresh(pools["crowd"], dur)
         if not got:
             raise StepError(f"no clip left for the {role} shot ({dur:.1f} s)")
         taken.add(got["clip_id"])
