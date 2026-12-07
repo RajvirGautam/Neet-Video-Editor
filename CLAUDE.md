@@ -53,6 +53,10 @@ stations exist as code; the inputs arrive over time. The overview is
 - **Music for reels:**
   - The kits' music folders, `assets/_local/music/` (the team's own audios), and uploads on
     the studio page.
+  - `assets/_local/music/Team Drive - edit audio/`: 13 phonk/edit tracks the user shared on Drive
+    (folder `1VNONEptGbOMk-Y7PM3wEQWI8OxhoNFPY`, copied read-only with the `arivihan` rclone
+    remote). They are released songs: the page flags them ("add it in the Instagram app, or be
+    sure you have the rights").
   - **Never download copyrighted songs** from YouTube or elsewhere. Trending audio is the
     team's call: they add files they have the rights to, or add the sound in the Instagram app
     when posting.
@@ -158,6 +162,14 @@ never changes. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
     Mac keeps its own copy.
   - Egress is 5 GB a month.
   - A free project pauses after a week with no activity; restore it from the Supabase dashboard.
+- **The dashboard must be up all the time; reels are still made on this Mac** (the user's call,
+  7 Dec 2026). The page and data never depend on the Mac:
+  - `cloud/keepalive/` is a Cloudflare Worker (free cron, 08:47 and 20:47 IST) that reads one row
+    from Supabase, so the free project never pauses for inactivity while the Mac is off.
+    Redeploy with `scripts/cloud.sh keepalive`.
+  - The worker recovers by itself after sleep or a network drop (`cloud.recover`, every 10 min
+    and at start): cut-off jobs go back in the queue, and a cut-off "new" job whose reel exists
+    becomes a render of that reel (no duplicates). Half-made reels get a render queued.
 - **Open by the user's choice:** no password. Anyone with the link can edit and pass reels.
 - **Changing things:**
   - The page: edit `cloud/web/index.html`, then run `scripts/cloud.sh deploy`.

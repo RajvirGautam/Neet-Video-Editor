@@ -7,6 +7,7 @@
 #   scripts/cloud.sh keys           fetch the project's keys again into config/settings.local.json
 #   scripts/cloud.sh schema         apply cloud/schema.sql (safe to repeat)
 #   scripts/cloud.sh deploy         put cloud/web on Cloudflare Pages and print the link
+#   scripts/cloud.sh keepalive      the Cloudflare Worker that pings Supabase twice a day (so the free project never pauses)
 #   scripts/cloud.sh start|stop     the Mac's worker (restarted if it crashes; survives sleep)
 #   scripts/cloud.sh reload         load new code after the current job (restart cuts a job off)
 #   scripts/cloud.sh status|log|url
@@ -114,6 +115,12 @@ deploy() {
   echo "the page: $page"
 }
 
+keepalive() {
+  need_wrangler
+  (cd cloud/keepalive && wrangler deploy >/dev/null && setting cloud_publishable_key | tr -d '\n' | wrangler secret put SUPABASE_KEY >/dev/null)
+  echo "keep-alive deployed: pings Supabase at 08:47 and 20:47 IST"
+}
+
 worker_pid() {
   local p=$(cat "$RUN/worker.pid" 2>/dev/null)
   [[ -n $p ]] && kill -0 "$p" 2>/dev/null && echo "$p"
@@ -145,6 +152,7 @@ case "${1:-status}" in
   keys)   keys ;;
   schema) schema ;;
   deploy) deploy ;;
+  keepalive) keepalive ;;
   start)  start ;;
   stop)   stop ;;
   restart) stop; start ;;

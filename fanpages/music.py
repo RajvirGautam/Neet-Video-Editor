@@ -65,6 +65,8 @@ def _source_note(path: Path, where: str) -> str:
         return "Epidemic Sound (needs Arivihan's Epidemic licence)"
     if "NO COPYRIGHT" in str(path) or "background music" in str(path):
         return "YouTube Audio Library (free to use)"
+    if "Team Drive" in str(path):
+        return "Team's Drive · a released song: add it in the Instagram app, or be sure you have the rights"
     return where
 
 

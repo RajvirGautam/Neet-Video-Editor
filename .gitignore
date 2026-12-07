@@ -70,3 +70,4 @@ cloud/web/config.js
 # local caches of the Wrangler and Supabase command-line tools
 .wrangler/
 supabase/.temp/
+cloud/keepalive/.dev.vars

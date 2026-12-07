@@ -472,6 +472,30 @@ def prune() -> None:
             log(f"cloud: {row['id']}: removed its cloud video ({row['status']} {age.days} days ago; the Mac keeps it)")
 
 
+def recover(also_failed: bool = False) -> None:
+    """Jobs left "running" when the Mac slept, lost the network or restarted go back in the queue.
+    A cut-off "new" job that had already made its reel becomes a render of that reel (no
+    duplicate). Reels left half-made get a render queued."""
+    if STATUS["busy"]:
+        return
+    for j in rest("GET", "jobs?status=eq.running") or []:
+        if j["action"] == "new" and j.get("reel_id"):
+            rest("PATCH", f"jobs?id=eq.{j['id']}", {"status": "failed", "finished_at": now_iso(),
+                                                     "error": "cut off; the reel was made, so it's rendered again"}, "return=minimal")
+        else:
+            rest("PATCH", f"jobs?id=eq.{j['id']}", {"status": "queued", "started_at": None}, "return=minimal")
+        log(f"cloud: job {j['id']} ({j['action']}{' · ' + j['reel_id'] if j.get('reel_id') else ''}) was cut off; picked up again")
+    open_jobs = {j.get("reel_id") for j in rest("GET", "jobs?status=in.(queued,running)&select=reel_id") or []}
+    stuck = ("planned", "rendering", "failed") if also_failed else ("planned", "rendering")
+    for r in reels.all_reels():
+        if r.get("status") in stuck and not reels.rendering_elsewhere(r["id"]) and r["id"] not in open_jobs:
+            try:
+                rest("POST", "jobs", {"reel_id": r["id"], "action": "render", "args": {}, "who": "Mac"}, "return=minimal")
+                log(f"cloud: {r['id']} was left {r['status']}; render queued")
+            except StepError as e:
+                log(f"cloud: {r['id']}: {e}")
+
+
 def push_all() -> None:
     for r in reels.all_reels():
         try:
@@ -490,20 +514,9 @@ def status() -> dict:
 def run(poll: float = 5.0) -> None:
     """The worker: keep the cloud in step with this Mac and make what the page asks for."""
     log(f"cloud: worker up ({_cfg()[0]})")
-    # jobs cut off by a restart go back in the queue
-    for j in rest("GET", "jobs?status=eq.running") or []:
-        rest("PATCH", f"jobs?id=eq.{j['id']}", {"status": "queued", "started_at": None}, "return=minimal")
-        log(f"cloud: job {j['id']} ({j['action']}) was cut off; queued again")
     pull()                                           # decisions made while the Mac was away come first
     push_all()
-    open_jobs = {j.get("reel_id") for j in rest("GET", "jobs?status=in.(queued,running)&select=reel_id") or []}
-    for r in reels.all_reels():                      # renders cut off by a restart: queue them again
-        if r.get("status") in ("planned", "rendering") and not reels.rendering_elsewhere(r["id"]) \
-                and r["id"] not in open_jobs:
-            try:
-                rest("POST", "jobs", {"reel_id": r["id"], "action": "render", "who": "Mac"}, "return=minimal")
-            except StepError as e:
-                log(f"cloud: {r['id']}: {e}")
+    recover(also_failed=True)
     publish_options()
 
     def beat():
@@ -512,7 +525,7 @@ def run(poll: float = 5.0) -> None:
             time.sleep(30)
     threading.Thread(target=beat, daemon=True).start()
 
-    last_prune = 0.0
+    last_prune = last_recover = time.time()
     while True:
         if RELOAD.exists():                          # scripts/cloud.sh reload: new code, between jobs
             RELOAD.unlink()
@@ -528,6 +541,9 @@ def run(poll: float = 5.0) -> None:
             if time.time() - last_prune > 3600:
                 prune()
                 last_prune = time.time()
+            if time.time() - last_recover > 600:     # after a sleep or a network drop
+                recover()
+                last_recover = time.time()
         except StepError as e:
             log(f"cloud: {e}")
             time.sleep(20)
