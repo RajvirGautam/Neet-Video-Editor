@@ -1,0 +1,69 @@
+{
+ "_note": "Clips checked by eye. \"not\": pid -> clip ids where the face matched to that person is someone else. \"everyone\": clips whose matched faces are the printed faculty banner or a stage poster, wrong for every teacher. fanpages.reels.person_shots leaves them out; fix_shots swaps them out of existing plans.",
+ "not": {
+  "prince_sir_chemistry": [
+   "108PHkEXriJxLPpDQ9hmTY5RngiWB6KcG",
+   "1aai36GiEsTGBgOTgbZJD1ULjQk6LN2vR"
+  ],
+  "anushka_maam_chemistry": [
+   "19Rjh2NHsyw0kmuxX1WEbO8unuSMiK6PT",
+   "1MPXu2TnxXdFuXK5umRl7duOxlTA3ty-K",
+   "17UZrxt79E2aGSeONc1UDe1pfjRB6d6NN",
+   "19KlfpPnFPDl0NjYqlnF1gH6GA8L-XvCy"
+  ],
+  "gaurav_sir_physics": [
+   "1el1rETsAa1cgzhe_IrMqhEhATbo9GTrr",
+   "1CaoSJVdAgSSLwiDPH7n5EF_O0EuTUhdn",
+   "1t41UJ-KpUubsBV9LfhmtHjjw0xvIIEfx"
+  ],
+  "ritu_maam_biology": [
+   "1R__vzMiD5IFTXfTClclOzMmebSWjDt3a",
+   "1YOCZ2cm9wknz4n0X317JByiR4UOcEkPn",
+   "1IcLseIyTh_Q1QL4Flb4aX1bvTHcXuJjx"
+  ],
+  "suryabhan_sir_physics": [
+   "1kgib8kEuBNkSMGNIn01i9sln_vEA2cU3",
+   "1tkYRtFkpoQwsU4261mf8iky53267Ro49",
+   "11H8beUz5zkQnEsHi41fz049NiJDPj_5-",
+   "1IcLseIyTh_Q1QL4Flb4aX1bvTHcXuJjx",
+   "19KlfpPnFPDl0NjYqlnF1gH6GA8L-XvCy"
+  ],
+  "poonam_lakhani_maam": [
+   "19Rjh2NHsyw0kmuxX1WEbO8unuSMiK6PT",
+   "1t41UJ-KpUubsBV9LfhmtHjjw0xvIIEfx"
+  ]
+ },
+ "why": {
+  "prince_sir_chemistry/108PHkEXriJxLPpDQ9hmTY5RngiWB6KcG": "kota-2/IMG_9176.MOV: barely in frame; a student at a laptop fills it (checked by eye, 7 Dec 2026)",
+  "prince_sir_chemistry/1aai36GiEsTGBgOTgbZJD1ULjQk6LN2vR": "kota-2/IMG_9129.MOV: Ritesh Sir's stage poster (checked by eye, 7 Dec 2026)",
+  "anushka_maam_chemistry/19Rjh2NHsyw0kmuxX1WEbO8unuSMiK6PT": "kota-2/IMG_9117.MOV: her photo on the faculty banner (checked by eye, 7 Dec 2026)",
+  "anushka_maam_chemistry/1MPXu2TnxXdFuXK5umRl7duOxlTA3ty-K": "kota-2/IMG_8980.MOV: a woman in glasses in the lift; not clearly her (checked by eye, 7 Dec 2026)",
+  "anushka_maam_chemistry/17UZrxt79E2aGSeONc1UDe1pfjRB6d6NN": "kota-3/Iphone 12/ALL DATA/IMG_1437.MOV: face too small to tell (checked by eye, 7 Dec 2026)",
+  "gaurav_sir_physics/1el1rETsAa1cgzhe_IrMqhEhATbo9GTrr": "kota-2/IMG_9113.MOV: stage poster face (checked by eye, 7 Dec 2026)",
+  "gaurav_sir_physics/1CaoSJVdAgSSLwiDPH7n5EF_O0EuTUhdn": "kota-2/IMG_8978.MOV: someone cut off at the frame edge (checked by eye, 7 Dec 2026)",
+  "gaurav_sir_physics/1t41UJ-KpUubsBV9LfhmtHjjw0xvIIEfx": "kota-2/IMG_9106.MOV: his photo on the faculty banner (checked by eye, 7 Dec 2026)",
+  "ritu_maam_biology/1R__vzMiD5IFTXfTClclOzMmebSWjDt3a": "kota-3/Iphone 12/ALL DATA/IMG_1622.MOV: her photo on the faculty banner (checked by eye, 7 Dec 2026)",
+  "ritu_maam_biology/1YOCZ2cm9wknz4n0X317JByiR4UOcEkPn": "kota-3/Iphone 12/ALL DATA/IMG_1567.MOV: faculty banner at the frame edge (checked by eye, 7 Dec 2026)",
+  "suryabhan_sir_physics/1kgib8kEuBNkSMGNIn01i9sln_vEA2cU3": "kota-2/IMG_9121.MOV: his photo on the faculty banner (checked by eye, 7 Dec 2026)",
+  "suryabhan_sir_physics/1tkYRtFkpoQwsU4261mf8iky53267Ro49": "kota-2/IMG_9158.MOV: face behind a laptop; a student speaks (checked by eye, 7 Dec 2026)",
+  "suryabhan_sir_physics/11H8beUz5zkQnEsHi41fz049NiJDPj_5-": "kota-2/IMG_9203.MOV: his photo on the faculty banner (checked by eye, 7 Dec 2026)",
+  "suryabhan_sir_physics/1IcLseIyTh_Q1QL4Flb4aX1bvTHcXuJjx": "kota-3/Iphone 12/ALL DATA/IMG_1558.MOV: his photo on the faculty banner (checked by eye, 7 Dec 2026)",
+  "poonam_lakhani_maam/19Rjh2NHsyw0kmuxX1WEbO8unuSMiK6PT": "kota-2/IMG_9117.MOV: her photo on the faculty banner (checked by eye, 7 Dec 2026)",
+  "poonam_lakhani_maam/1t41UJ-KpUubsBV9LfhmtHjjw0xvIIEfx": "kota-2/IMG_9106.MOV: her photo on the faculty banner; a man is speaking (checked by eye, 7 Dec 2026)",
+  "anushka_maam_chemistry/19KlfpPnFPDl0NjYqlnF1gH6GA8L-XvCy": "kota-3/Iphone 12/ALL DATA/IMG_1556.MOV: the faculty banner behind the stage (checked by eye, 7 Dec 2026)",
+  "ritu_maam_biology/1IcLseIyTh_Q1QL4Flb4aX1bvTHcXuJjx": "kota-3/Iphone 12/ALL DATA/IMG_1558.MOV: the faculty banner behind the stage (checked by eye, 7 Dec 2026)",
+  "suryabhan_sir_physics/19KlfpPnFPDl0NjYqlnF1gH6GA8L-XvCy": "kota-3/Iphone 12/ALL DATA/IMG_1556.MOV: the faculty banner behind the stage (checked by eye, 7 Dec 2026)"
+ },
+ "everyone": [
+  "11H8beUz5zkQnEsHi41fz049NiJDPj_5-",
+  "19KlfpPnFPDl0NjYqlnF1gH6GA8L-XvCy",
+  "19Rjh2NHsyw0kmuxX1WEbO8unuSMiK6PT",
+  "1IcLseIyTh_Q1QL4Flb4aX1bvTHcXuJjx",
+  "1R__vzMiD5IFTXfTClclOzMmebSWjDt3a",
+  "1YOCZ2cm9wknz4n0X317JByiR4UOcEkPn",
+  "1aai36GiEsTGBgOTgbZJD1ULjQk6LN2vR",
+  "1el1rETsAa1cgzhe_IrMqhEhATbo9GTrr",
+  "1kgib8kEuBNkSMGNIn01i9sln_vEA2cU3",
+  "1t41UJ-KpUubsBV9LfhmtHjjw0xvIIEfx"
+ ]
+}

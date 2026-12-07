@@ -48,6 +48,16 @@ stations exist as code; the inputs arrive over time. The overview is
   - Sources are read from Drive once, into `data/montage/_segs/`. Changing the music or the text
     re-renders locally, which keeps Drive's download quota safe.
   - Claude writes the on-screen text, title, caption and hashtags (`config/prompts/reel_text.md`).
+  - **Check the faces before a fan edit renders** (the user's call, 7 Dec 2026: names on screen must match
+    the face). Face matching alone gets fooled by the printed faculty banner, Ritesh Sir's stage poster,
+    and people who look alike.
+    1. `fp reels check --ids <id>` writes `data/reels/<id>/faces.jpg`: the reference photo, then a crop of
+       the matched face and the whole frame for every teacher shot. Look at it.
+    2. Wrong shots go in `config/footage/face_fixes.json`: `not` lists them per teacher, `everyone` lists
+       banner or poster clips.
+    3. `fp reels fix --ids <id>` swaps only those shots and keeps the rest; check the sheet again.
+    - Montages name no one, so they don't need it. Ritesh Sir (his poster) and Mahesh Kumar (looks like
+      the students) get no fan edits.
   - The manager edits them on the studio page and passes the reel for upload. `fp publish`
     posts passed reels, but only with `--live` and a page set up in `config/pages.json`.
 - **Music for reels:**

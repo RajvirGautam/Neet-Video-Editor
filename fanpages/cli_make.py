@@ -8,6 +8,7 @@
   montage PLAN.json             an event-atmosphere reel: clips cut on the beat, a label, music
   music [--refresh]             every track's tempo, drops and hype (kits, assets/_local/music, uploads)
   reels make|list|faces         plan reels on the music (teacher on the drop), words by Claude, render
+  reels check|fix [--ids]       face check sheets for fan edits (look before rendering); fix swaps out marked clips
   studio [--host H]             the manager's page: review reels, edit title/caption/hashtags, pass for upload
   cloud run|push|status|options the studio in the cloud: this Mac's worker, upload reels, what's queued
   people [--kit DIR]            who is who: names and reference photos (config/people.json), on a local page
@@ -68,7 +69,7 @@ def add(sub) -> None:
     mu = sub.add_parser("music", help="every track's tempo, drops and hype")
     mu.add_argument("--refresh", action="store_true", help="analyse every track again")
     rl = sub.add_parser("reels", help="plan and render reels from the sorted footage")
-    rl.add_argument("action", choices=["make", "list", "faces", "text"])
+    rl.add_argument("action", choices=["make", "list", "faces", "text", "check", "fix"])
     rl.add_argument("--kind", choices=["fan_edit", "mahol"], default="fan_edit")
     rl.add_argument("--person", nargs="*", help="teacher name(s) for fan edits")
     rl.add_argument("--track", help="a track name or file (default: the best one)")
@@ -206,6 +207,12 @@ def run(a) -> bool:
                 print(f"{r['status']:<10} {r['id']:<28} {r.get('duration') or 0:5.1f} s  ♪ {(r.get('track') or {}).get('name', '')[:28]:<28} {r.get('title', '')}")
         elif a.action == "text":
             print(f"words for {reels.write_text(a.ids or [r['id'] for r in reels.all_reels()], only_empty=not a.ids)} reel(s)")
+        elif a.action in ("check", "fix"):
+            ids = a.ids or [r["id"] for r in reels.all_reels() if r["kind"] == "fan_edit" and r["status"] != "rejected"]
+            for rid in ids:
+                if a.action == "fix":
+                    print(f"{rid}: replaced {reels.fix_shots(rid) or 'nothing'}")
+                print(f"{rid}: {reels.face_sheet(rid)}")
         else:
             specs = [(a.kind, p) for p in a.person] if a.kind == "fan_edit" and a.person else [(a.kind, None)]
             if a.kind == "fan_edit" and not a.person:

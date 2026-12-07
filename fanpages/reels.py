@@ -250,8 +250,9 @@ def someone_else(summary: str, pid: str, names: dict[str, str]) -> bool:
 def person_shots(pid: str, recs: dict[str, dict], used: Counter, eyes=None) -> list[dict]:
     out = []
     names = _first_names()
+    not_them = face_fixes().get(pid, set())
     for r in recs.values():
-        if pid not in ((r.get("look") or {}).get("people") or {}):
+        if pid not in ((r.get("look") or {}).get("people") or {}) or r["id"] in not_them:
             continue
         lab = r["label"]
         summ = lab.get("summary", "")
@@ -834,3 +835,156 @@ def publish(live: bool = False, only_page: str | None = None, now_override: bool
             save(fresh, f"posted to {plat}", note=res.get("url") or "")
             done.append(post)
     return done
+
+
+# ── identity check sheets (a person looks at these before a fan edit renders) ──
+FACE_FIXES = config.CONFIG / "footage" / "face_fixes.json"
+
+
+def face_fixes() -> dict[str, set[str]]:
+    """pid → clip ids checked by eye where the face matched to that person is someone else (or a
+    poster). person_shots leaves them out. Kept in git: config/footage/face_fixes.json."""
+    d = read_json(FACE_FIXES, {}) or {}
+    everyone = set(d.get("everyone") or [])               # banner / poster clips: wrong for every teacher
+    out = {pid: set(ids) | everyone for pid, ids in (d.get("not") or {}).items()}
+    for p in people_with_clips():
+        out.setdefault(p["id"], set(everyone))
+    return out
+
+
+def face_sheet(rid: str, plan_override: dict | None = None, only: list[int] | None = None) -> Path:
+    """data/reels/<id>/faces.jpg: the teacher's reference photo, then for every shot that should
+    show them, a close crop of the face that was matched and the whole frame, from the proxy."""
+    from PIL import Image, ImageDraw, ImageFont
+    from . import people
+    r = get(rid)
+    p = plan_override or read_json(REELS / rid / "plan.json")
+    recs = records()
+    pid = _pid(r["subject"]) if r.get("subject") else None
+    period = p["music"]["period"]
+    W, CH, FH = 260, 260, 462
+    font = ImageFont.truetype(str(config.REPO / "assets/fonts/_default/Hind-Bold.ttf"), 17)
+    tiles = []
+    meta = next((x for x in (read_json(people.OUT, {}) or {}).get("people", []) if x["id"] == pid), None)
+    if meta and meta.get("photos"):
+        ref = Image.open(people.kit_root(None) / meta["photos"][0]["file"]).convert("RGB")
+        ref.thumbnail((W, CH + FH))
+        t = Image.new("RGB", (W, CH + FH + 46), "#111")
+        t.paste(ref, ((W - ref.width) // 2, 0))
+        ImageDraw.Draw(t).text((8, CH + FH + 6), f"REFERENCE: {r['subject']}", font=font, fill="#7CFC9A")
+        tiles.append(t)
+    for i, c in enumerate(p["clips"]):
+        if c.get("who") != r.get("subject") or c["role"] not in ("tease", "hero", "teacher", "teacher_end"):
+            continue
+        if only is not None and i not in only:
+            continue
+        rec = recs.get(c["clip_id"])
+        if not rec:
+            continue
+        t_mid = float(c["start"]) + c["beats"] * period / 2
+        prox = library.LIB / rec["proxy"]
+        out = subprocess.run([tools.find("ffmpeg"), "-v", "error", "-ss", f"{t_mid:.2f}", "-i", str(prox), "-frames:v", "1",
+                              "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True)
+        try:
+            from io import BytesIO
+            fr = Image.open(BytesIO(out.stdout)).convert("RGB")
+        except Exception:
+            continue
+        hits = [h for h in timeline(rec) if h[1] == pid and abs(h[0] - t_mid) <= 1.0]
+        hit = min(hits, key=lambda h: abs(h[0] - t_mid)) if hits else None
+        tile = Image.new("RGB", (W, CH + FH + 46), "#111")
+        d = ImageDraw.Draw(tile)
+        if hit:
+            fw, fh = fr.size
+            s = hit[3] * fh * 1.6
+            box = (int(hit[4] * fw - s / 2), int(hit[5] * fh - s / 2), int(hit[4] * fw + s / 2), int(hit[5] * fh + s / 2))
+            crop = fr.crop(box).resize((W, CH))
+            tile.paste(crop, (0, 0))
+            dd = ImageDraw.Draw(fr)
+            dd.rectangle(box, outline="#FF3B3B", width=4)
+        else:
+            d.text((10, CH // 2 - 10), "no face matched\nat this moment", font=font, fill="#FF6B6B")
+        th = fr.copy()
+        th.thumbnail((W, FH))
+        tile.paste(th, ((W - th.width) // 2, CH))
+        label = f"#{i} {c['role']} · {c['path'].split('/')[-1]}" + (f" · {hit[6]:.2f}" if hit else "")
+        d.text((8, CH + FH + 6), label, font=font, fill="#FFFFFF")
+        tiles.append(tile)
+    sheet = Image.new("RGB", (W * len(tiles) + 4 * (len(tiles) - 1), CH + FH + 46), "#000")
+    for k, t in enumerate(tiles):
+        sheet.paste(t, (k * (W + 4), 0))
+    f = REELS / rid / "faces.jpg"
+    sheet.save(f, quality=85)
+    return f
+
+
+def fix_shots(rid: str, who: str = "Claude") -> list[int]:
+    """Replace only the shots whose clip is on the face-fixes list for this reel's teacher; every
+    other shot stays exactly as it is. Returns the indexes replaced."""
+    r = get(rid)
+    if not r.get("subject"):
+        return []
+    pid = _pid(r["subject"])
+    p = read_json(REELS / rid / "plan.json")
+    bad_ids = face_fixes().get(pid, set())
+    idx = [i for i, c in enumerate(p["clips"]) if c.get("clip_id") in bad_ids and c.get("who") == r["subject"]]
+    if not idx:
+        return []
+    recs = records()
+    period = p["music"]["period"]
+    used = _usage(rid)
+    taken = {c["clip_id"] for i, c in enumerate(p["clips"]) if i not in idx}
+    teacher = person_shots(pid, recs, used, library.Eyes())
+    crowd = label_shots("crowd", recs, used, pid)
+    for i in idx:
+        c = p["clips"][i]
+        dur = c["beats"] * period
+        need = (lambda s: s["size"] >= 0.08 and s["run"][1] - s["run"][0] >= min(dur, 2.0)) if c["role"] == "hero" else \
+               (lambda s: s["run"][1] - s["run"][0] >= min(0.7 * dur, 1.5))
+        got = None
+        for pool, pred in ((teacher, lambda s: need(s) and not used[s["clip_id"]]), (teacher, need), (teacher, lambda s: True),
+                           (crowd, lambda s: True)):
+            for s in pool:
+                if s["clip_id"] in taken or not pred(s):
+                    continue
+                st = _place(s, dur)
+                if st is not None:
+                    got = {**s, "start": st}
+                    break
+            if got:
+                break
+        if not got:
+            raise StepError(f"{rid}: no shot left to replace #{i} ({c['role']})")
+        rr = recs[got["clip_id"]]
+        keep_fx = {k: v for k, v in c.items() if k in ("punch", "flash", "push")}
+        p["clips"][i] = {"src": library.DRIVE_DL.format(rr["id"]), "start": got["start"], "beats": c["beats"],
+                         "note": f"{c['role']}: {got['note']}", "role": c["role"], "who": got.get("who"), "clip_id": rr["id"],
+                         "path": f"{rr['link']}/{rr['path']}", "focus_x": got["focus_x"], **keep_fx}
+        taken.add(rr["id"])
+    write_json(REELS / rid / "plan.json", p)
+    r["facts"]["shots"] = [{"role": c["role"], "who": c["who"], "clip": c["path"], "start": c["start"]} for c in p["clips"]]
+    save(r, f"shots {', '.join('#' + str(i) for i in idx)} replaced: wrong face (checked by eye)", who)
+    return idx
+
+
+def prune_segments() -> float:
+    """Free disk: delete cached source segments that no reel still to be rendered needs (planned,
+    rendering, failed, changes asked, or held). A later re-render reads those seconds from Drive
+    again. Returns GB freed."""
+    import hashlib
+    keep = set()
+    for r in all_reels():
+        if r.get("status") not in ("planned", "rendering", "failed", "changes") and not r.get("hold"):
+            continue
+        for c in (read_json(REELS / r["id"] / "plan.json", {}) or {}).get("clips", []):
+            if "src" in c:
+                fx = min(1.0, max(0.0, float(c.get("focus_x", 0.5))))
+                keep.add(hashlib.sha1(json.dumps([c["src"], round(float(c.get("start", 0)), 2), round(fx, 3), montage.SDR_FROM_HDR,
+                                                  montage.W, montage.H, montage.FPS, "seg1"]).encode()).hexdigest()[:14])
+    freed = 0
+    for f in montage.SEGS.glob("*.mp4"):
+        if f.stem not in keep:
+            freed += f.stat().st_size
+            f.unlink(missing_ok=True)
+            f.with_suffix(".json").unlink(missing_ok=True)
+    return freed / 1e9

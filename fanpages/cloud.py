@@ -327,6 +327,12 @@ def _render(rid: str, who: str) -> None:
     push(rid, media=False, owned=True)
     r = reels.render(rid, who)
     push(rid, owned=True)
+    try:
+        gb = reels.prune_segments()
+        if gb > 0.01:
+            log(f"cloud: freed {gb:.2f} GB of cached segments")
+    except OSError as e:
+        log(f"cloud: pruning segments: {e}")
     if r["status"] == "failed":
         raise StepError(r.get("error") or "the render failed")
 
@@ -488,7 +494,7 @@ def recover(also_failed: bool = False) -> None:
     open_jobs = {j.get("reel_id") for j in rest("GET", "jobs?status=in.(queued,running)&select=reel_id") or []}
     stuck = ("planned", "rendering", "failed") if also_failed else ("planned", "rendering")
     for r in reels.all_reels():
-        if r.get("status") in stuck and not reels.rendering_elsewhere(r["id"]) and r["id"] not in open_jobs:
+        if r.get("status") in stuck and not r.get("hold") and not reels.rendering_elsewhere(r["id"]) and r["id"] not in open_jobs:
             try:
                 rest("POST", "jobs", {"reel_id": r["id"], "action": "render", "args": {}, "who": "Mac"}, "return=minimal")
                 log(f"cloud: {r['id']} was left {r['status']}; render queued")
