@@ -328,10 +328,11 @@ def _render(rid: str, who: str) -> None:
     r = reels.render(rid, who)
     push(rid, owned=True)
     try:
-        gb = reels.prune_segments()
+        queued = {j.get("reel_id") for j in rest("GET", "jobs?status=in.(queued,running)&select=reel_id") or []}
+        gb = reels.prune_segments(queued)
         if gb > 0.01:
             log(f"cloud: freed {gb:.2f} GB of cached segments")
-    except OSError as e:
+    except (OSError, StepError) as e:
         log(f"cloud: pruning segments: {e}")
     if r["status"] == "failed":
         raise StepError(r.get("error") or "the render failed")

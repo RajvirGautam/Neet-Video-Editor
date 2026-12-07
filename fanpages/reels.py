@@ -967,14 +967,15 @@ def fix_shots(rid: str, who: str = "Claude") -> list[int]:
     return idx
 
 
-def prune_segments() -> float:
+def prune_segments(keep_ids: set[str] | None = None) -> float:
     """Free disk: delete cached source segments that no reel still to be rendered needs (planned,
-    rendering, failed, changes asked, or held). A later re-render reads those seconds from Drive
-    again. Returns GB freed."""
+    rendering, failed, changes asked, held, or in `keep_ids`, e.g. with a render queued). A later
+    re-render reads those seconds from Drive again. Returns GB freed."""
     import hashlib
     keep = set()
     for r in all_reels():
-        if r.get("status") not in ("planned", "rendering", "failed", "changes") and not r.get("hold"):
+        if r.get("status") not in ("planned", "rendering", "failed", "changes") and not r.get("hold") \
+                and r["id"] not in (keep_ids or set()):
             continue
         for c in (read_json(REELS / r["id"] / "plan.json", {}) or {}).get("clips", []):
             if "src" in c:
