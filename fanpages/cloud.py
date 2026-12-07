@@ -326,7 +326,7 @@ def _render(rid: str, who: str) -> None:
     reels.save(r)
     push(rid, media=False, owned=True)
     r = reels.render(rid, who)
-    if r["status"] == "failed" and re.search(r"can't read|moov atom|Invalid data|timed out|Connection", r.get("error") or ""):
+    if r["status"] == "failed" and not r.get("drive_wait") and re.search(r"can't read|moov atom|Invalid data|timed out|Connection", r.get("error") or ""):
         log(f"cloud: {rid}: a read from Drive failed ({(r.get('error') or '')[:80]}…); trying again in 30 s")
         time.sleep(30)
         r = reels.render(rid, who)
@@ -338,6 +338,8 @@ def _render(rid: str, who: str) -> None:
             log(f"cloud: freed {gb:.2f} GB of cached segments")
     except (OSError, StepError) as e:
         log(f"cloud: pruning segments: {e}")
+    if r["status"] == "failed" and r.get("drive_wait"):
+        return                                          # not an error: it waits for Drive (see recover)
     if r["status"] == "failed":
         raise StepError(r.get("error") or "the render failed")
 
@@ -498,6 +500,11 @@ def recover(also_failed: bool = False) -> None:
         log(f"cloud: job {j['id']} ({j['action']}{' · ' + j['reel_id'] if j.get('reel_id') else ''}) was cut off; picked up again")
     open_jobs = {j.get("reel_id") for j in rest("GET", "jobs?status=in.(queued,running)&select=reel_id") or []}
     stuck = ("planned", "rendering", "failed") if also_failed else ("planned", "rendering")
+    for r in reels.all_reels():                      # fan edits waiting for Drive's limit to lift
+        if r.get("status") == "failed" and r.get("drive_wait") and r["id"] not in open_jobs and reels.drive_ready(r["id"]):
+            rest("POST", "jobs", {"reel_id": r["id"], "action": "render", "args": {}, "who": "Mac"}, "return=minimal")
+            open_jobs.add(r["id"])
+            log(f"cloud: {r['id']}: Drive's limit has lifted for its clips; render queued")
     for r in reels.all_reels():
         if r.get("status") in stuck and not r.get("hold") and not reels.rendering_elsewhere(r["id"]) and r["id"] not in open_jobs:
             try:

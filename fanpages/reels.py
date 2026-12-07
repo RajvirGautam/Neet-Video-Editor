@@ -594,6 +594,22 @@ def _swap_refused(rid: str, r: dict, p: dict) -> dict:
     return p2
 
 
+DRIVE_WAIT = "Waiting for Google Drive: its daily download limit on this footage folder was reached. It renders by itself when the limit lifts."
+
+
+def _wait_for_drive(r: dict, who: str = "") -> dict:
+    """A fan edit whose checked shots Drive won't serve right now: it waits (failed + drive_wait) and
+    the worker queues it again once none of its clips is blocked."""
+    r.update({"status": "failed", "error": DRIVE_WAIT, "drive_wait": now_iso()})
+    return save(r, "waiting for Google Drive's download limit", who)
+
+
+def drive_ready(rid: str) -> bool:
+    """None of this reel's clips is blocked by Drive right now."""
+    p = read_json(REELS / rid / "plan.json", {}) or {}
+    return not ({c.get("clip_id") for c in p.get("clips", [])} & blocked())
+
+
 def rendering_elsewhere(rid: str) -> bool:
     """True while another live process is rendering this reel (its pid is in .rendering)."""
     f = REELS / rid / ".rendering"
@@ -618,6 +634,8 @@ def _render(rid: str, who: str = "") -> dict:
     r = get(rid)
     p = read_json(REELS / rid / "plan.json")
     if {c.get("clip_id") for c in p["clips"]} & blocked():
+        if r["kind"] == "fan_edit":                     # its faces were checked by eye: wait, don't swap
+            return _wait_for_drive(r, who)
         p = _swap_refused(rid, r, p)
         r = get(rid)
     p["name"] = rid
@@ -632,6 +650,9 @@ def _render(rid: str, who: str = "") -> dict:
             break
         except Exception as e:
             m = re.search(r"\[drive-refused:([\w-]+)\]", str(e))
+            if m and r["kind"] == "fan_edit":              # checked faces: wait for Drive rather than swap shots
+                block(m.group(1))
+                return _wait_for_drive(get(rid), who)
             if m and attempt < 5:                          # Drive's quota on one clip: swap just that shot
                 block(m.group(1))
                 log(f"reels {rid}: Drive refused a clip ({m.group(1)}); picking another for that shot")
