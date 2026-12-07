@@ -326,6 +326,10 @@ def _render(rid: str, who: str) -> None:
     reels.save(r)
     push(rid, media=False, owned=True)
     r = reels.render(rid, who)
+    if r["status"] == "failed" and re.search(r"can't read|moov atom|Invalid data|timed out|Connection", r.get("error") or ""):
+        log(f"cloud: {rid}: a read from Drive failed ({(r.get('error') or '')[:80]}…); trying again in 30 s")
+        time.sleep(30)
+        r = reels.render(rid, who)
     push(rid, owned=True)
     try:
         queued = {j.get("reel_id") for j in rest("GET", "jobs?status=in.(queued,running)&select=reel_id") or []}
