@@ -1125,3 +1125,57 @@ def music_for(rid: str, prefer_team: bool = True, exclude: set[str] | None = Non
         team = "Team Drive" in t["file"]
         out.append((0 if _shape(t["bpm"]) == _shape(cur["bpm"]) else 1, fit, used[t["file"]], 0 if (team or not prefer_team) else 1, -t["hype"], t))
     return [x[-1] for x in sorted(out, key=lambda x: x[:5])]
+
+
+def replace_shots(rid: str, idx: list[int], who: str = "Claude", why: str = "") -> list[int]:
+    """Other clips for the given shots (the team asked for changes); every other shot stays. The new
+    ones follow the planner's rules (the teacher's checked shots, no other teacher's moments, no
+    clip twice) and skip what this reel had before and what Drive is refusing right now."""
+    r = get(rid)
+    p = read_json(REELS / rid / "plan.json")
+    recs = records()
+    period = p["music"]["period"]
+    used = _usage(rid)
+    old = {p["clips"][i]["clip_id"] for i in idx} | set(r.get("replaced_clips") or [])
+    taken = {c["clip_id"] for k, c in enumerate(p["clips"]) if k not in idx} | old
+    skip = blocked()
+    pid = _pid(r["subject"]) if r.get("subject") else None
+    teacher = person_shots(pid, recs, used, library.Eyes()) if pid else []
+    for i in idx:
+        c = p["clips"][i]
+        dur = c["beats"] * period
+        role = c["role"]
+        if role in ("tease", "hero", "teacher", "teacher_end") and teacher:
+            need = (lambda s: s["size"] >= 0.08 and s["run"][1] - s["run"][0] >= min(dur, 2.0)) if role == "hero" else \
+                   (lambda s: s["run"][1] - s["run"][0] >= min(0.7 * dur, 1.5) and (s["tease"] or role != "tease"))
+            pools = [(teacher, need), (teacher, lambda s: s["run"][1] - s["run"][0] >= min(0.7 * dur, 1.5))]
+        else:
+            base = "build" if role in ("build", "tease") else ("crowd" if role in ("any_teacher", "peak_drop") else role)
+            pools = [(label_shots(base, recs, used, pid), lambda s: True), (label_shots("crowd", recs, used, pid), lambda s: True)]
+        got = None
+        for pool, pred in pools:
+            for fresh_only in (True, False):
+                for s in pool:
+                    if s["clip_id"] in taken or s["clip_id"] in skip or not pred(s) or (fresh_only and used[s["clip_id"]]):
+                        continue
+                    st = _place(s, dur)
+                    if st is not None:
+                        got = {**s, "start": st}
+                        break
+                if got:
+                    break
+            if got:
+                break
+        if not got:
+            raise StepError(f"{rid}: no other clip for shot #{i} ({role})")
+        rr = recs[got["clip_id"]]
+        keep_fx = {k: v for k, v in c.items() if k in ("punch", "flash", "push")}
+        p["clips"][i] = {"src": library.DRIVE_DL.format(rr["id"]), "start": got["start"], "beats": c["beats"],
+                         "note": f"{role}: {got['note']}", "role": role, "who": got.get("who"), "clip_id": rr["id"],
+                         "path": f"{rr['link']}/{rr['path']}", "focus_x": got["focus_x"], **keep_fx}
+        taken.add(rr["id"])
+    write_json(REELS / rid / "plan.json", p)
+    r["replaced_clips"] = sorted(old)
+    r["facts"]["shots"] = [{"role": c["role"], "who": c["who"], "clip": c["path"], "start": c["start"]} for c in p["clips"]]
+    save(r, f"shots {', '.join('#' + str(i) for i in idx)} changed" + (f" ({why})" if why else ""), who)
+    return idx
