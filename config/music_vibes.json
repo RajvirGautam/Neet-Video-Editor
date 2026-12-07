@@ -1,0 +1,39 @@
+{
+ "_note": "The mood of each track, so a reel's music fits what's on screen (the user's call, 7 Dec 2026). Vibes: aura (dark, hard phonk: a teacher's aura/sigma edit, stage close-ups), hype (bright, fast, celebratory: crowds, stage, the barricade), feelgood (warm, smiling: selfies, fan love, gifts), emotional (slowed, nostalgic: 'you had to be there', night outros), chill (relaxed: hotel, backstage, behind the scenes). First vibe = the main one. Matched on part of the track name; tracks not listed get a vibe from their tempo, loudness and hype (fanpages.reels.track_vibes).",
+ "tracks": {
+  "Montagem Coma": ["hype", "aura"],
+  "Brazilian Phonk Mano": ["hype", "aura"],
+  "GigaChad Theme": ["aura", "hype"],
+  "Murder In My Mind": ["aura"],
+  "Live Another Day": ["aura", "hype"],
+  "Neon Blade": ["aura"],
+  "RAVE": ["aura", "hype"],
+  "Metamorphosis": ["aura"],
+  "Sahara": ["aura", "emotional"],
+  "Close Eyes": ["aura", "emotional"],
+  "After Dark": ["emotional"],
+  "Fainted": ["emotional"],
+  "Memory Reboot": ["emotional"],
+  "Cutting It Close": ["hype"],
+  "Shoulder Closures": ["hype"],
+  "New Tires": ["hype"],
+  "Book The Rental": ["hype", "aura"],
+  "Dance Don't Walk": ["hype", "feelgood"],
+  "High Energy Bad Attitude": ["hype", "feelgood"],
+  "Me Time": ["feelgood", "chill"],
+  "Mise En Place": ["feelgood", "chill"],
+  "Tropic Fuse": ["feelgood", "chill"],
+  "Late Night Snack": ["chill", "feelgood"],
+  "Not For Nothing": ["chill", "feelgood"],
+  "Charmer": ["chill", "feelgood"],
+  "Trace": ["emotional", "aura"]
+ },
+ "fits": {
+  "_note": "video vibe -> track vibes that fit it, best first",
+  "feelgood": ["feelgood", "hype", "emotional"],
+  "hype": ["hype", "aura"],
+  "aura": ["aura", "hype"],
+  "chill": ["chill", "feelgood"],
+  "emotional": ["emotional", "feelgood"]
+ }
+}

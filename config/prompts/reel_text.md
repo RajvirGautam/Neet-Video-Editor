@@ -30,5 +30,8 @@ Rules:
 - Never mention, describe or joke about any student. Students are "the crowd", "Kota", "bacche",
   "family", never individuals.
 - Don't invent facts (no numbers of students, no dates, no results).
+- Don't name the song or the artist anywhere: the music can be swapped later. Match the words' mood to the
+  music's vibe and to the shots (aura/hype = 😈🔥 swagger, feelgood = 🥹❤️ warmth, chill = easy behind-the-scenes,
+  emotional = 🥹 nostalgia).
 
 Reels:

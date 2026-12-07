@@ -539,7 +539,12 @@ def create(kind: str, person: str | None = None, track: str | None = None, who: 
     r = {"id": rid, "kind": kind, "subject": person, "status": "planned", "created": now_iso(), "seed": seed,
          "on_screen_text": "", "title": "", "caption": "", "hashtags": [], "page": "", "post_at": "",
          "track": facts["track"], "drop_at": facts["drop_at"], "facts": facts, "note": ""}
-    return save(r, "planned", who)
+    r = save(r, "planned", who)
+    if not track and fits_video(p, music.find(facts["track"]["file"])) > 1:   # the music must fit what's on screen
+        better = music_for(rid)
+        if better:
+            r = set_music(rid, better[0]["file"], who)
+    return r
 
 
 def replan(rid: str, who: str = "", track: str | None = None) -> dict:
@@ -721,7 +726,8 @@ def write_text(rids: list[str], only_empty: bool = True) -> int:
             lab = (recs.get(c.get("clip_id")) or {}).get("label") or {}
             shots.append(f"{c['role']}{' (' + c['who'] + ')' if c.get('who') else ''}: {lab.get('summary', '')[:140]}")
         lines.append(f"\n### {r['id']}\nkind: {KINDS[r['kind']]}" + (f"\nteacher: {r['subject']}" if r.get("subject") else "") +
-                     f"\nmusic: {r['track']['name']} ({r['track']['bpm']:.0f} BPM), the drop at {r['drop_at']:.1f} s\nshots in order:\n  " +
+                     f"\nmusic: {r['track']['bpm']:.0f} BPM, vibe {'/'.join(track_vibes(r['track']))}, the drop at {r['drop_at']:.1f} s"
+                     f"\nvideo vibe: {'/'.join(video_vibes(p))}\nshots in order:\n  " +
                      "\n  ".join(shots[:16]))
     prompt = PROMPT.read_text(encoding="utf-8") + "\n".join(lines) + \
         ("\n\nAlready used on other reels (don't repeat):\n" + "\n".join(taken[-40:]) if taken else "")
@@ -989,3 +995,112 @@ def prune_segments(keep_ids: set[str] | None = None) -> float:
             f.unlink(missing_ok=True)
             f.with_suffix(".json").unlink(missing_ok=True)
     return freed / 1e9
+
+
+# ── the music's vibe matches the video's (the user's call, 7 Dec 2026) ─────────
+VIBES = config.CONFIG / "music_vibes.json"
+SHOT_VIBE = {                                   # shot types that say something about the mood (not the lights or the LED wall)
+    "feelgood": {"selfie_moment", "teacher_in_crowd", "gift_or_fan_art", "audience_close_reaction", "felicitation", "teacher_reaction"},
+    "hype": {"crowd_peak", "phones_up", "crowd_wide", "crowd_at_barricade", "stage_wide", "teacher_entry", "drone", "phone_lights"},
+    "chill": {"backstage", "backstage_talk_to_camera", "venue_interior_wide", "setup_or_empty", "venue_exterior", "kota_city",
+              "welcome"},
+}
+FEELGOOD_WORDS = re.compile(r"selfie|smil|laugh|hug|little girl|child|kid|pose|photo|wave|cheer|dance|fun", re.I)
+
+
+def track_vibes(t: dict) -> list[str]:
+    """A track's vibes, main one first: from config/music_vibes.json, or guessed from its sound."""
+    tags = (read_json(VIBES, {}) or {}).get("tracks", {})
+    name = (t.get("name") or Path(t.get("file", "")).stem).lower()
+    for part, v in tags.items():
+        if part.lower() in name:
+            return v
+    if "slowed" in name or "reverb" in name:
+        return ["emotional"]
+    if t.get("hype", 0) >= 8 and t.get("bpm", 0) >= 120:
+        return ["hype"]
+    return ["feelgood", "chill"] if t.get("hype", 0) < 7 else ["hype", "feelgood"]
+
+
+def video_vibe(p: dict, recs: dict | None = None) -> tuple[str, dict]:
+    """The vibe of what's on screen, weighted by how long each shot is on screen:
+    a teacher performing on stage = aura; crowds, phones up, the barricade rush = hype; selfies,
+    smiles, fan art, kids = feelgood; hotel, backstage, setup = chill."""
+    recs = recs or records()
+    score = Counter()
+    for c in p.get("clips", []):
+        lab = (recs.get(c.get("clip_id")) or {}).get("label") or {}
+        types, setting, summ = set(lab.get("shot_types", [])), lab.get("setting"), lab.get("summary") or ""
+        hit = {v for v, st in SHOT_VIBE.items() if types & st}
+        if setting == "stage" and types & {"teacher_close", "teacher_medium"} and not (types & {"selfie_moment", "gift_or_fan_art"}):
+            hit.add("aura")
+        if FEELGOOD_WORDS.search(summ):
+            hit.add("feelgood")
+        if setting in ("backstage", "indoor", "outdoor_day", "vehicle") and "aura" not in hit:
+            hit.add("chill")
+        for v in hit or {"hype"}:
+            score[v] += c.get("beats", 2) / max(1, len(hit))
+    if not score:
+        return "hype", {}
+    return score.most_common(1)[0][0], dict(score)
+
+
+def vibe_fit(video: str, t: dict) -> int:
+    """0 = the track's main vibe is the best fit for the video … 9 = doesn't fit."""
+    fits = ((read_json(VIBES, {}) or {}).get("fits") or {}).get(video, [video])
+    tv = track_vibes(t)
+    ranks = [fits.index(v) + (0 if i == 0 else 1) for i, v in enumerate(tv) if v in fits]
+    return min(ranks) if ranks else 9
+
+
+def music_check(rid: str) -> dict:
+    r = get(rid)
+    p = read_json(REELS / rid / "plan.json")
+    vv, sc = video_vibe(p)
+    t = {"name": r["track"]["name"], "file": r["track"]["file"], **{k: r["track"].get(k) for k in ("bpm",)}}
+    try:
+        t = {**music.find(r["track"]["file"]), **t}
+    except StepError:
+        pass
+    return {"id": rid, "video": vv, "scores": sc, "track": r["track"]["name"], "track_vibes": track_vibes(t), "fit": vibe_fit(vv, t)}
+
+
+def video_vibes(p: dict, recs: dict | None = None) -> list[str]:
+    """The video's vibes that count: the top one and any within 15% of it."""
+    top, sc = video_vibe(p, recs)
+    if not sc:
+        return [top]
+    m = max(sc.values())
+    return [v for v, x in sorted(sc.items(), key=lambda kv: -kv[1]) if x >= 0.85 * m]
+
+
+def fits_video(p: dict, t: dict, recs: dict | None = None) -> int:
+    """Best fit (0 best … 9 no fit) of track t for any of the video's vibes."""
+    return min(vibe_fit(v, t) for v in video_vibes(p, recs))
+
+
+def _shape(bpm: float) -> tuple:
+    return (3 if bpm >= 140 else 2, 8 if bpm >= 125 else 4)
+
+
+def music_for(rid: str, prefer_team: bool = True, exclude: set[str] | None = None) -> list[dict]:
+    """Tracks that fit this reel's video, best first: same tempo shape first (so every shot and its
+    timing stays, face checks included), then fewest reels using it, then the team's own tracks."""
+    r = get(rid)
+    p = read_json(REELS / rid / "plan.json")
+    recs = records()
+    cur = music.find(r["track"]["file"])
+    used = Counter((read_json(f, {}) or {}).get("track", {}).get("file") for f in REELS.glob("*/reel.json")
+                   if (read_json(f, {}) or {}).get("status") != "rejected")
+    same_teacher = {(read_json(f, {}) or {}).get("track", {}).get("file") for f in REELS.glob("*/reel.json")
+                    if r.get("subject") and (read_json(f, {}) or {}).get("subject") == r.get("subject")}
+    out = []
+    for t in music.tracks():
+        if not t["drops"] or t["file"] == cur["file"] or t["file"] in (exclude or set()) or t["file"] in same_teacher:
+            continue                                   # never the same song twice on one teacher's page
+        fit = fits_video(p, t, recs)
+        if fit > 1:
+            continue
+        team = "Team Drive" in t["file"]
+        out.append((0 if _shape(t["bpm"]) == _shape(cur["bpm"]) else 1, fit, used[t["file"]], 0 if (team or not prefer_team) else 1, -t["hype"], t))
+    return [x[-1] for x in sorted(out, key=lambda x: x[:5])]

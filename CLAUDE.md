@@ -58,6 +58,14 @@ stations exist as code; the inputs arrive over time. The overview is
     3. `fp reels fix --ids <id>` swaps only those shots and keeps the rest; check the sheet again.
     - Montages name no one, so they don't need it. Ritesh Sir (his poster) and Mahesh Kumar (looks like
       the students) get no fan edits.
+  - **The music's vibe must match the video's** (the user's call, 7 Dec 2026):
+    - `config/music_vibes.json` tags each track: aura, hype, feelgood, emotional or chill.
+    - `reels.video_vibe` reads the shots: a teacher performing on stage = aura; crowds and phones up = hype;
+      selfies, smiles, fan art and kids = feelgood; hotel, backstage and office = chill.
+    - `create` swaps to music that fits when its first pick doesn't. `music_for(rid)` lists tracks that
+      fit, same tempo shape first, so shots and face checks stay.
+    - A teacher never gets the same song twice.
+    - The words prompt never names the song.
   - The manager edits them on the studio page and passes the reel for upload. `fp publish`
     posts passed reels, but only with `--live` and a page set up in `config/pages.json`.
 - **Music for reels:**
