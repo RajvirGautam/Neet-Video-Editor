@@ -71,3 +71,6 @@ cloud/web/config.js
 .wrangler/
 supabase/.temp/
 cloud/keepalive/.dev.vars
+
+# Supabase CLI scratch (linked project, version cache)
+supabase/.temp/

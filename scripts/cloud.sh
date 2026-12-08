@@ -8,6 +8,7 @@
 #   scripts/cloud.sh schema         apply cloud/schema.sql (safe to repeat)
 #   scripts/cloud.sh deploy         put cloud/web on Cloudflare Pages and print the link
 #   scripts/cloud.sh keepalive      the Cloudflare Worker that pings Supabase twice a day (so the free project never pauses)
+#   scripts/cloud.sh functions      the upload service (supabase/functions/uploads) and its Google secrets
 #   scripts/cloud.sh start|stop     the Mac's worker (restarted if it crashes; survives sleep)
 #   scripts/cloud.sh reload         load new code after the current job (restart cuts a job off)
 #   scripts/cloud.sh status|log|url
@@ -21,6 +22,9 @@ RUN="$REPO/data/cloud"
 mkdir -p "$RUN"
 PROJECT="arivihan-reels-studio"
 PY="$REPO/.venv/bin/python"
+# without a global install, run the CLIs through npx
+command -v supabase >/dev/null 2>&1 || supabase() { npx --yes supabase "$@"; }
+command -v wrangler >/dev/null 2>&1 || wrangler() { npx --yes wrangler "$@"; }
 
 setting() {
   "$PY" -c 'import json,sys;from pathlib import Path;f=Path("config/settings.local.json");d=json.loads(f.read_text()) if f.exists() else {};print(d.get(sys.argv[1],""))' "$1"
@@ -121,6 +125,26 @@ keepalive() {
   echo "keep-alive deployed: pings Supabase at 08:47 and 20:47 IST"
 }
 
+deploy_functions() {    # the upload service + its secrets (the Google OAuth client from the credentials folder)
+  need_supabase
+  local ref=$(setting cloud_ref 2>/dev/null) page=$(setting cloud_page_url 2>/dev/null)
+  ref=${ref:-qdubmzmkrlfgmkfumjji}; page=${page:-https://arivihan-reels-studio-cn9.pages.dev}
+  local cs="$HOME/Library/Application Support/FanPageFactory/credentials/youtube_client_secret.json"
+  if [[ -f $cs ]]; then
+    local env=$(mktemp); chmod 600 "$env"
+    python3 -I - "$cs" "$page/connect.html" > "$env" <<'PYX'
+import json, sys
+d = json.load(open(sys.argv[1])); c = d.get("web") or d.get("installed") or d
+print(f"YT_CLIENT_ID={c['client_id']}\nYT_CLIENT_SECRET={c['client_secret']}\nOAUTH_REDIRECTS={sys.argv[2]}")
+PYX
+    supabase secrets set --remote="$ref" --env-file "$env" --yes >/dev/null; rm -f "$env"
+    echo "secrets set (YouTube client, redirect $page/connect.html)"
+  else
+    echo "no YouTube client at $cs; secrets left as they are"
+  fi
+  supabase functions deploy uploads --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
+}
+
 worker_pid() {
   local p=$(cat "$RUN/worker.pid" 2>/dev/null)
   [[ -n $p ]] && kill -0 "$p" 2>/dev/null && echo "$p"
@@ -153,6 +177,7 @@ case "${1:-status}" in
   schema) schema ;;
   deploy) deploy ;;
   keepalive) keepalive ;;
+  functions) deploy_functions ;;
   start)  start ;;
   stop)   stop ;;
   restart) stop; start ;;

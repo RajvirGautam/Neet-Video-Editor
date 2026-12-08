@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Connecting… · Reels Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
+<script src="config.js"></script>
+<style>
+:root{--bg:#0B0D11;--s:#14171D;--fg:#E9ECF2;--m:#969EAD;--l:#262B35;--ok:#3FBF74;--bad:#E5484D;color-scheme:dark}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,-apple-system,system-ui,sans-serif;padding:20px;box-sizing:border-box}
+.box{background:var(--s);border:1px solid var(--l);border-radius:14px;padding:24px;max-width:440px;width:100%;text-align:center}
+h1{font-size:18px;margin:0 0 8px}p{color:var(--m);margin:8px 0;overflow-wrap:anywhere}.ok{color:var(--ok)}.bad{color:var(--bad)}
+img{width:64px;height:64px;border-radius:50%;margin-bottom:8px}a{display:inline-block;margin-top:12px;color:var(--fg);border:1px solid var(--l);border-radius:8px;padding:7px 14px;text-decoration:none}
+</style></head><body><div class="box" id="box"><h1>Connecting the channel…</h1><p>One moment.</p></div>
+<script>
+const C=window.CFG||{},q=new URLSearchParams(location.search),box=document.getElementById("box");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const back=`<a href="./#accounts">Back to the studio</a>`;
+function show(title,msg,cls){box.innerHTML=`<h1 class="${cls||""}">${esc(title)}</h1>${msg?`<p>${esc(msg)}</p>`:""}${back}`;}
+(async()=>{
+ history.replaceState(null,"",location.pathname);                 // the code works once; don't keep it in the address bar
+ let ss=[];try{ss=JSON.parse(localStorage.getItem("oauth_states")||"[]");}catch(e){}
+ const st=q.get("state")||"",hit=ss.find(x=>x&&x.s===st&&Date.now()-x.t<30*60000);
+ try{localStorage.setItem("oauth_states",JSON.stringify(ss.filter(x=>x&&x.s!==st)));}catch(e){}   // each sign-in works once
+ if(q.get("error"))return show("Not connected",q.get("error")==="access_denied"?"The Google sign-in was cancelled.":"Google said: "+q.get("error"),"bad");
+ if(!q.get("code"))return show("Nothing to connect","Start from the Accounts screen in the studio.","bad");
+ if(!st||!hit)return show("Not connected",ss.length?"That sign-in is older than 30 minutes or was already used. Start again from the Accounts screen.":"This sign-in didn't start in this browser (or its site data was cleared). Start again from the Accounts screen, in this browser.","bad");
+ if(!C.url)return show("Not connected","This page isn't linked to the studio's database (config.js is missing).","bad");
+ let who="";try{who=localStorage.getItem("who")||"";}catch(e){}
+ try{
+  const r=await fetch(C.url+"/functions/v1/uploads",{method:"POST",headers:{apikey:C.key,"Content-Type":"application/json"},
+   body:JSON.stringify({action:"connect",platform:"youtube",code:q.get("code"),redirect_uri:location.origin+"/connect.html",who})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)return show("Not connected",j.error||("error "+r.status),"bad");
+  show("Connected ✓",`${j.account.name}${j.account.handle?" ("+j.account.handle+")":""} can now be picked when uploading.`,"ok");
+  setTimeout(()=>location.href="./#accounts",2500);
+ }catch(e){show("Not connected","Couldn't reach the studio's server. Check the internet connection and try again.","bad");}
+})();
+</script></body></html>

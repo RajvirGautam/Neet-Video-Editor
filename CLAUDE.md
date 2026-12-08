@@ -17,7 +17,7 @@ stations exist as code; the inputs arrive over time. The overview is
 | 6–7b | Montage (event-atmosphere reels) | `fp montage <plan.json>` | `montage.py`, `config/montage/` |
 | — | Music: tempo, beats, drops, hype | `fp music` | `music.py` → `data/music/` |
 | 6–7c | Reels from the library (teacher on the drop) | `fp reels make --kind fan_edit --person "…"`, `--kind mahol`, `fp reels faces` | `reels.py`, `config/prompts/reel_text.md` → `data/reels/` |
-| 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload | in the cloud: https://arivihan-reels-studio.pages.dev, worker `fp cloud run` (`scripts/cloud.sh start`); locally `fp studio` | `cloud.py`, `cloud/`, `studio.py` |
+| 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload, uploads to YouTube | in the cloud: https://arivihan-reels-studio-cn9.pages.dev, worker `fp cloud run` (`scripts/cloud.sh start`); locally `fp studio` | `cloud.py`, `cloud/`, `studio.py` |
 | — | Who is who (names, reference photos) | `fp people` | `people.py`, `config/people.json` |
 | — | Sort the footage (proxies, sheets, faces, labels) | `fp sort`, `fp sort --labels`, `--status`, `--page`, `--export`, `--from-drive` | `library.py` → `data/library/`, labels → `config/footage/kota_labels.json` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
@@ -133,11 +133,15 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
 
 ### Account access
 
-**YouTube**
-1. Create a Google Cloud project with the YouTube Data API v3.
-2. Create a Desktop OAuth client and save its JSON to `<tools folder>/credentials/youtube_client_secret.json`.
-3. Run `fp auth youtube --page <id>`.
-4. New projects are capped at about 6 uploads a day and stay private until Google's audit.
+**YouTube** (the dashboard's Upload button is the main way now; see "Uploading from the dashboard")
+1. Google Cloud project `arivihan-reels-neet`: YouTube Data API v3 on, consent screen **In production**
+   (in Testing, logins expire after 7 days), unverified (people click past "Google hasn't verified
+   this app"; up to 100 Google accounts). Scopes: `youtube.upload`, `youtube.readonly`.
+2. Its **Web** OAuth client is in `<tools folder>/credentials/youtube_client_secret.json`. The CLI
+   (`fp auth youtube --page <id>`) reads the same file.
+3. Limits (checked Dec 2026): uploads have their own bucket, **100 a day per project** (all channels
+   together, resets 1:30 pm IST). Since 2 Nov 2026 unaudited projects can upload public videos. An
+   audit (support.google.com/youtube/contact/yt_api_form) is only for more than 100 a day.
 
 **Instagram**
 1. The account must be Business or Creator, linked to a Facebook Page, with a Meta app that
@@ -147,8 +151,12 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
 
 ## Hosting the studio (free, always on)
 
-Since 30 Nov 2026 the studio is in the cloud: **https://arivihan-reels-studio.pages.dev**. The link
+Since 30 Nov 2026 the studio is in the cloud: **https://arivihan-reels-studio-cn9.pages.dev**. The link
 never changes. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
+- `scripts/cloud.sh deploy` publishes to the Pages project `arivihan-reels-studio` in the Cloudflare
+  account videogen60@gmail.com, which Cloudflare serves at **`-cn9`**.pages.dev (the plain name was
+  taken). `https://arivihan-reels-studio.pages.dev` is a *separate* project in another account: it
+  doesn't get deploys, has no Upload button, and Google only accepts sign-ins from `-cn9`. Use `-cn9`.
 
 - **The page** (`cloud/web/index.html`) is a static page on Cloudflare Pages (free, commercial use
   allowed). The Cloudflare account belongs to the user.
@@ -196,6 +204,38 @@ never changes. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
     tries to move it to Workers, which fails for a plain folder.
 - **Retired:** `scripts/host_studio.sh` (a quick tunnel from this Mac). Its link changed on every
   network drop or sleep. `fp studio` still runs locally, but its edits don't reach the cloud.
+
+## Uploading from the dashboard (YouTube, since 8 Dec 2026)
+
+- **For the team:** 👤 Accounts → Connect a YouTube channel (sign in as the channel's owner or Brand
+  Account manager; YouTube Studio "Editor" access isn't enough). On a reel in Ready to upload:
+  ⬆ Upload → tick channels → title, description, Now (public/unlisted/private) or a time it goes
+  public → each channel shows waiting → uploading → live, with a link and Retry.
+- **Open by the user's choice** (8 Dec 2026): anyone with the link can connect, upload and
+  disconnect. Logins are never readable by the page.
+- **How it works:** the page calls the Edge Function `uploads` (`supabase/functions/uploads/index.ts`,
+  deployed with `--no-verify-jwt`). It connects to Postgres directly (`SUPABASE_DB_URL`):
+  - `public.accounts` and `public.uploads`: the page reads them, only the function writes.
+  - `private.account_tokens` and `private.upload_sessions`: the refresh tokens and YouTube's resumable
+    sessions; schema `private` isn't exposed to the API at all.
+  - Uploads read the MP4 from bucket `reels` (the Mac needn't be on) and send it in 8 MB pieces,
+    saving the place after each, so a function cut off at its time limit continues on the next run.
+  - The pg_cron job `uploads-tick` wakes the function every minute **only while there's work**.
+  - "At a set time" uploads at once as private with YouTube's `publishAt`; YouTube publishes it.
+  - On success the reel becomes `posted` (first link in `posted_url`, `edited_at` set so
+    `cloud.pull` brings it to the Mac) and the history gets "uploaded to YouTube · <channel>".
+  - `cloud.prune` keeps a reel's cloud video while an upload of it is waiting.
+- **Pages:** `cloud/web/connect.html` is Google's return address
+  (`https://arivihan-reels-studio-cn9.pages.dev/connect.html`; Cloudflare serves it at `/connect`, so
+  the page always sends `/connect.html`). `cloud/web/privacy.html` is the consent screen's privacy
+  link.
+- **Changing it:** `scripts/cloud.sh functions` deploys the function and sets its secrets
+  (`YT_CLIENT_ID`, `YT_CLIENT_SECRET` from the credentials file, `OAUTH_REDIRECTS`). Setting
+  secrets needs the Supabase **Administrator** role; Developer can only deploy. New tables: the
+  "uploads" section at the end of `cloud/schema.sql` (it ran on its own; `scripts/cloud.sh schema`
+  runs the whole file and is safe).
+- **Instagram:** not built yet. The tables and screens are made for it (`platform`, holding uploads
+  until `publish_at`, since Instagram's API can't schedule).
 
 ## Rules that are easy to break
 

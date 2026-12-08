@@ -195,3 +195,99 @@ on conflict (id) do update set public = excluded.public, file_size_limit = exclu
 drop policy if exists "page uploads music" on storage.objects;
 create policy "page uploads music" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'uploads' and (storage.foldername(name))[1] = 'music');
+
+-- ── uploads to YouTube (Instagram later) ─────────────────────────────────────
+-- The page lists the connected accounts and the uploads, read-only. Everything else goes through
+-- the Edge Function `uploads` (supabase/functions/uploads), which connects as postgres: it stores
+-- the logins, starts uploads, sends the video from bucket "reels" to the platform, and records
+-- the result. The logins live in schema `private`, which the page's key can't reach at all.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists public.accounts (
+  id           uuid primary key default gen_random_uuid(),
+  platform     text not null check (platform in ('youtube', 'instagram')),
+  remote_id    text not null,                    -- the YouTube channel id / Instagram user id
+  name         text not null default '',
+  handle       text not null default '',
+  picture      text not null default '',
+  status       text not null default 'connected' check (status in ('connected', 'expired', 'disconnected')),
+  error        text not null default '',
+  connected_by text not null default '',
+  connected_at timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  unique (platform, remote_id)
+);
+
+create table if not exists private.account_tokens (
+  account_id    uuid primary key references public.accounts(id) on delete cascade,
+  refresh_token text not null,
+  access_token  text not null default '',
+  expires_at    timestamptz,
+  scope         text not null default '',
+  updated_at    timestamptz not null default now()
+);
+
+create table if not exists public.uploads (
+  id          bigint generated always as identity primary key,
+  reel_id     text not null references public.reels(id) on delete cascade,
+  account_id  uuid not null references public.accounts(id),
+  platform    text not null check (platform in ('youtube', 'instagram')),
+  title       text not null default '' check (length(title) <= 100),
+  description text not null default '' check (length(description) <= 5000),
+  tags        text[] not null default '{}',
+  privacy     text not null default 'public' check (privacy in ('public', 'unlisted', 'private')),
+  publish_at  timestamptz,                       -- null: now. YouTube holds the video until then.
+  video       text not null default '',          -- the file in bucket "reels" when it was queued
+  status      text not null default 'queued'
+              check (status in ('queued', 'uploading', 'scheduled', 'published', 'failed', 'cancelled')),
+  progress    real not null default 0,
+  remote_id   text not null default '',
+  url         text not null default '',
+  error       text not null default '',
+  attempts    int not null default 0,
+  who         text not null default '',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  started_at  timestamptz,
+  claimed_at  timestamptz,
+  finished_at timestamptz
+);
+create index if not exists uploads_reel on public.uploads (reel_id, id);
+create index if not exists uploads_open on public.uploads (status, id) where status in ('queued', 'uploading', 'scheduled');
+-- a reel goes to an account once (a failed or cancelled try doesn't count)
+create unique index if not exists uploads_once on public.uploads (reel_id, account_id) where status not in ('failed', 'cancelled');
+
+create table if not exists private.upload_sessions (
+  upload_id   bigint primary key references public.uploads(id) on delete cascade,
+  session_url text not null,                     -- YouTube's resumable session (lets a cut-off upload continue)
+  total       bigint not null,
+  created_at  timestamptz not null default now()
+);
+
+alter table public.accounts         enable row level security;
+alter table public.uploads          enable row level security;
+alter table private.account_tokens  enable row level security;
+alter table private.upload_sessions enable row level security;
+revoke all on public.accounts, public.uploads from anon, authenticated;
+grant select on public.accounts, public.uploads to anon, authenticated;
+grant all on public.accounts, public.uploads to service_role;
+revoke all on all tables in schema private from public, anon, authenticated;
+drop policy if exists accounts_read on public.accounts;
+create policy accounts_read on public.accounts for select to anon, authenticated using (true);
+drop policy if exists uploads_read on public.uploads;
+create policy uploads_read on public.uploads for select to anon, authenticated using (true);
+
+-- Every minute, wake the function while there's upload work (it does nothing otherwise, so a quiet
+-- day costs no calls). The URL is this project's; change it if the project ever moves.
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron;
+select cron.schedule('uploads-tick', '* * * * *', $cron$
+  select net.http_post(url := 'https://qdubmzmkrlfgmkfumjji.supabase.co/functions/v1/uploads',
+                       headers := '{"Content-Type": "application/json"}'::jsonb,
+                       body := '{"action": "tick"}'::jsonb, timeout_milliseconds := 5000)
+  where exists (select 1 from public.uploads
+                where (status = 'queued' and (platform = 'youtube' or publish_at is null or publish_at <= now() + interval '2 minutes'))
+                   or (status = 'uploading' and claimed_at < now() - interval '3 minutes')
+                   or (status = 'scheduled' and publish_at <= now()))
+$cron$);

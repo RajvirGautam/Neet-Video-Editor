@@ -73,9 +73,18 @@ dialog::backdrop{background:#000a}dialog select{width:100%}.toast{position:fixed
 .mac .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--f);margin-right:6px;vertical-align:0}
 .mac .on .dot{background:var(--ok)}.mac .off .dot{background:var(--w)}.mac b{color:var(--fg);font-weight:500}
 .item.pending{cursor:default;opacity:.8}.load{color:var(--m);padding:40px 10px;text-align:center}
+/* uploading: accounts and each upload's progress */
+dialog.wide{width:min(620px,94vw)}.alist{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+.acct{display:flex;justify-content:flex-start;gap:10px;align-items:center;padding:8px;border:1px solid var(--l);border-radius:10px;background:var(--bg);font-size:14px;color:var(--fg);margin:0}
+.acct img,.acct .av{width:34px;height:34px;border-radius:50%;flex:none;background:var(--r);object-fit:cover}.acct input[type=checkbox]{width:18px;height:18px;flex:none;margin:0}
+.acct .nm{flex:1;min-width:0}.acct .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .nm .muted{display:block}
+.up{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--r)}.up:last-child{border-bottom:0}
+.bar{height:4px;background:var(--r);border-radius:2px;overflow:hidden;flex:1 1 100%}.bar i{display:block;height:100%;background:var(--a)}
+.pill.queued,.pill.uploading{background:#33290f;color:var(--w)}.pill.scheduled{background:#2a2550;color:#B9B0FF}.pill.published{background:#10283a;color:#6CC4FF}.pill.cancelled{background:var(--r);color:var(--m)}
 </style></head><body>
 <header><h1>Reels Studio</h1><div class="tabs" id="tabs"></div>
-<div class="hacts"><button class="acc" onclick="openNew()" title="New reel">+<span class="lbl"> New reel</span></button>
+<div class="hacts"><button onclick="openAccounts()" title="The channels reels can be uploaded to">👤<span class="lbl"> Accounts</span></button>
+<button class="acc" onclick="openNew()" title="New reel">+<span class="lbl"> New reel</span></button>
 <label class="btn" style="margin:0" title="Add music">♪<span class="lbl"> Add music</span><input type="file" id="up" accept="audio/*" style="display:none" onchange="upload(this)"></label>
 <input class="who" id="who" placeholder="your name"></div></header><div class="mac" id="mac"></div>
 <div class="app"><div class="list" id="list"><div class="load">Loading…</div></div><div class="detail" id="detail"><div class="empty">Pick a reel on the left.</div></div></div>
@@ -85,12 +94,17 @@ dialog::backdrop{background:#000a}dialog select{width:100%}.toast{position:fixed
 <div><label>Music</label><select id="nt"><option value="">Pick the best one for me</option></select></div>
 <p class="muted">The Mac plans it on the music (the teacher's best close-up lands on the drop), Claude writes the words, then it renders. It takes a few minutes once the Mac starts on it.</p>
 <div class="acts"><button class="pri" onclick="makeNew()">Make it</button><button onclick="dlg.close()">Cancel</button></div></div></dialog>
+<dialog id="acd" class="wide"><h3 style="margin-top:0">Accounts to upload to</h3>
+<div class="form"><div class="alist" id="alist"></div>
+<p class="muted">To connect a channel, sign in with the Google account that owns or manages it. If that account has several channels, Google asks which one: pick the fan page's. Do it once per channel.</p>
+<div class="acts"><button class="pri" onclick="connectYT()">+ Connect a YouTube channel</button><button onclick="acd.close()">Close</button></div></div></dialog>
+<dialog id="upd" class="wide"><h3 style="margin-top:0">Upload</h3><div class="form" id="upf"></div></dialog>
 <div class="toast" id="toast"></div>
 <script>
 const C=window.CFG||{},H={apikey:C.key,Authorization:"Bearer "+C.key};
 const TABS=[["review","To review"],["changes","Changes asked"],["approved","Ready to upload"],["posted","Posted"],["making","Being made"],["rejected","Rejected"]];
 const MAKING=["planned","rendering","failed"],ACT={new:"new reel",render:"re-render",replan:"other shots",music:"new music",words:"rewrite the words",track:"add music"};
-let st={reels:[],counts:{},jobs:[],mac:null},opts=null,tab="review",cur=null,reel=null,dirty=false,timer=null;
+let st={reels:[],counts:{},jobs:[],mac:null,accounts:[],uploads:[]},opts=null,tab="review",cur=null,reel=null,dirty=false,timer=null;
 const $=id=>document.getElementById(id),who=$("who");
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 who.value=store.get("who");who.oninput=()=>store.set("who",who.value);
@@ -112,15 +126,17 @@ const jobFor=id=>openJobs().find(j=>j.reel_id===id);
 const macOn=()=>st.mac&&Date.now()-new Date(st.mac.seen_at)<120000;
 const inTab=(r,t)=>t==="making"?MAKING.includes(r.status):r.status===t;
 async function refresh(){clearTimeout(timer);
- try{const [rs,js,mt]=await Promise.all([
+ try{const [rs,js,mt,ac,up]=await Promise.all([
   rest("reels?select=id,kind,subject,status,title,on_screen_text,duration,updated_at,created_at,needs_render,track,media&order=created_at.desc",{quiet:true}),
   rest("jobs?select=id,reel_id,action,args,status,error,who,created_at,finished_at&order=id.desc&limit=40",{quiet:true}),
-  rest("meta?key=eq.worker&select=value",{quiet:true})]);
-  st.reels=rs;st.jobs=js;st.mac=(mt[0]||{}).value||null;st.counts={};rs.forEach(r=>st.counts[r.status]=(st.counts[r.status]||0)+1);st.err="";
+  rest("meta?key=eq.worker&select=value",{quiet:true}),
+  rest("accounts?select=id,platform,name,handle,picture,status,error&order=platform.asc,name.asc",{quiet:true}).catch(()=>[]),
+  rest("uploads?select=id,reel_id,account_id,platform,status,progress,url,error,privacy,publish_at,started_at,created_at&order=id.desc&limit=300",{quiet:true}).catch(()=>[])]);
+  st.reels=rs;st.jobs=js;st.mac=(mt[0]||{}).value||null;st.accounts=ac;st.uploads=up;st.counts={};rs.forEach(r=>st.counts[r.status]=(st.counts[r.status]||0)+1);st.err="";
  }catch(e){st.err="Can't reach the studio's server right now; retrying…";}
- drawTabs();drawList();drawMac();
+ drawTabs();drawList();drawMac();drawUploads();if($("acd").open)drawAccounts();
  if(cur&&!dirty){const s=st.reels.find(r=>r.id===cur);if(s&&reel&&(s.status!==reel.status||s.updated_at!==reel.updated_at||!!jobFor(cur)!==!!reel._job))load(cur,true);}
- timer=setTimeout(refresh,(openJobs().length||st.reels.some(r=>MAKING.includes(r.status)&&r.status!=="failed"))?4000:15000);}
+ timer=setTimeout(refresh,(openJobs().length||upBusy()||st.reels.some(r=>MAKING.includes(r.status)&&r.status!=="failed"))?4000:15000);}
 function drawMac(){const m=st.mac,q=openJobs(),run=q.find(j=>j.status==="running"),wait=q.filter(j=>j.status==="queued");
  const fail=st.jobs.find(j=>j.status==="failed"&&Date.now()-new Date(j.finished_at)<30*60000);
  let h=st.err?`<span class="err">${esc(st.err)}</span>`:macOn()
@@ -161,7 +177,8 @@ function drawDetail(){const r=reel,D=$("detail");if(!r){D.innerHTML="";return;}
  <div class="head"><span class="pill ${r.status}">${esc(r.status==="approved"?"ready to upload":r.status)}</span><b>${esc(r.subject||"Mahol montage")}</b><span class="muted">${esc(opts?.kinds?.[r.kind]||r.kind)}</span></div>
  ${waitMsg?`<div class="card warn">${waitMsg}</div>`:""}
  ${r.status==="changes"&&r.note?`<div class="card warn">Changes asked: ${esc(r.note)}</div>`:""}${r.error&&r.status==="failed"?`<div class="card err">${esc(r.error)}</div>`:""}
- ${r.status==="posted"&&r.posted_url?`<div class="card muted">Posted: <a href="${esc(r.posted_url)}" target="_blank" rel="noopener" style="color:#6CC4FF">${esc(r.posted_url)}</a></div>`:""}
+ ${r.status==="posted"&&r.posted_url&&!st.uploads.some(u=>u.reel_id===r.id)?`<div class="card muted">Posted: <a href="${esc(r.posted_url)}" target="_blank" rel="noopener" style="color:#6CC4FF">${esc(r.posted_url)}</a></div>`:""}
+ <div id="ups"></div>
  <div><label>On-screen text <span class="c hint">burned into the video · changing it needs a re-render</span></label><input class="ost" id="f_on_screen_text" value="${esc(r.on_screen_text)}" maxlength="120" ${done?"disabled":""}></div>
  ${r.needs_render&&!job?`<div class="row warn">The on-screen text changed. <button class="acc" onclick="act('render')">Re-render now</button></div>`:""}
  <div><label>Title <span class="c" id="c_title">${(r.title||"").length}/100</span></label><input class="ttl" id="f_title" value="${esc(r.title)}" maxlength="100" ${done?"disabled":""}></div>
@@ -174,8 +191,9 @@ function drawDetail(){const r=reel,D=$("detail");if(!r){D.innerHTML="";return;}
  <button onclick="preview()" title="hear the drop">▶ drop</button><button onclick="setMusic()" ${busy||done?"disabled":""}>Use this track</button></div>${lic}<audio id="aud" style="display:none"></audio></div>
  <div class="acts">${!done&&!ready?`<button class="pri" onclick="decide('approve')" ${busy||!m.video?"disabled":""}>✓ Pass for upload</button>
  <button onclick="decide('changes')" ${busy?"disabled":""}>Ask for changes</button><button class="bad" onclick="decide('reject')" ${busy?"disabled":""}>Reject</button>`:""}
- ${ready?`<button class="pri" onclick="copy('title')">Copy title</button><button class="pri" onclick="copy('caption')">Copy caption + hashtags</button>
+ ${ready?`<button class="pri" onclick="openUpload()" ${m.video?"":"disabled"}>⬆ Upload</button><button onclick="copy('title')">Copy title</button><button onclick="copy('caption')">Copy caption + hashtags</button>
  ${dl?`<a class="btn" href="${dl}">⬇ Download video</a>`:""}<button onclick="decide('posted')">Mark as posted</button><button onclick="decide('reopen')">Back to review</button>`:""}
+ ${r.status==="posted"&&m.video?`<button class="pri" onclick="openUpload()">⬆ Upload to more accounts</button>`:""}
  ${done?`<button onclick="decide('reopen')">Back to review</button>`:""}</div>
  ${done?"":`<textarea id="note" rows="2" maxlength="2000" placeholder="${ready?"The post link (for Mark as posted)":"Note (for Ask for changes)"}"></textarea>`}
  ${!done?`<div class="acts"><button onclick="act('replan')" ${busy?"disabled":""} title="same music, other clips">↻ Other shots</button><button onclick="act('words')" ${busy?"disabled":""}>✎ Rewrite the words (Claude)</button><button onclick="act('render')" ${busy?"disabled":""}>Re-render</button>${!ready&&dl?`<a class="btn" href="${dl}">⬇ Download</a>`:""}</div>`:""}
@@ -183,6 +201,7 @@ function drawDetail(){const r=reel,D=$("detail");if(!r){D.innerHTML="";return;}
  <details class="card"><summary class="muted">History</summary><div class="hist">${(r.history||[]).slice().reverse().map(h=>`<div>${esc(hhmm(h.at))} · ${esc(h.who||"—")} · ${esc(h.event)}${h.note?" — "+esc(h.note):""}</div>`).join("")}</div></details>
  </div></div>`;
  ["on_screen_text","title","caption","page","post_at"].forEach(k=>{const e=$("f_"+k);if(!e)return;e.oninput=()=>{dirty=true;if(k==="title")$("c_title").textContent=e.value.length+"/100";};e.onchange=()=>save({[k]:e.value});});
+ drawUploads();
 }
 const normTags=v=>[...new Set((Array.isArray(v)?v:String(v).split(/[\s,]+/)).map(x=>String(x).toLowerCase().replace(/^#+/,"").replace(/[^\p{L}\p{N}_]/gu,"")).filter(Boolean))].slice(0,30);
 async function save(fields){const f={};for(const [k,v] of Object.entries(fields))f[k]=k==="hashtags"?normTags(v):String(v).trim();
@@ -231,9 +250,61 @@ async function upload(inp){const f=inp.files[0];inp.value="";if(!f)return;const 
  catch(e){return toast("Upload failed: check the internet connection",true);}
  if(!r.ok){const j=await r.json().catch(()=>({}));return toast("Upload failed: "+(j.message||j.error||r.status),true);}
  await queueJob("track",null,{path,name:f.name});toast(macOn()?"Uploaded. The Mac finds its beat and drops; it joins the music list in a minute.":"Uploaded. It joins the music list when the Mac is back on.");refresh();}
+// ── uploading (supabase/functions/uploads): accounts, the Upload window, each upload's progress ──
+const PL={youtube:"YouTube",instagram:"Instagram"},UPS={queued:"waiting",uploading:"uploading",scheduled:"scheduled",published:"live",failed:"failed",cancelled:"cancelled"};
+const acctById=id=>st.accounts.find(a=>a.id===id),upBusy=()=>st.uploads.some(u=>u.status==="queued"||u.status==="uploading");
+const avatar=a=>a.picture?`<img src="${esc(a.picture)}" alt="" referrerpolicy="no-referrer">`:`<div class="av"></div>`;
+async function fn(body){let r;try{r=await fetch(C.url+"/functions/v1/uploads",{method:"POST",headers:{apikey:C.key,"Content-Type":"application/json"},body:JSON.stringify({...body,who:me()})});}
+ catch(e){toast("Can't reach the upload service. Check the internet connection.",true);throw e;}
+ const j=await r.json().catch(()=>({}));if(!r.ok){const m=j.error||j.message||("error "+r.status);toast(m,true);throw new Error(m);}return j;}
+function drawUploads(){const e=$("ups");if(!e||!reel)return;const us=st.uploads.filter(u=>u.reel_id===reel.id);
+ e.innerHTML=us.length?`<div class="card"><label>Uploads</label>${us.map(u=>{const a=acctById(u.account_id)||{name:"(an account that was removed)"},moving=u.status==="uploading"||(u.status==="queued"&&u.progress>0);
+  return `<div class="up"><span class="pill ${u.status}">${UPS[u.status]||esc(u.status)}</span><b>${esc(a.name)}</b><span class="muted">${PL[u.platform]||esc(u.platform)}${u.publish_at?" · goes public "+esc(hhmm(u.publish_at)):u.privacy!=="public"?" · "+esc(u.privacy):""}</span>
+  ${u.url?`<a href="${esc(u.url)}" target="_blank" rel="noopener" style="color:#6CC4FF">open ↗</a>`:""}
+  ${u.status==="failed"?`<button onclick="upAct('retry',${u.id})">Retry</button>`:""}${u.status==="queued"&&!u.started_at?`<button onclick="upAct('cancel',${u.id})">Cancel</button>`:""}
+  ${moving?`<div class="bar"><i style="width:${Math.round(u.progress*100)}%"></i></div>`:""}
+  ${u.error&&u.status!=="published"&&u.status!=="scheduled"?`<div class="${u.status==="failed"?"err":"muted"}" style="flex:1 1 100%">${esc(u.error)}</div>`:""}</div>`}).join("")}</div>`:"";}
+async function upAct(action,id){try{await fn({action,id});}catch(e){return;}toast(action==="retry"?"Back in the queue":"Cancelled");refresh();}
+async function openUpload(){if(!reel)return;await flush();const r=reel;
+ const taken=new Set(st.uploads.filter(u=>u.reel_id===r.id&&!["failed","cancelled"].includes(u.status)).map(u=>u.account_id));
+ const yt=st.accounts.filter(a=>a.platform==="youtube"&&a.status!=="disconnected");
+ const desc=((r.caption||"").trim()+"\n\n"+(r.hashtags||[]).map(t=>"#"+t).join(" ")).trim();
+ const risky=/released song|Epidemic/i.test(r.track?.source||"");
+ $("upf").innerHTML=`<div><label>Upload to</label><div class="alist">${yt.length?yt.map(a=>{const off=a.status!=="connected"||taken.has(a.id);
+   return `<label class="acct" style="cursor:${off?"default":"pointer"};${off?"opacity:.6":""}"><input type="checkbox" name="ua" value="${a.id}" ${off?"disabled":""}>${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="muted">YouTube${a.handle?" · "+esc(a.handle):""}${taken.has(a.id)?" · already on its way or posted":a.status!=="connected"?" · connect it again first":""}</span></span></label>`}).join("")
+   :`<div class="muted">No channels connected yet. <button onclick="upd.close();openAccounts()">Connect one</button></div>`}</div></div>
+ <div><label>Title <span class="c" id="u_tc">${(r.title||"").length}/100</span></label><input class="ttl" id="u_title" maxlength="100" value="${esc(r.title)}"></div>
+ <div><label>Description <span class="c hint">the caption and hashtags</span></label><textarea id="u_desc" rows="5" maxlength="5000">${esc(desc)}</textarea></div>
+ <div class="row"><div class="grow"><label>When</label><select id="u_when" onchange="upWhen()"><option value="now">Now</option><option value="at" ${r.post_at?"selected":""}>At a set time…</option></select></div>
+ <div class="grow" id="u_atw"><label>Goes public at (your time)</label><input id="u_at" type="datetime-local" value="${esc(r.post_at||"")}"></div>
+ <div class="grow" id="u_privw"><label>Visibility</label><select id="u_priv"><option value="public">Public</option><option value="unlisted">Unlisted (only with the link)</option><option value="private">Private</option></select></div></div>
+ <p class="muted" id="u_note"></p>
+ ${risky?`<div class="card warn">♪ ${esc(r.track.source)}. On YouTube this can bring a copyright claim on the video, or a strike on the channel.</div>`:""}
+ <div class="acts"><button class="pri" id="u_go" onclick="doUpload()">⬆ Upload</button><button onclick="upd.close()">Cancel</button></div>`;
+ $("u_title").oninput=e=>$("u_tc").textContent=e.target.value.length+"/100";upWhen();$("upd").showModal();}
+function upWhen(){const at=$("u_when").value==="at";$("u_atw").style.display=at?"":"none";$("u_privw").style.display=at?"none":"";
+ $("u_note").textContent=at?"YouTube gets the video now and keeps it private, then makes it public at that time by itself (nothing needs to be on).":"It goes up straight away; each channel shows its progress under Uploads.";}
+async function doUpload(){const ids=[...document.querySelectorAll("input[name=ua]:checked")].map(x=>x.value);if(!ids.length)return toast("Tick at least one channel",true);
+ const at=$("u_when").value==="at";let publish_at=null;
+ if(at){const v=$("u_at").value,d=new Date(v);if(!v||isNaN(d))return toast("Pick the time it goes public",true);if(d-Date.now()<10*60000)return toast("Pick a time at least 10 minutes from now",true);publish_at=d.toISOString();}
+ const b=$("u_go");b.disabled=true;
+ try{await fn({action:"create",reel_id:reel.id,account_ids:ids,title:$("u_title").value,description:$("u_desc").value,tags:reel.hashtags||[],privacy:$("u_priv").value,publish_at});}
+ catch(e){b.disabled=false;return;}
+ $("upd").close();toast(at?"Scheduled: it uploads now and goes public at that time":"Uploading: watch it under Uploads");await refresh();load(cur);}
+function drawAccounts(){const as=st.accounts.filter(a=>a.status!=="disconnected");
+ $("alist").innerHTML=as.length?as.map(a=>`<div class="acct">${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="muted">${PL[a.platform]||esc(a.platform)}${a.handle?" · "+esc(a.handle):""}${a.status==="expired"?` · <span class="err">the login expired</span>`:""}</span></span>
+  ${a.status==="expired"?`<button onclick="connectYT()">Reconnect</button>`:""}<button class="bad" onclick="disconnectAcct('${a.id}')">Disconnect</button></div>`).join(""):`<div class="muted">No accounts connected yet.</div>`;}
+async function openAccounts(){await refresh();drawAccounts();if(!$("acd").open)$("acd").showModal();}
+async function connectYT(){const state="yt-"+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now());
+ let ss=[];try{ss=JSON.parse(store.get("oauth_states")||"[]");}catch(e){}   // the last few tries all count (clicking Connect twice is fine)
+ ss=ss.filter(x=>x&&Date.now()-x.t<30*60000).slice(-4);ss.push({s:state,t:Date.now()});store.set("oauth_states",JSON.stringify(ss));
+ try{const j=await fn({action:"auth_url",platform:"youtube",redirect_uri:location.origin+"/connect.html",state});location.href=j.url;}catch(e){}}
+async function disconnectAcct(id){const a=acctById(id);if(!confirm(`Disconnect ${a?.name||"this account"}? Nothing can be uploaded to it until it's connected again.`))return;
+ try{await fn({action:"disconnect",account_id:id});}catch(e){return;}toast("Disconnected");await refresh();drawAccounts();}
 document.addEventListener("keydown",e=>{if(["TEXTAREA","INPUT","SELECT"].includes(document.activeElement.tagName))return;
  const rs=st.reels.filter(r=>inTab(r,tab)),i=rs.findIndex(r=>r.id===cur);if(e.key==="j"&&rs[i+1])load(rs[i+1].id);if(e.key==="k"&&i>0)load(rs[i-1].id);});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
 (async()=>{if(!C.url){$("list").innerHTML=`<div class="empty">This page isn't connected to its database (config.js is missing).</div>`;return;}
- try{await loadOpts();}catch(e){}await refresh();const first=st.reels.find(r=>inTab(r,tab));if(first)await load(first.id);})();
+ try{await loadOpts();}catch(e){}await refresh();const first=st.reels.find(r=>inTab(r,tab));if(first)await load(first.id);
+ if(location.hash==="#accounts"){history.replaceState(null,"",location.pathname);openAccounts();}})();
 </script></body></html>

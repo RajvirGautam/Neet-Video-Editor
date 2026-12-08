@@ -476,9 +476,15 @@ def heartbeat() -> None:
 def prune() -> None:
     """Free cloud space: the videos of reels rejected 2+ days ago or posted 2+ weeks ago."""
     now = datetime.now(timezone.utc)
+    try:                                            # uploads still waiting read the cloud copy: keep it
+        busy = {u["reel_id"] for u in rest("GET", "uploads?select=reel_id&status=in.(queued,uploading)") or []}
+    except StepError:
+        busy = set()
     for row in rest("GET", "reels?select=id,status,updated_at,media&status=in.(rejected,posted)") or []:
         m = row.get("media") or {}
         age = now - datetime.fromisoformat(row["updated_at"])
+        if row["id"] in busy:
+            continue
         if m.get("v") and not m.get("removed") and age > PRUNE_AFTER[row["status"]]:
             remove(listing(row["id"] + "/"))
             rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {"removed": True, "was": m}}, "return=minimal")
