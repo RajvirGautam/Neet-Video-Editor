@@ -367,7 +367,8 @@ function drawSide(){const s=$("side");
   ${it("ups","upload","Uploads")}${it("sec-history","clock","History")}`;return;}
  s.setAttribute("aria-label","Studio");
  const rv=st.counts.review||0,p=view.page;
- s.innerHTML=`<div class="chan"><span class="big" aria-hidden="true">A</span><b>Arivihan fan pages</b><span class="xs muted">${st.accounts.filter(a=>a.status==="connected").length} YouTube channel${st.accounts.filter(a=>a.status==="connected").length===1?"":"s"} connected</span></div>
+ s.innerHTML=`<div class="chan"><span class="big" aria-hidden="true">A</span><b>Arivihan fan pages</b><span class="xs muted">${(()=>{const n=p=>st.accounts.filter(a=>a.status==="connected"&&a.platform===p).length,y=n("youtube"),g=n("instagram");
+  return [`${y} YouTube channel${y===1?"":"s"}`,g?`${g} Instagram account${g===1?"":"s"}`:""].filter(Boolean).join(" · ")+" connected";})()}</span></div>
  ${navItem("#/dashboard","dash","Dashboard",p==="dashboard")}
  ${navItem("#/content","content","Content",p==="content",rv?`<span class="aside">${rv} to review</span>`:"")}
  ${navItem("#/avatars","avatar","Avatar studio",p==="avatars"||p==="avnew",`<span class="new">NEW</span>`)}
