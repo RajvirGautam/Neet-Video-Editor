@@ -4,7 +4,7 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
-<script src="config.js"></script><style>
+<script src="config.js"></script><script src="version.js"></script><style>
 /* YouTube-Studio-like look: light and dark tokens (the design canvas of 8 Dec 2026) */
 :root{--bg:#f9f9f9;--surface:#ffffff;--field:#ffffff;--line:#e5e5e5;--hover:#f2f2f2;--chip:#f2f2f2;--text:#0f0f0f;--text2:#606060;--blue:#065fd4;--on-blue:#ffffff;--blue-soft:#def1ff;
  --brand:#cc0000;--new-bg:#fce8e6;--new-fg:#a50e0e;--warn-bg:#fef7e0;--warn-fg:#7a4a00;--bad-bg:#fce8e6;--bad-fg:#a50e0e;
@@ -211,7 +211,7 @@ details>summary{cursor:pointer}
    <div class="menu" id="createMenu" role="menu" hidden></div></div>
   <button class="ib" id="themeBtn" onclick="toggleTheme()"></button>
   <div class="pop"><button class="me" id="meBtn" aria-haspopup="dialog" aria-expanded="false" onclick="toggleMenu('nameMenu',this)"></button>
-   <div class="menu" id="nameMenu" hidden><div class="namebox"><label class="fld" style="gap:4px"><span class="lab">Your name (it goes in each reel's history)</span><input id="who" maxlength="40" placeholder="your name" autocomplete="name"></label></div></div></div>
+   <div class="menu" id="nameMenu" hidden><div class="namebox"><label class="fld" style="gap:4px"><span class="lab">Your name (it goes in each reel's history)</span><input id="who" maxlength="40" placeholder="your name" autocomplete="name"></label><span class="lab" id="verLab" style="font-size:12px"></span></div></div></div>
  </div>
 </header>
 <div class="notice" id="notice" role="status"></div>
@@ -331,7 +331,8 @@ function applyTheme(){const t=document.documentElement.dataset.theme==="dark"?"d
  b.innerHTML=ic(t==="dark"?"sun":"moon");b.setAttribute("aria-label",t==="dark"?"Switch to light mode":"Switch to dark mode");b.title=b.getAttribute("aria-label");}
 function toggleTheme(){const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;store.set("theme",t);applyTheme();}
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",e=>{if(!store.get("theme")){document.documentElement.dataset.theme=e.matches?"dark":"light";applyTheme();}});}catch(e){}
-function drawMe(){const n=me(),b=$("meBtn");b.innerHTML=n?esc(initials(n)):ic("person",20);b.setAttribute("aria-label",n?"Your name: "+n:"Add your name");b.title=b.getAttribute("aria-label");}
+function drawVer(){const v=window.STUDIO_VERSION,e=$("verLab");if(e&&v)e.textContent=`Dashboard version ${v.commit}${v.dirty?"+":""} · ${new Date(v.at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`;}
+function drawMe(){drawVer();const n=me(),b=$("meBtn");b.innerHTML=n?esc(initials(n)):ic("person",20);b.setAttribute("aria-label",n?"Your name: "+n:"Add your name");b.title=b.getAttribute("aria-label");}
 function drawMac(){const m=st.mac,q=openJobs(),run=q.find(j=>j.status==="running"),wait=q.filter(j=>j.status==="queued"),p=$("macpill");
  const fail=st.jobs.find(j=>j.status==="failed"&&Date.now()-new Date(j.finished_at)<30*60000);
  const on=macOn(),col=st.err?"var(--st-rejected)":on?"var(--st-ready)":"var(--st-changes)";
@@ -439,7 +440,8 @@ async function renderDashboard(soft){
   ${dw.length?macRow("clock","warnc",`${dw.length} fan edit${dw.length===1?"":"s"} wait for Google Drive.`,"Drive's daily download limit on their footage was reached. The Mac retries by itself when it lifts."):""}
   ${fail?macRow("bad","badc",`Last problem: ${esc(ACT[fail.action]||fail.action)}`,esc((fail.error||"").slice(0,160))):""}
   ${wait.length?macRow("queue","",`${wait.length} job${wait.length===1?"":"s"} waiting`,esc(wait.slice(0,3).map(j=>(ACT[j.action]||j.action)+(j.reel_id?" · "+j.reel_id:"")).join(", "))):macRow("queue","",run?"Nothing else waiting":"Queue is empty",on?"New jobs start as soon as they're asked for.":"Jobs wait until the Mac is back on.")}
-  ${m?.disk_gb!=null?macRow("info","",`${Number(m.disk_gb).toFixed(1)} GB free on the Mac`,""):""}</div></section>
+  ${m?.disk_gb!=null?macRow("info","",`${Number(m.disk_gb).toFixed(1)} GB free on the Mac`,""):""}
+  ${m?.storage?macRow("info","",`Cloud storage: ${Math.round(m.storage.files_mb)} of ${Math.round(m.storage.budget_mb)} MB used`,"free plan: the Mac clears old videos to stay inside it"):""}</div></section>
  <section class="card"><div class="chead"><h2>Avatar studio</h2>${avPill()}</div>
   <div class="row" style="flex-wrap:nowrap;gap:14px;margin-bottom:16px">${av.photo?`<img src="${pub(av.photo)}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none">`:`<span class="av" style="width:56px;height:56px;font-size:22px">${esc(initials(av.name))}</span>`}
   <span class="stack" style="gap:0"><b style="font-weight:500">${esc(av.name)}${av.subject?" · "+esc(av.subject):""}</b><span class="small muted">HeyGen avatar · face check passes at ${Number(av.face_min||0.9).toFixed(2)}</span></span></div>

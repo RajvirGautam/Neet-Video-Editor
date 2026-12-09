@@ -397,3 +397,14 @@ select cron.schedule('uploads-tick', '* * * * *', $cron$
                    or (status = 'uploading' and claimed_at < now() - interval '3 minutes')
                    or (status = 'scheduled' and publish_at <= now()))
 $cron$);
+
+-- ── how much of the free plan is used (the Mac's prune() keeps files under its budget; the page shows it)
+create or replace function public.storage_usage() returns jsonb language sql stable security definer
+set search_path = '' as $$
+  select jsonb_build_object(
+    'db_bytes', pg_database_size(current_database()),
+    'buckets', coalesce((select jsonb_object_agg(bucket_id, bytes) from (
+        select bucket_id, sum((metadata->>'size')::bigint) as bytes from storage.objects group by bucket_id) x), '{}'::jsonb))
+$$;
+revoke all on function public.storage_usage() from public;
+grant execute on function public.storage_usage() to anon, authenticated, service_role;

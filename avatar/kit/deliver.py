@@ -50,7 +50,7 @@ def call(body: dict) -> dict:
 
 
 def _put(url: str, f: Path, ctype: str) -> None:
-    req = urllib.request.Request(url, data=f.read_bytes(), method="PUT", headers={"Content-Type": ctype, "x-upsert": "true"})
+    req = urllib.request.Request(url, data=f.read_bytes(), method="PUT", headers={"Content-Type": ctype, "x-upsert": "true", "cache-control": "max-age=31536000"})
     try:
         with urllib.request.urlopen(req, timeout=600) as r:
             r.read()

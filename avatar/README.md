@@ -68,8 +68,12 @@ your session.
    - Its log is `avatar\work\_worker.log`.
    - To stop it starting at login, run `avatar\windows\uninstall-worker.bat`.
 
-After a code update (`git pull`), close the worker's window. It starts again within 15 seconds with the
-new code.
+**Updates come from the studio Mac.** Nobody needs to touch the avatar PC after setup.
+- Code pushed to `pc-kota-plan` is pulled by the worker by itself, within about 10 minutes of it being
+  idle. It then restarts on the new code and reinstalls Python packages if a requirements file changed.
+  The clone's GitHub sign-in (Git Credential Manager) must stay saved.
+- The dashboard, the functions and the database are updated from the Mac with `scripts/cloud.sh release`.
+- If someone edits tracked files on the PC, it stops taking updates and says so on the dashboard.
 
 ## Settings (`avatar\settings.local.json`, never committed)
 
@@ -80,6 +84,7 @@ new code.
 | `brand_dir` | where the NEET Assets folder is, if not `avatar\brand\` |
 | `claude_cmd` | the Claude Code command, if `claude` isn't found on PATH |
 | `no_claude` | `true` to plan with the kit's own rules only (a written change can't be applied then) |
+| `auto_update` | `false` to stop the worker pulling pushed code by itself |
 | `face_python`, `whisper_python` | a different Python for the face check or speech-to-text (only on a machine missing them) |
 
 ## Commands (for whoever maintains the PC; the team never needs them)

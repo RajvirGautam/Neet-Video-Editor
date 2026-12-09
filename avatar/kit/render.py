@@ -470,7 +470,7 @@ def render(rdir: Path, plan: dict, slug: str) -> dict:
     T = float(plan["duration"])
     n = int(round(T * FPS))
     silent = out / "_video.mp4"
-    kbps = int(min(8500, 0.9 * 44 * 8 * 1024 / max(T, 1)))      # stays under ~44 MB
+    kbps = int(min(6000, 0.9 * 44 * 8 * 1024 / max(T, 1)))      # a talking head needs no more; storage is the free plan's limit
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                             "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
                             "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-pix_fmt", "yuv420p",

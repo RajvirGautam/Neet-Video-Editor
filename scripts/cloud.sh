@@ -11,6 +11,8 @@
 #   scripts/cloud.sh functions      the upload service (supabase/functions/uploads) and its Google secrets,
 #                                   and the avatar kit's delivery (supabase/functions/avatar) with its token
 #   scripts/cloud.sh kit-settings   what a teammate puts in avatar/settings.local.json (holds the token)
+#   scripts/cloud.sh release        update everything the team uses from here: the schema, the functions, the
+#                                   page (with its version) and the Mac worker; the avatar PC pulls pushed code itself
 #   scripts/cloud.sh start|stop     the Mac's worker (restarted if it crashes; survives sleep)
 #   scripts/cloud.sh reload         load new code after the current job (restart cuts a job off)
 #   scripts/cloud.sh status|log|url
@@ -109,7 +111,17 @@ deploy() {
   local url=$(setting cloud_url) key=$(setting cloud_publishable_key)
   [[ -n $url && -n $key ]] || { echo "No cloud keys yet: scripts/cloud.sh setup ORG_ID"; exit 1; }
   need_wrangler
+  # never put an older page over a teammate's newer one (FORCE=1 scripts/cloud.sh deploy to do it anyway)
+  local branch=$(git rev-parse --abbrev-ref HEAD) behind=0
+  git fetch -q origin "$branch" 2>/dev/null && behind=$(git rev-list --count "HEAD..origin/$branch" 2>/dev/null || echo 0)
+  if [[ $behind -gt 0 && -z $FORCE ]]; then
+    echo "This copy is $behind commit(s) behind origin/$branch: run git pull first, so a newer page isn't overwritten."; exit 1
+  fi
   printf 'window.CFG={url:"%s",key:"%s"};\n' "$url" "$key" > cloud/web/config.js
+  # the version the page shows (its name menu): the commit, + when cloud/web has changes not committed yet
+  local dirty=false; [[ -n $(git status --porcelain -- cloud/web | grep -v -E 'config.js|version.js') ]] && dirty=true
+  printf 'window.STUDIO_VERSION={commit:"%s",dirty:%s,at:"%s"};\n' "$(git rev-parse --short HEAD)" "$dirty" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > cloud/web/version.js
   # first deploy only: --force makes a classic Pages project (newer Wrangler otherwise tries to
   # turn it into a Workers project, which fails for a plain folder)
   wrangler pages project list 2>/dev/null | grep -q "$PROJECT" || \
@@ -161,6 +173,19 @@ PYX
   supabase functions deploy avatar --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
 }
 
+release() {   # everything the team uses, updated from this Mac in one go
+  local branch=$(git rev-parse --abbrev-ref HEAD) ahead=0
+  git fetch -q origin "$branch" 2>/dev/null && ahead=$(git rev-list --count "origin/$branch..HEAD" 2>/dev/null || echo 0)
+  [[ $ahead -gt 0 ]] && echo "note: $ahead commit(s) here aren't pushed: push them, or the avatar PC won't get them"
+  [[ -n $(git status --porcelain -- cloud supabase avatar fanpages scripts | grep -v -E 'config.js|version.js') ]] && \
+    echo "note: changes not committed yet go out with this release (the page is marked +)"
+  schema
+  deploy_functions
+  deploy
+  touch "$RUN/reload"; echo "Mac worker: reloads with the new code after its current job"
+  echo "avatar PC: takes pushed code by itself within 10 minutes of being idle"
+}
+
 kit_settings() {   # what a teammate puts in avatar/settings.local.json to deliver avatar reels (holds the token: send it privately)
   local ref=$(setting cloud_ref 2>/dev/null); ref=${ref:-qdubmzmkrlfgmkfumjji}
   python3 -I - config/settings.local.json "$ref" <<'PYX'
@@ -208,6 +233,7 @@ case "${1:-status}" in
   keepalive) keepalive ;;
   functions) deploy_functions ;;
   kit-settings) kit_settings ;;
+  release) release ;;
   start)  start ;;
   stop)   stop ;;
   restart) stop; start ;;

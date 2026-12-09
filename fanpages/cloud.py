@@ -42,7 +42,11 @@ MIN_FREE_GB = 0.8
 PAGE_FIELDS = ("status", "on_screen_text", "title", "caption", "hashtags", "page", "post_at", "note", "needs_render")
 TEXT_FIELDS = ("on_screen_text", "title", "caption", "hashtags")
 MAC_STATUSES = ("planned", "rendering", "failed")
-PRUNE_AFTER = {"rejected": timedelta(days=2), "posted": timedelta(days=14)}   # cloud copies only; the Mac keeps its own
+PRUNE_AFTER = {"rejected": timedelta(days=1), "posted": timedelta(days=3)}    # cloud copies only; the Mac keeps its own
+# THE FREE PLAN (the user's rule, 9 Dec 2026: stay inside Supabase's free plan until that is impossible).
+# Storage is the tight limit (1 GB of files; the database is ~15 MB of its 500 MB). The worker keeps the
+# files under this budget, well inside both, and says so on the dashboard when it can't (see prune()).
+STORAGE_BUDGET_MB = 450
 
 
 # ── talking to Supabase ──────────────────────────────────────────────────────
@@ -107,6 +111,17 @@ def upload(path: str, f: Path, ctype: str, bucket: str = BUCKET) -> None:
 def listing(prefix: str, bucket: str = BUCKET) -> list[str]:
     out = _req("POST", f"/storage/v1/object/list/{bucket}", {"prefix": prefix, "limit": 1000}) or []
     return [prefix.rstrip("/") + "/" + o["name"] for o in out if o.get("id")]
+
+
+def listing_all(prefix: str, bucket: str = BUCKET) -> list[str]:
+    """Every file under prefix, folders included (the storage API lists one level at a time)."""
+    out = []
+    for o in _req("POST", f"/storage/v1/object/list/{bucket}", {"prefix": prefix, "limit": 1000}) or []:
+        if o.get("id"):
+            out.append(prefix.rstrip("/") + "/" + o["name"])
+        else:
+            out += listing_all(prefix.rstrip("/") + "/" + o["name"] + "/", bucket)
+    return out
 
 
 def remove(paths: list[str], bucket: str = BUCKET) -> None:
@@ -195,10 +210,11 @@ def push(rid: str, text: bool = False, media: bool = True, owned: bool = False) 
 
 
 def _preview(src: Path, out: Path) -> None:
-    enc = ["-c:v", "h264_videotoolbox", "-b:v", "2500k", "-maxrate", "3500k"] if config.IS_MAC else \
-          ["-c:v", "libx264", "-crf", "26", "-preset", "veryfast"]
+    # small on purpose: it is what the team watches (storage and egress are the free plan's limits)
+    enc = ["-c:v", "h264_videotoolbox", "-b:v", "1500k", "-maxrate", "2200k"] if config.IS_MAC else \
+          ["-c:v", "libx264", "-crf", "29", "-preset", "veryfast", "-maxrate", "2200k", "-bufsize", "4400k"]
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", "scale=720:-2", *enc,
-                        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)],
+                        "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(out)],
                        capture_output=True, text=True, **low_priority())
     if r.returncode:
         raise StepError(f"preview encode failed: {r.stderr[-300:]}")
@@ -496,33 +512,93 @@ def run_one(job: dict) -> None:
 # ── housekeeping ─────────────────────────────────────────────────────────────
 def heartbeat() -> None:
     free = _disk_free()
-    STATUS["note"] = "" if free >= MIN_FREE_GB else \
-        f"The Mac's disk is nearly full ({free:.1f} GB free): new videos wait until there's space."
+    STATUS["note"] = " ".join(x for x in (
+        "" if free >= MIN_FREE_GB else f"The Mac's disk is nearly full ({free:.1f} GB free): new videos wait until there's space.",
+        STATUS.get("storage_note", "")) if x)
     try:
         rest("POST", "meta?on_conflict=key", {"key": "worker", "updated_at": now_iso(), "value": {
-            "seen_at": now_iso(), "busy": STATUS["busy"], "note": STATUS["note"], "disk_gb": round(free, 1)}},
+            "seen_at": now_iso(), "busy": STATUS["busy"], "note": STATUS["note"], "disk_gb": round(free, 1),
+            **({"storage": STATUS["storage"]} if STATUS.get("storage") else {})}},
              "resolution=merge-duplicates,return=minimal")
     except StepError as e:
         log(f"cloud: heartbeat: {e}")
 
 
+def storage_usage() -> dict:
+    """Bytes in each bucket and the database (rpc storage_usage in cloud/schema.sql)."""
+    u = rest("POST", "rpc/storage_usage", {}) or {}
+    files = sum(int(v or 0) for v in (u.get("buckets") or {}).values())
+    return {"files_mb": round(files / 1e6, 1), "db_mb": round(int(u.get("db_bytes") or 0) / 1e6, 1)}
+
+
+def _drop(row: dict, why: str, keep_preview: bool = False, mark_removed: bool = True) -> int:
+    """Take a reel's files out of the cloud. Returns the bytes freed (as far as the row knows)."""
+    m = row.get("media") or {}
+    if keep_preview:                               # only the 720p copy: the page plays the full video instead
+        if not m.get("preview") or not m.get("video"):
+            return 0
+        remove([m["preview"]])
+        rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {**m, "preview": None}}, "return=minimal")
+        log(f"cloud: {row['id']}: removed its 720p preview ({why})")
+        return 4_000_000
+    remove(listing_all(row["id"] + "/"))            # avatar reels keep versions and frames in folders
+    # a reel that will be rendered again gets an empty media (its next render uploads); a finished one is marked
+    rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {"removed": True, "was": m} if mark_removed else {}},
+         "return=minimal")
+    keeps = "whoever made it keeps it" if row.get("kind") == "avatar" else "the Mac keeps it"
+    log(f"cloud: {row['id']}: removed its cloud video ({why}; {keeps})")
+    return int(m.get("bytes") or 25_000_000)
+
+
 def prune() -> None:
-    """Free cloud space: the videos of reels rejected 2+ days ago or posted 2+ weeks ago."""
+    """Keep the cloud's files inside the free plan.
+
+    Always: the videos of reels rejected a day ago or posted 3 days ago (once their uploads are done).
+    Over the budget (STORAGE_BUDGET_MB, or cloud_storage_budget_mb in the settings), in this order until
+    it fits:
+      1. the 720p previews of reels that are ready to upload or posted (the page plays the full video);
+      2. old videos of reels waiting to be made again (failed / being made; the next render uploads anew);
+      3. posted reels, oldest first; 4. rejected reels.
+    Still over: the dashboard's Mac bar says so and asks the team to upload or reject ready reels. The
+    reels waiting for review or upload are never touched: the team needs them."""
     now = datetime.now(timezone.utc)
     try:                                            # uploads still waiting read the cloud copy: keep it
         busy = {u["reel_id"] for u in rest("GET", "uploads?select=reel_id&status=in.(queued,uploading)") or []}
     except StepError:
         busy = set()
-    for row in rest("GET", "reels?select=id,kind,status,updated_at,media&status=in.(rejected,posted)") or []:
-        m = row.get("media") or {}
-        age = now - datetime.fromisoformat(row["updated_at"])
-        if row["id"] in busy:
-            continue
-        if m.get("v") and not m.get("removed") and age > PRUNE_AFTER[row["status"]]:
-            remove(listing(row["id"] + "/"))
-            rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {"removed": True, "was": m}}, "return=minimal")
-            keeps = "whoever made it keeps it" if row.get("kind") == "avatar" else "the Mac keeps it"
-            log(f"cloud: {row['id']}: removed its cloud video ({row['status']} {age.days} days ago; {keeps})")
+    rows = rest("GET", "reels?select=id,kind,status,updated_at,media&order=updated_at.asc") or []
+    live = [r for r in rows if (r.get("media") or {}).get("v") and not (r.get("media") or {}).get("removed")
+            and r["id"] not in busy]
+    age = lambda r: now - datetime.fromisoformat(r["updated_at"])  # noqa: E731
+    for r in [r for r in live if r["status"] in PRUNE_AFTER and age(r) > PRUNE_AFTER[r["status"]]]:
+        _drop(r, f"{r['status']} {age(r).days} days ago")
+        live.remove(r)
+    budget = float(config.settings().get("cloud_storage_budget_mb") or STORAGE_BUDGET_MB)
+    try:
+        use = storage_usage()
+    except StepError as e:
+        log(f"cloud: storage use unknown ({e})")
+        return
+    over = use["files_mb"] * 1e6 - budget * 1e6
+    steps = [(r, "storage over budget", True, True) for r in live if r["status"] in ("approved", "posted")
+             and (r.get("media") or {}).get("preview")]
+    steps += [(r, "being made again; storage over budget", False, False) for r in live if r["status"] in ("failed", "planned", "rendering")]
+    steps += [(r, "posted; storage over budget", False, True) for r in live if r["status"] == "posted"]
+    steps += [(r, "rejected; storage over budget", False, True) for r in live if r["status"] == "rejected"]
+    for r, why, prev_only, mark in steps:
+        if over <= 0:
+            break
+        over -= _drop(r, why, keep_preview=prev_only, mark_removed=mark)
+    if over > 0:
+        try:
+            use = storage_usage()
+        except StepError:
+            pass
+    ready = sum(1 for r in rows if r["status"] == "approved")
+    STATUS["storage"] = {"files_mb": use["files_mb"], "budget_mb": budget, "db_mb": use["db_mb"]}
+    STATUS["storage_note"] = "" if use["files_mb"] <= budget else (
+        f"Cloud storage is nearly full ({use['files_mb']:.0f} of {budget:.0f} MB): upload or reject some of the "
+        f"{ready} reels in Ready to upload, so new videos have room.")
 
 
 def recover(also_failed: bool = False) -> None:

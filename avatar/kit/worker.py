@@ -16,6 +16,12 @@ Change, a new take) is a row in avatar_jobs; this worker takes them one at a tim
 
 It sends a heartbeat every 30 s (meta 'avatar_worker'), which the page shows as "Avatar PC on".
 Its log is avatar/work/_worker.log.
+
+UPDATES COME FROM THE STUDIO MAC, NOT FROM HERE (the user's rule: "I can update their dashboard anytime from
+here"). Whenever it is idle, every 10 minutes, the worker fetches its branch; pushed code is pulled
+(fast-forward only), the Python packages are reinstalled if a requirements file changed, and the worker
+exits with code 3 so avatar/windows/worker.bat starts it again on the new code. A PC with local edits to
+tracked files is never pulled over; the heartbeat says so. "auto_update": false in the settings turns it off.
 """
 from __future__ import annotations
 
@@ -65,9 +71,53 @@ def stay_awake() -> None:
         subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
 
 
+def git(*args: str, timeout: int = 120) -> str:
+    r = subprocess.run(["git", *args], cwd=AV.parent, capture_output=True, text=True, timeout=timeout)
+    if r.returncode:
+        raise KitError(f"git {' '.join(args)}: {(r.stderr or r.stdout).strip()[:300]}")
+    return r.stdout.strip()
+
+
+def version() -> str:
+    try:
+        return git("rev-parse", "--short", "HEAD")
+    except Exception:                              # noqa: BLE001
+        return ""
+
+
+def self_update() -> bool:
+    """Pull code pushed from the studio Mac. True when the worker must restart to run it."""
+    from .common import settings
+    if settings().get("auto_update") is False:
+        return False
+    try:
+        branch = git("rev-parse", "--abbrev-ref", "HEAD")
+        git("fetch", "-q", "origin", branch)
+        if int(git("rev-list", "--count", f"HEAD..origin/{branch}") or 0) == 0:
+            return False
+        if git("status", "--porcelain", "--untracked-files=no"):
+            NOW["note"] = "Can't take new code: someone edited files on the avatar PC."
+            wlog("update: there are local edits to tracked files; not pulling")
+            return False
+        before = git("rev-parse", "HEAD")
+        git("pull", "--ff-only", "-q", timeout=300)
+        changed = git("diff", "--name-only", before, "HEAD").splitlines()
+    except (KitError, subprocess.TimeoutExpired, ValueError) as e:
+        wlog(f"update: {e}")
+        return False
+    NOW["note"] = ""
+    wlog(f"update: now on {version()} ({len(changed)} file(s) changed)")
+    reqs = [f for f in changed if f.endswith("requirements.txt")]
+    for f in reqs:
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(AV.parent / f)],
+                           capture_output=True, text=True)
+        wlog(f"update: packages from {f}: {'ok' if r.returncode == 0 else r.stderr.strip()[-300:]}")
+    return any(f.startswith(("avatar/", "fanpages/", ".claude/")) or f in reqs for f in changed)
+
+
 def heartbeat() -> None:
     try:
-        call({"action": "heartbeat", "busy": NOW["busy"], "note": NOW["note"],
+        call({"action": "heartbeat", "busy": NOW["busy"], "note": NOW["note"], "version": version(),
               "disk_gb": round(shutil.disk_usage(WORK.parent).free / 1e9, 1), "claude": bool(E.claude_cmd())})
     except KitError as e:
         wlog(f"heartbeat: {e}")
@@ -276,6 +326,7 @@ def run(poll: float = 5.0) -> None:
     threading.Thread(target=_beat_forever, daemon=True).start()
     state = read_json(STATE, {}) or {}
     last_review = 0.0
+    last_update = time.time()
     while True:
         try:
             c = call({"action": "claim"})
@@ -285,6 +336,11 @@ def run(poll: float = 5.0) -> None:
             continue
         job = c.get("job")
         if not job:
+            if time.time() - last_update > 600:
+                last_update = time.time()
+                if self_update():
+                    wlog("restarting to run the new code")
+                    sys.exit(3)
             if time.time() - last_review > 60:
                 last_review = time.time()
                 try:

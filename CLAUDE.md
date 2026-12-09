@@ -226,12 +226,32 @@ Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
 - **Keys:** `cloud_url`, `cloud_publishable_key`, `cloud_secret_key`, `cloud_ref` and
   `cloud_db_password` are in `config/settings.local.json` (not in git). `cloud/web/config.js` is
   made by `deploy` and isn't in git. `supabase login` and `wrangler login` are done on this Mac.
-- **Free limits:**
-  - Supabase storage is 1 GB. A reel takes about 27 MB, so about 35 fit at once.
-  - The worker removes the cloud video of a reel rejected 2+ days ago or posted 2+ weeks ago. The
-    Mac keeps its own copy.
-  - Egress is 5 GB a month.
-  - A free project pauses after a week with no activity; restore it from the Supabase dashboard.
+- **Stay inside the free plan** (the user, 9 Dec 2026: until it's truly impossible; then a paid plan is
+  their call, not ours). The limits: 1 GB of files, a 500 MB database, 5 GB of egress a month (plus 5 GB
+  served from Supabase's cache), and the project pausing after a week with no activity (the keep-alive
+  stops that).
+  - The database is about 15 MB; files are the tight one. A fan edit is about 21 MB of full video plus a
+    3 MB preview and a thumbnail.
+  - The Mac's `prune()` (every 10 minutes) keeps files under `STORAGE_BUDGET_MB` = 450, or
+    `cloud_storage_budget_mb` in the settings. It measures with `rpc/storage_usage`.
+    - Always: rejected reels after 1 day, posted reels 3 days after their uploads finish.
+    - Over budget, in this order: the 720p previews of ready and posted reels (the page plays the full
+      video instead); old videos of reels being made again; posted reels; rejected reels.
+    - Never touched: reels in review or ready to upload.
+    - Still over: the Mac bar on the page asks the team to upload or reject ready reels. The Render Mac
+      card shows "Cloud storage: X of 450 MB".
+  - Avatar reels: the takes are deleted from `uploads/` when their request finishes, the review frames
+    when the reel is delivered, and an older version's files when a new one arrives. The video is
+    capped at 6 Mbit/s.
+  - Everything uploaded carries a year-long cache header, so repeat views come from Supabase's cache.
+- **Updating everything from this Mac** (the user's rule: they update the team's dashboard from here):
+  - `scripts/cloud.sh release` applies the schema, deploys both functions and the page, and reloads the
+    Mac worker.
+  - The page shows its version (commit, `+` if uncommitted changes went out) in the name menu,
+    from `cloud/web/version.js`, which is written at deploy.
+  - A deploy from a copy that is behind `origin` is refused (`FORCE=1` to override), so nobody puts an
+    older page over a teammate's newer one.
+  - The avatar PC pulls pushed code by itself when idle and restarts on it.
 - **The dashboard must be up all the time; reels are still made on this Mac** (the user's call,
   7 Dec 2026). The page and data never depend on the Mac:
   - `cloud/keepalive/` is a Cloudflare Worker (free cron, 08:47 and 20:47 IST) that reads one row

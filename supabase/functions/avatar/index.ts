@@ -171,6 +171,7 @@ async function finish(b: Any) {
     const old = Object.values(paths(id, v - 1));
     await storage("DELETE", `/object/${BUCKET}`, { prefixes: old }).catch(() => {});
   }
+  await dropFrames(id);                         // the review frames aren't needed once it's delivered (free plan)
   return { ok: true, v };
 }
 
@@ -305,7 +306,7 @@ async function frames(b: Any) {
 
 async function heartbeat(b: Any) {
   const value = { seen_at: new Date().toISOString(), busy: text(b.busy, 160), note: text(b.note, 300),
-                  disk_gb: Number(b.disk_gb) || null, claude: !!b.claude };
+                  disk_gb: Number(b.disk_gb) || null, claude: !!b.claude, version: text(b.version, 20) };
   await sql`insert into public.meta (key, value, updated_at) values ('avatar_worker', ${sql.json(value)}, now())
             on conflict (key) do update set value = excluded.value, updated_at = now()`;
   return { ok: true };
@@ -315,4 +316,16 @@ async function changes() {
   const rows = await sql`select id, note, updated_at, extra->'avatar'->>'stage' as stage from public.reels
                          where kind = 'avatar' and status = 'changes' order by updated_at`;
   return { reels: rows };
+}
+
+/** Delete every review frame of a reel (all versions): storage is the free plan's tight limit. */
+async function dropFrames(id: string) {
+  const vs = await storage("POST", `/object/list/${BUCKET}`, { prefix: `${id}/frames/`, limit: 100 });
+  if (!vs.ok) return;
+  for (const f of (await vs.json()) as Any[]) {
+    const dir = `${id}/frames/${f.name}/`;
+    const r = await storage("POST", `/object/list/${BUCKET}`, { prefix: dir, limit: 100 });
+    const files = r.ok ? ((await r.json()) as Any[]).filter((o) => o.id).map((o) => dir + o.name) : [];
+    if (files.length) await storage("DELETE", `/object/${BUCKET}`, { prefixes: files }).catch(() => {});
+  }
 }

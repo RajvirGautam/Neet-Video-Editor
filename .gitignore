@@ -67,6 +67,7 @@ references/
 
 # the cloud page's connection (made by scripts/cloud.sh from settings.local.json)
 cloud/web/config.js
+cloud/web/version.js
 # local caches of the Wrangler and Supabase command-line tools
 .wrangler/
 supabase/.temp/
