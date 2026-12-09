@@ -8,7 +8,9 @@
 #   scripts/cloud.sh schema         apply cloud/schema.sql (safe to repeat)
 #   scripts/cloud.sh deploy         put cloud/web on Cloudflare Pages and print the link
 #   scripts/cloud.sh keepalive      the Cloudflare Worker that pings Supabase twice a day (so the free project never pauses)
-#   scripts/cloud.sh functions      the upload service (supabase/functions/uploads) and its Google secrets
+#   scripts/cloud.sh functions      the upload service (supabase/functions/uploads) and its Google secrets,
+#                                   and the avatar kit's delivery (supabase/functions/avatar) with its token
+#   scripts/cloud.sh kit-settings   what a teammate puts in avatar/settings.local.json (holds the token)
 #   scripts/cloud.sh start|stop     the Mac's worker (restarted if it crashes; survives sleep)
 #   scripts/cloud.sh reload         load new code after the current job (restart cuts a job off)
 #   scripts/cloud.sh status|log|url
@@ -143,6 +145,33 @@ PYX
     echo "no YouTube client at $cs; secrets left as they are"
   fi
   supabase functions deploy uploads --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
+  # the avatar kit's delivery (supabase/functions/avatar). Its token is made once and kept in
+  # config/settings.local.json as avatar_token; `scripts/cloud.sh kit-settings` prints what a teammate needs.
+  local env2=$(mktemp); chmod 600 "$env2"
+  python3 -I - config/settings.local.json > "$env2" <<'PYX'
+import json, secrets, sys
+p = sys.argv[1]; s = json.load(open(p))
+if not s.get("avatar_token"):
+    s["avatar_token"] = secrets.token_urlsafe(32)
+    json.dump(s, open(p, "w"), indent=2)
+print(f"AVATAR_TOKEN={s['avatar_token']}\nSTORAGE_KEY={s['cloud_secret_key']}")
+PYX
+  supabase secrets set --remote="$ref" --env-file "$env2" --yes >/dev/null; rm -f "$env2"
+  echo "secrets set (avatar delivery token, storage key)"
+  supabase functions deploy avatar --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
+}
+
+kit_settings() {   # what a teammate puts in avatar/settings.local.json to deliver avatar reels (holds the token: send it privately)
+  local ref=$(setting cloud_ref 2>/dev/null); ref=${ref:-qdubmzmkrlfgmkfumjji}
+  python3 -I - config/settings.local.json "$ref" <<'PYX'
+import json, sys
+s = json.load(open(sys.argv[1]))
+if not s.get("avatar_token"):
+    sys.exit("no avatar_token yet: run scripts/cloud.sh functions first")
+print(json.dumps({"studio_url": f"https://{sys.argv[2]}.supabase.co/functions/v1/avatar",
+                  "delivery_token": s["avatar_token"], "your_name": "<their name>",
+                  "brand_dir": "<where their NEET Assets folder is>"}, indent=1))
+PYX
 }
 
 worker_pid() {
@@ -178,6 +207,7 @@ case "${1:-status}" in
   deploy) deploy ;;
   keepalive) keepalive ;;
   functions) deploy_functions ;;
+  kit-settings) kit_settings ;;
   start)  start ;;
   stop)   stop ;;
   restart) stop; start ;;

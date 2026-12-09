@@ -96,10 +96,11 @@ def block(cid: str) -> None:
     write_json(BLOCKED, data)
 
 
-def records() -> dict[str, dict]:
-    """Sorted, labelled, usable clips by id (minus clips Drive is refusing right now)."""
+def records(with_blocked: bool = False) -> dict[str, dict]:
+    """Sorted, labelled, usable clips by id (minus clips Drive is refusing right now, unless
+    `with_blocked`: checks that only read the local proxies want those too)."""
     out = {}
-    skip = blocked()
+    skip = set() if with_blocked else blocked()
     for p in (library.LIB / "clips").glob("*.json"):
         r = read_json(p, {}) or {}
         lab = r.get("label") or {}
@@ -886,7 +887,7 @@ def face_sheet(rid: str, plan_override: dict | None = None, only: list[int] | No
     from . import people
     r = get(rid)
     p = plan_override or read_json(REELS / rid / "plan.json")
-    recs = records()
+    recs = records(with_blocked=True)       # the sheet reads local proxies only: show every shot
     pid = _pid(r["subject"]) if r.get("subject") else None
     period = p["music"]["period"]
     W, CH, FH = 260, 260, 462
@@ -906,16 +907,25 @@ def face_sheet(rid: str, plan_override: dict | None = None, only: list[int] | No
         if only is not None and i not in only:
             continue
         rec = recs.get(c["clip_id"])
-        if not rec:
-            continue
+        fr = None
         t_mid = float(c["start"]) + c["beats"] * period / 2
-        prox = library.LIB / rec["proxy"]
-        out = subprocess.run([tools.find("ffmpeg"), "-v", "error", "-ss", f"{t_mid:.2f}", "-i", str(prox), "-frames:v", "1",
-                              "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True)
-        try:
-            from io import BytesIO
-            fr = Image.open(BytesIO(out.stdout)).convert("RGB")
-        except Exception:
+        if rec:
+            prox = library.LIB / rec["proxy"]
+            out = subprocess.run([tools.find("ffmpeg"), "-v", "error", "-ss", f"{t_mid:.2f}", "-i", str(prox), "-frames:v", "1",
+                                  "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True)
+            try:
+                from io import BytesIO
+                fr = Image.open(BytesIO(out.stdout)).convert("RGB")
+            except Exception:
+                fr = None
+        if fr is None:                  # never drop a shot silently: a gap on the sheet must be visible
+            name = c.get("path", c["clip_id"]).split("/")[-1]
+            tile = Image.new("RGB", (W, CH + FH + 46), "#3a0000")
+            d = ImageDraw.Draw(tile)
+            d.text((10, CH // 2), "NOT SHOWN\n(no preview frame)\ncheck this shot\nby hand", font=font, fill="#FF6B6B")
+            d.text((8, CH + FH + 6), f"#{i} {c['role']} · {name}", font=font, fill="#FFFFFF")
+            tiles.append(tile)
+            log(f"reels: {rid}: shot #{i} ({name}) can't be shown on the face sheet: check it by hand")
             continue
         hits = [h for h in timeline(rec) if h[1] == pid and abs(h[0] - t_mid) <= 1.0]
         hit = min(hits, key=lambda h: abs(h[0] - t_mid)) if hits else None

@@ -74,3 +74,8 @@ cloud/keepalive/.dev.vars
 
 # Supabase CLI scratch (linked project, version cache)
 supabase/.temp/
+
+# ── The avatar kit: each reel's work, the brand kit and this machine's settings stay local ──
+avatar/work/
+avatar/brand/
+avatar/settings.local.json

@@ -1,5 +1,9 @@
 # Fan-Page Factory: working notes for Claude
 
+> **Making an avatar reel** (a teacher's HeyGen avatar speaking a script the team wrote)? That's the
+> avatar kit: read `avatar/CLAUDE.md` and follow the `avatar-reel` skill. The rest of this file is the
+> fan-page factory and the render Mac, which an avatar reel never touches.
+
 The pipeline turns raw NEET-teacher footage into reels for about ten fan pages. All twelve
 stations exist as code; the inputs arrive over time. The overview is
 `Fan-Page Factory.html`; the technical spec is `fanpages/README.md`. Commands are run as
@@ -18,6 +22,7 @@ stations exist as code; the inputs arrive over time. The overview is
 | — | Music: tempo, beats, drops, hype | `fp music` | `music.py` → `data/music/` |
 | 6–7c | Reels from the library (teacher on the drop) | `fp reels make --kind fan_edit --person "…"`, `--kind mahol`, `fp reels faces` | `reels.py`, `config/prompts/reel_text.md` → `data/reels/` |
 | 10b | Studio: the manager reviews reels, edits title/caption/hashtags, passes for upload, uploads to YouTube | in the cloud: https://arivihan-reels-studio-cn9.pages.dev, worker `fp cloud run` (`scripts/cloud.sh start`); locally `fp studio` | `cloud.py`, `cloud/`, `studio.py` |
+| — | Avatar reels: the team's own Claude Code makes them from HeyGen takes and delivers them into To review | `avatar/av …` (the `avatar-reel` skill) | `avatar/`, `supabase/functions/avatar/` |
 | — | Who is who (names, reference photos) | `fp people` | `people.py`, `config/people.json` |
 | — | Sort the footage (proxies, sheets, faces, labels) | `fp sort`, `fp sort --labels`, `--status`, `--page`, `--export`, `--from-drive` | `library.py` → `data/library/`, labels → `config/footage/kota_labels.json` |
 | 9 | Queue | `fp queue build`, then `fp queue render` | `queue.py`, `config/pages.json` |
@@ -56,6 +61,10 @@ stations exist as code; the inputs arrive over time. The overview is
     2. Wrong shots go in `config/footage/face_fixes.json`: `not` lists them per teacher, `everyone` lists
        banner or poster clips.
     3. `fp reels fix --ids <id>` swaps only those shots and keeps the rest; check the sheet again.
+    - The sheet shows every teacher shot, even clips Drive is refusing (it reads the local proxies).
+      A red "NOT SHOWN" tile means that shot has to be checked by hand. Count the tiles against the
+      teacher shots. Before 8 Dec, sheets silently skipped blocked clips, and when Drive refuses 3
+      clips of one folder, the whole folder counts as blocked for 12 h.
     - Montages name no one, so they don't need it. Ritesh Sir (his poster) and Mahesh Kumar (looks like
       the students) get no fan edits.
   - **The music's vibe must match the video's** (the user's call, 7 Dec 2026):
@@ -151,15 +160,27 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
 
 ## Hosting the studio (free, always on)
 
-Since 30 Nov 2026 the studio is in the cloud: **https://arivihan-reels-studio-cn9.pages.dev**. The link
-never changes. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
+Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
+**https://arivihan-reels-studio-cn9.pages.dev**, and it doesn't change. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
 - `scripts/cloud.sh deploy` publishes to the Pages project `arivihan-reels-studio` in the Cloudflare
   account videogen60@gmail.com, which Cloudflare serves at **`-cn9`**.pages.dev (the plain name was
   taken). `https://arivihan-reels-studio.pages.dev` is a *separate* project in another account: it
   doesn't get deploys, has no Upload button, and Google only accepts sign-ins from `-cn9`. Use `-cn9`.
 
 - **The page** (`cloud/web/index.html`) is a static page on Cloudflare Pages (free, commercial use
-  allowed). The Cloudflare account belongs to the user.
+  allowed).
+  - Since 9 Dec 2026 it is laid out like YouTube Studio, so the team finds it familiar (the user's
+    request; the approved design is the canvas "Reels Studio redesign"). Pages are hash routes:
+    `#/dashboard`, `#/content` (tabs by kind, chips by status), `#/reel/<id>`, `#/avatars`, `#/uploads`
+    (with the channels), `#/music`, `#/activity`; Vedansh's `#accounts` return from `connect.html` opens
+    the channels. Light and dark mode: a toggle in the top bar, kept in localStorage, defaulting to the
+    system's setting. On a phone the menu is a drawer.
+  - Since 7 Dec 2026 it lives in a separate Cloudflare account the user made for it, so teammates
+    can be invited as members. That account's workers.dev subdomain is `arivihan-reels`.
+  - The first link, `arivihan-reels-studio.pages.dev`, and the first keep-alive are in the user's
+    old personal account. Cloudflare added "-cn9" because the old account still holds the name.
+  - Don't share the Wrangler login or the Supabase secret key: invite people as members, or give
+    them a token limited to Pages.
 - **Supabase** (the user's own org "Tomar606's Org", free plan, project `arivihan-reels-studio`,
   ref `qdubmzmkrlfgmkfumjji`, Mumbai). It holds:
   - the reels, their history (`events`), the job queue (`jobs`) and the page's options (`meta`);
@@ -172,6 +193,22 @@ never changes. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
   - pass a reel without a video, title, caption and hashtags;
   - add or delete reels;
   - queue more than one job per reel, or more than 20 in all.
+- **Avatar reels** arrive from the team's machines, not from this Mac (8 Dec 2026, the user's decision:
+  the team makes them with its own Claude Code). The kit in `avatar/` calls the Edge Function
+  `supabase/functions/avatar` with a **delivery token** (secret `AVATAR_TOKEN`, kept here as `avatar_token`
+  in `config/settings.local.json`); the token can add and update avatar reels and nothing else, so no
+  team machine holds the project's keys. `scripts/cloud.sh functions` deploys it and sets the token;
+  `scripts/cloud.sh kit-settings` prints what a teammate puts in `avatar/settings.local.json`.
+  - The row is `kind='avatar'`, `subject` = the teacher, in `review`; its maker, script, version and every
+    check (the face at 0.90 first) are in the jsonb column `extra.avatar`. Files go to
+    `avatar-<slug>/v<N>/`; a new version deletes the old one and keeps the title, caption and
+    hashtags the team edited on the page.
+  - The page can't queue Mac jobs for them (`jobs_guard`), and the worker skips them: it has no copy.
+    `prune` still removes their cloud video after the usual days; the maker keeps the original.
+  - **The AI label:** `supabase/functions/uploads` sets YouTube's `containsSyntheticMedia` on every
+    avatar reel it uploads. Never make that optional.
+  - The page's Avatar studio lists the teachers from `meta` key `avatars`, which `publish_options`
+    builds from `avatar/characters/*.json` (photo in the bucket at `_avatars/<id>.jpg`).
 - **This Mac is the worker.** `scripts/cloud.sh start` runs `fp cloud run` in a restart loop.
   - It polls the queue every 5 s and runs each job: new reel, re-render, other shots, music,
     words, add music. Then it uploads the result.
@@ -200,6 +237,12 @@ never changes. The code is `fanpages/cloud.py`, `cloud/` and `scripts/cloud.sh`.
 - **Changing things:**
   - The page: edit `cloud/web/index.html`, then run `scripts/cloud.sh deploy`.
   - The database: edit `cloud/schema.sql`, then run `scripts/cloud.sh schema` (safe to repeat).
+  - **Switching Cloudflare accounts:**
+    - Wrangler caches the old account ID in `.wrangler/cache/` and `cloud/keepalive/.wrangler/cache/`.
+      Delete those after `wrangler login`, or every call fails with "Authentication error [code: 10000]".
+    - A brand-new account also needs a workers.dev subdomain before the keep-alive's cron can be
+      set (code 10063). Opening Workers & Pages in the dashboard makes one, or use
+      `PUT /accounts/<id>/workers/subdomain`.
   - The project was made on classic Pages (`--force` the first time). Newer Wrangler otherwise
     tries to move it to Workers, which fails for a plain folder.
 - **Retired:** `scripts/host_studio.sh` (a quick tunnel from this Mac). Its link changed on every

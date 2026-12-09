@@ -454,6 +454,10 @@ async function ytStatus(url: string, total: number): Promise<{ offset: number; v
 async function ytStart(u: Any, total: number): Promise<string> {
   const status: Any = { privacyStatus: u.publish_at ? "private" : u.privacy, selfDeclaredMadeForKids: false, embeddable: true };
   if (u.publish_at) status.publishAt = new Date(u.publish_at).toISOString();
+  // An avatar reel (a teacher's AI avatar, made with avatar/ in the repo) tells YouTube it holds synthetic
+  // media, which shows as its "altered or synthetic content" label. Always on for these, never a choice.
+  const kind = (await sql`select kind from public.reels where id = ${u.reel_id}`)[0]?.kind;
+  if (kind === "avatar") status.containsSyntheticMedia = true;
   const meta = {
     snippet: { title: u.title, description: u.description, tags: u.tags, categoryId: "27", defaultLanguage: "hi", defaultAudioLanguage: "hi" },
     status,

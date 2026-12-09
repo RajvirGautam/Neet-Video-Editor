@@ -1,0 +1,28 @@
+{
+ "_comment": [
+  "Gaurav Sir's avatar profile: who the face check matches him against, and how his HeyGen take is made.",
+  "",
+  "THE REFERENCE (gaurav_reference.jpg) is one frame of his green-screen recording, the source his HeyGen",
+  "avatar is made from: 2:08 in, cropped to head and shoulders, facing the camera, eyes clear, hands away",
+  "from the face. It was picked by measurement: every 2 s of the 7:51 recording was embedded and this frame",
+  "was the most typical of the clean frontal ones (mean similarity 0.934 to the rest).",
+  "",
+  "THE PASS MARK is 0.90 on the median of the frames, the same as Ritesh Sir's in the PYQ kit (8 Dec 2026):",
+  "  his own recording, other frames      median 0.939; every 7-frame sample >= 0.920   passes",
+  "  him at Kota on a phone camera         0.85-0.89; photos 0.75-0.86                    below (other camera, other light)",
+  "  Veo-made look-alikes of him           about 0.62                                     fails",
+  "  other faculty and Ritesh Sir          0.11-0.46                                      fails",
+  "The first real HeyGen take of his avatar should be checked against 0.90 when it arrives: HeyGen redraws",
+  "the face, so if an honest take scores just under, re-pick the reference from that take; never lower",
+  "the mark without a calibration that shows the gap."
+ ],
+ "display": "Gaurav Sir",
+ "subject": "Physics",
+ "footage_name": "Gaurav Sir",
+ "face_reference": "gaurav_reference.jpg",
+ "face_min": 0.9,
+ "heygen": {
+  "avatar": "Gaurav Sir's avatar in the Arivihan HeyGen account",
+  "settings": "background: plain green · size: 9:16 portrait, 1080 x 1920 · captions: off · his own cloned voice"
+ }
+}

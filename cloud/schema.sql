@@ -35,8 +35,11 @@ create table if not exists public.reels (
   media          jsonb not null default '{}',      -- {v, video, preview, thumb, bytes} in bucket "reels"
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
-  edited_at      timestamptz                       -- last change made on the page (the Mac pulls these)
+  edited_at      timestamptz,                      -- last change made on the page (the Mac pulls these)
+  extra          jsonb not null default '{}'       -- {avatar: {teacher, format, made_by, script, version, checks}}
 );
+-- avatar reels (avatar/, delivered through supabase/functions/avatar) keep their maker, script and checks here
+alter table public.reels add column if not exists extra jsonb not null default '{}';
 
 create table if not exists public.jobs (
   id          bigint generated always as identity primary key,
@@ -59,8 +62,11 @@ create table if not exists public.events (
   who      text not null default '' check (length(who) <= 40),
   event    text not null check (length(event) <= 200),
   note     text not null default '' check (length(note) <= 2000),
-  source   text not null default 'page' check (source in ('page','mac'))
+  source   text not null default 'page' check (source in ('page','mac','kit'))
 );
+-- 'kit': the avatar kit's deliveries (supabase/functions/avatar)
+alter table public.events drop constraint if exists events_source_check;
+alter table public.events add constraint events_source_check check (source in ('page','mac','kit'));
 create index if not exists events_reel on public.events (reel_id, at);
 
 create table if not exists public.meta (
@@ -81,10 +87,10 @@ begin
     return new;
   end if;
   if (new.id, new.kind, new.subject, new.error, new.track, new.drop_at, new.duration, new.loudness,
-      new.timeline, new.shots, new.media, new.created_at)
+      new.timeline, new.shots, new.media, new.created_at, new.extra)
      is distinct from
      (old.id, old.kind, old.subject, old.error, old.track, old.drop_at, old.duration, old.loudness,
-      old.timeline, old.shots, old.media, old.created_at) then
+      old.timeline, old.shots, old.media, old.created_at, old.extra) then
     raise exception 'That part is set by the Mac.';
   end if;
   if new.status is distinct from old.status then
@@ -142,6 +148,9 @@ begin
     end if;
     if exists (select 1 from public.reels where id = new.reel_id and status in ('posted', 'rejected')) then
       raise exception 'Move it back to review first.';
+    end if;
+    if exists (select 1 from public.reels where id = new.reel_id and kind = 'avatar') then
+      raise exception 'Avatar reels are remade by whoever made them: Ask for changes with a note.';
     end if;
   end if;
   return new;

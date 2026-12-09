@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# avatar/av <command>: the avatar-reel kit, with the repo's own Python (see avatar/README.md)
+cd "$(dirname "$0")/.."
+[ -x .venv/bin/python ] || { echo "Run ./setup.sh in the repo first."; exit 1; }
+exec .venv/bin/python -m avatar.kit "$@"

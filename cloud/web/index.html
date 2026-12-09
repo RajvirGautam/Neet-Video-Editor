@@ -1,119 +1,248 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Reels Studio · Arivihan fan pages</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23cc0000%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2219%22 text-anchor=%22middle%22 fill=%22white%22%3EA%3C/text%3E%3C/svg%3E">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
 <script src="config.js"></script><style>
-:root{--bg:#0B0D11;--s:#14171D;--r:#1B1F27;--l:#262B35;--fg:#E9ECF2;--m:#969EAD;--f:#626A79;--a:#7C6CFF;--ok:#3FBF74;--w:#E6A33C;--bad:#E5484D;--drop:#FF4D6D;color-scheme:dark}
-*{box-sizing:border-box;min-width:0}html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Inter,-apple-system,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-button,select,input,textarea{font:inherit;color:var(--fg);background:var(--s);border:1px solid var(--l);border-radius:8px;padding:7px 11px;max-width:100%}
-button,.btn{cursor:pointer;white-space:nowrap}button:hover,.btn:hover{border-color:#3a4150}button:disabled{opacity:.45;cursor:default}
-.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--l);border-radius:8px;padding:7px 11px;background:var(--s);color:var(--fg);text-decoration:none;font-size:14px}
-button.pri{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:600}button.acc{background:var(--a);border-color:var(--a);color:#fff}
-button.bad{color:var(--bad);border-color:#5a2a2c}textarea{width:100%;resize:vertical}input:not([type]),input[type=text]{width:100%}
-select{text-overflow:ellipsis}
-/* header: brand · tabs (scroll sideways when narrow) · actions; on small screens the tabs get their own row */
-header{display:flex;align-items:center;gap:8px 14px;padding:10px 16px;border-bottom:1px solid var(--l)}
-h1{font-size:17px;margin:0;letter-spacing:-.01em;white-space:nowrap;flex:none}
-.tabs{flex:1 1 auto;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.tabs::-webkit-scrollbar{display:none}
-.tabs button{border-color:transparent;background:none;color:var(--m);flex:none}.tabs button.on{background:var(--r);color:var(--fg);border-color:var(--l)}
-.n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--l);font-size:11px;text-align:center;color:var(--fg)}
-.hacts{flex:none;display:flex;gap:8px;align-items:center}.who{width:130px!important}
-.work{padding:6px 16px;border-bottom:1px solid var(--l);color:var(--m);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.work:empty{display:none}.work b{color:var(--w);font-weight:500}
-.app{flex:1;display:grid;grid-template-columns:320px minmax(0,1fr);min-height:0}
-/* the reel list */
-.list{border-right:1px solid var(--l);overflow-y:auto;overflow-x:hidden;padding:10px;display:flex;flex-direction:column;gap:8px}
-.item{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;padding:8px;border:1px solid var(--l);border-radius:10px;background:var(--s);cursor:pointer;text-align:left;white-space:normal;width:100%;flex:none}
-.item.cur{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}.item img,.item .ph{width:54px;height:96px;object-fit:cover;border-radius:6px;background:#000;display:block}
-.item .t{font-weight:600;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.item .s{color:var(--m);font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pill{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:5px;background:var(--r);color:var(--m);white-space:nowrap}
-.pill.review{background:#2a2550;color:#B9B0FF}.pill.approved{background:#123322;color:var(--ok)}.pill.changes{background:#3a2a10;color:var(--w)}
-.pill.rejected{background:#3a1416;color:var(--bad)}.pill.posted{background:#10283a;color:#6CC4FF}.pill.rendering,.pill.planned{background:#33290f;color:var(--w)}.pill.failed{background:#3a1416;color:var(--bad)}
-/* the open reel */
-.detail{overflow-y:auto;overflow-x:hidden;padding:16px 20px 60px}.empty{color:var(--m);padding:40px 10px;text-align:center}
-.grid{display:grid;grid-template-columns:minmax(240px,360px) minmax(0,1fr);gap:24px;align-items:start;max-width:1200px}
-.vid{position:sticky;top:0}video{width:100%;max-height:78vh;aspect-ratio:9/16;background:#000;border-radius:12px;display:block;object-fit:contain}
-.noimg{width:100%;aspect-ratio:9/16;max-height:78vh;border-radius:12px;background:var(--s);border:1px dashed var(--l);display:flex;align-items:center;justify-content:center;color:var(--m);text-align:center;padding:20px}
-.tl{position:relative;display:flex;height:30px;margin-top:10px;border-radius:6px;overflow:hidden;border:1px solid var(--l)}
-.tl div{height:100%;border-right:1px solid var(--bg);cursor:pointer;font-size:9.5px;color:#0B0D11;overflow:hidden;white-space:nowrap;padding:2px 3px;font-weight:600;flex:none}
-.tl .hero,.tl .peak_drop{background:var(--drop)}.tl .teacher,.tl .teacher_end,.tl .any_teacher,.tl .tease{background:#9C8CFF}.tl .crowd,.tl .peak{background:#E6A33C}
-.tl .build{background:#5FA8D3}.tl .aura{background:#4DB38A}.tl .mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;border:0;padding:0}
-.legend{display:flex;gap:6px 12px;flex-wrap:wrap;color:var(--m);font-size:11.5px;margin-top:6px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-.form{display:flex;flex-direction:column;gap:14px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1 1 220px}
-.head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.head b{overflow-wrap:anywhere}
-label{display:flex;justify-content:space-between;gap:10px;color:var(--m);font-size:12px;margin-bottom:5px}label .c{color:var(--f);text-align:right}
-.ost{font-size:16px;font-weight:700}.ttl{font-size:15px;font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:7px;border:1px solid var(--l);border-radius:8px;background:var(--s)}
-.chip{background:var(--r);border:1px solid var(--l);border-radius:14px;padding:2px 4px 2px 9px;font-size:13px;display:inline-flex;align-items:center;gap:3px;max-width:100%;overflow-wrap:anywhere}
-.chip button{border:0;background:none;padding:0 5px;color:var(--m);line-height:1}.chips input{border:0;background:none;flex:1 1 140px;padding:3px;width:auto}
-.card{border:1px solid var(--l);border-radius:12px;padding:12px;background:var(--s);overflow-wrap:anywhere}.muted{color:var(--m);font-size:12.5px;overflow-wrap:anywhere}
-.warn{color:var(--w);font-size:12.5px}.err{color:var(--bad);font-size:12.5px;overflow-wrap:anywhere}.acts{display:flex;gap:8px;flex-wrap:wrap}
-.hist{font-size:12px;color:var(--m);max-height:150px;overflow:auto}.hist div{padding:2px 0;border-bottom:1px solid var(--r);overflow-wrap:anywhere}
-.shots{font-size:12px;color:var(--m);max-height:170px;overflow:auto}.shots div{padding:2px 0;overflow-wrap:anywhere}
-summary{cursor:pointer}
-dialog{background:var(--s);color:var(--fg);border:1px solid var(--l);border-radius:14px;padding:18px;width:min(520px,92vw)}
-dialog::backdrop{background:#000a}dialog select{width:100%}.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:92vw;background:var(--r);border:1px solid var(--l);padding:9px 14px;border-radius:9px;display:none;z-index:9;overflow-wrap:anywhere}
-/* below wide desktops the tabs get their own row */
-@media(max-width:1280px){header{flex-wrap:wrap}h1{flex:1 1 auto}.tabs{order:3;flex:1 1 100%}}
-/* laptops */
-@media(max-width:1100px){.app{grid-template-columns:280px minmax(0,1fr)}.grid{grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:18px}}
-/* tablets: list on top, reel below */
-@media(max-width:860px){
- header{flex-wrap:wrap}h1{flex:1 1 auto}.tabs{order:3;flex:1 1 100%}
- body{overflow:auto;height:auto}.app{display:block}
- .list{border-right:0;border-bottom:1px solid var(--l);flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:10px 12px}
- .item{width:260px;flex:none}
- .detail{overflow:visible;padding:14px 14px 60px}.grid{grid-template-columns:minmax(0,1fr)}.vid{position:static;max-width:420px;margin:0 auto;width:100%}
- video,.noimg{max-height:72vh}
+/* YouTube-Studio-like look: light and dark tokens (the design canvas of 8 Dec 2026) */
+:root{--bg:#f9f9f9;--surface:#ffffff;--field:#ffffff;--line:#e5e5e5;--hover:#f2f2f2;--chip:#f2f2f2;--text:#0f0f0f;--text2:#606060;--blue:#065fd4;--on-blue:#ffffff;--blue-soft:#def1ff;
+ --brand:#cc0000;--new-bg:#fce8e6;--new-fg:#a50e0e;--warn-bg:#fef7e0;--warn-fg:#7a4a00;--bad-bg:#fce8e6;--bad-fg:#a50e0e;
+ --st-review:#065fd4;--st-changes:#b06000;--st-ready:#188038;--st-posted:#606060;--st-making:#8430ce;--st-rejected:#c5221f;--scrim:rgba(0,0,0,.5);--shadow:0 8px 24px rgba(0,0,0,.16);color-scheme:light}
+:root[data-theme=dark]{--bg:#1f1f1f;--surface:#282828;--field:#1f1f1f;--line:#3e3e3e;--hover:#3a3a3a;--chip:#3a3a3a;--text:#ffffff;--text2:#aaaaaa;--blue:#3ea6ff;--on-blue:#0f0f0f;--blue-soft:#163a56;
+ --brand:#ff4e45;--new-bg:#5c1a17;--new-fg:#ffdad6;--warn-bg:#3d3000;--warn-fg:#fde293;--bad-bg:#4a1512;--bad-fg:#ffdad6;
+ --st-review:#3ea6ff;--st-changes:#fbbc04;--st-ready:#81c995;--st-posted:#aaaaaa;--st-making:#c58af9;--st-rejected:#f28b82;--scrim:rgba(0,0,0,.65);--shadow:0 8px 24px rgba(0,0,0,.5);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.43 Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue)}
+h1{margin:0;font-size:24px;font-weight:500}h2{margin:0;font-size:16px;font-weight:500}h3{margin:0;font-size:14px;font-weight:500}
+.muted{color:var(--text2)}.small{font-size:13px}.xs{font-size:12px}.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic{flex:none;display:block}.okc{color:var(--st-ready)}.warnc{color:var(--st-changes)}.badc{color:var(--st-rejected)}.badtxt{color:var(--st-rejected)}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;min-height:64px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.ib{width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+.ib:hover{background:var(--hover)}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--text);flex:none}
+.brand .mk{width:34px;height:26px;border-radius:7px;background:var(--brand);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.brand b{font-size:20px;font-weight:500;letter-spacing:-.3px}
+.search{flex:1 1 280px;max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text2)}
+.search:focus-within{border-color:var(--blue)}.search input{flex:1;border:0;outline:0;background:transparent;color:var(--text);font-size:15px}
+.tacts{display:flex;align-items:center;gap:8px;margin-left:auto}
+.macpill{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:18px;background:var(--chip);font-size:13px;white-space:nowrap;border:0;cursor:pointer;color:var(--text)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;background:var(--text2)}
+.pop{position:relative}
+.createbtn{display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:500;cursor:pointer}
+.createbtn:hover{background:var(--hover)}.createbtn .ic{color:var(--brand)}
+.menu{position:absolute;right:0;top:44px;width:300px;z-index:30;padding:8px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.menu[hidden]{display:none}
+.menu button{display:flex;gap:14px;width:100%;padding:10px 16px;border:0;background:transparent;text-align:left;cursor:pointer;color:var(--text)}
+.menu button:hover,.menu button:focus-visible{background:var(--hover)}
+.menu .mt{display:flex;flex-direction:column}.menu .mt b{font-weight:500}.menu .mt span{font-size:12px;color:var(--text2)}
+.me{width:32px;height:32px;border-radius:50%;border:0;background:#5e35b1;color:#fff;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.namebox{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.notice{display:flex;gap:6px 16px;flex-wrap:wrap;padding:8px 24px;background:var(--warn-bg);color:var(--warn-fg);font-size:13px;border-bottom:1px solid var(--line)}
+.notice:empty{display:none}.notice .bad{color:var(--bad-fg)}
+/* layout */
+.shell{display:flex;align-items:stretch;min-height:calc(100vh - 64px)}
+.side{width:256px;flex:none;position:sticky;top:var(--toph,64px);height:calc(100vh - var(--toph,64px));overflow-y:auto;padding:12px;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.chan{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 20px;text-align:center}
+.chan .big{width:88px;height:88px;border-radius:50%;background:var(--brand);color:#fff;font-size:40px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.chan b{margin-top:8px;font-size:15px;font-weight:500}
+.nav{display:flex;align-items:center;gap:20px;min-height:44px;padding:0 16px;border-radius:8px;text-decoration:none;color:var(--text);font-size:15px;border:0;background:transparent;width:100%;text-align:left;cursor:pointer}
+.nav:hover{background:var(--hover)}.nav.on{background:var(--hover);font-weight:500}.nav.on .ic{color:var(--brand)}
+.nav .aside{margin-left:auto;font-size:12px;color:var(--text2);font-weight:400;white-space:nowrap}
+.new{padding:1px 6px;border-radius:4px;background:var(--new-bg);color:var(--new-fg);font-size:11px;font-weight:500;margin-left:auto}
+.side .grow{flex:1;min-height:24px}
+.reelhead{display:flex;gap:12px;padding:12px 12px 20px}.reelhead img,.reelhead .th{width:72px;height:128px;border-radius:8px;object-fit:cover;background:var(--chip);flex:none}
+.side.mini{width:72px;padding:12px 8px}.side.mini .lbl,.side.mini .chan>span,.side.mini .chan b,.side.mini .aside,.side.mini .new,.side.mini .reelhead{display:none}
+.side.mini .chan .big{width:40px;height:40px;font-size:18px}.side.mini .nav{justify-content:center;padding:0;gap:0}
+main{flex:1;min-width:0;padding:24px 32px 72px}
+.phead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px}
+.phead p{margin:6px 0 0;max-width:720px}
+.scrim{display:none;position:fixed;inset:var(--toph,64px) 0 0 0;background:var(--scrim);z-index:24}
+/* blocks */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px}
+.card>h2{margin-bottom:16px}.card .chead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:12px}.row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text);font-weight:500;cursor:pointer;text-decoration:none;white-space:nowrap;font-size:14px}
+.btn:hover{background:var(--hover)}.btn.pri{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}.btn.pri:hover{filter:brightness(1.08)}
+.btn.text{border-color:transparent;background:transparent}.btn.text:hover{background:var(--hover)}.btn.bad{color:var(--st-rejected)}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:default;pointer-events:none}.btn.sm{height:32px;padding:0 12px;font-size:13px}
+.lnk{font-weight:500;text-decoration:none;color:var(--blue);background:none;border:0;padding:0;cursor:pointer;font-size:13px;letter-spacing:.3px;text-transform:uppercase}
+.lnk:hover{text-decoration:underline}
+.cnt{padding:2px 10px;border-radius:12px;background:var(--chip);font-size:13px}
+.th{width:45px;height:80px;border-radius:6px;object-fit:cover;background:var(--chip);flex:none;display:block}
+.mini-row{display:flex;gap:12px;align-items:center;padding:4px;margin:-4px;border-radius:8px;text-decoration:none;color:var(--text)}
+.mini-row:hover{background:var(--hover)}.mini-row .tt{display:flex;flex-direction:column;gap:2px;min-width:0}.mini-row b{font-weight:500}
+.srow{display:flex;align-items:center;gap:12px;height:40px;padding:0 8px;margin:0 -8px;border-radius:6px;text-decoration:none;color:var(--text)}
+.srow:hover{background:var(--hover)}.srow b{font-weight:500;margin-left:auto}
+.feed{display:flex;flex-direction:column;gap:12px;font-size:13px}.feed .fi{display:flex;gap:12px}.feed .fi>span:first-child{width:96px;flex:none;color:var(--text2)}
+.note{display:flex;gap:10px;padding:10px 12px;border-radius:8px;font-size:13px;align-items:flex-start}
+.note.warn{background:var(--warn-bg);color:var(--warn-fg)}.note.bad{background:var(--bad-bg);color:var(--bad-fg)}.note.info{background:var(--chip);color:var(--text)}
+.note .ic{margin-top:1px}
+.empty{color:var(--text2);padding:32px 8px;text-align:center}
+/* content table */
+.tabs{display:flex;gap:8px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{height:48px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--text2);font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+.tab.on{color:var(--text);border-bottom-color:var(--text)}
+.filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.fchip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:0;border-radius:8px;background:var(--chip);color:var(--text);font-weight:500;cursor:pointer;text-decoration:none;font-size:14px;white-space:nowrap}
+.fchip.on{background:var(--text);color:var(--bg)}
+.tbl{overflow-x:auto}
+.trow{display:grid;grid-template-columns:minmax(280px,1fr) 180px 160px 200px 160px 70px;align-items:center;column-gap:16px;min-height:92px;padding:6px 8px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--text);min-width:1080px;font-size:13px}
+.trow.head{min-height:44px;color:var(--text2);font-weight:500}
+a.trow:hover{background:var(--hover)}.trow.pending{opacity:.75}
+.cell-reel{display:flex;align-items:center;gap:14px;min-width:0}.cell-reel .tt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cell-reel b{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat{display:flex;align-items:center;gap:8px}.chk{display:flex;align-items:center;gap:6px}
+/* reel details */
+.rgrid{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.rleft{flex:999 1 460px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.rright{flex:1 1 300px;max-width:380px;display:flex;flex-direction:column;gap:16px}
+.fld{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+.fld:focus-within{border-color:var(--blue)}
+.fld .lab{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text2)}
+.fld input,.fld textarea,.fld select{border:0;outline:0;padding:0;background:transparent;color:var(--text);font-size:15px;width:100%}
+.fld textarea{resize:vertical;line-height:1.5}.fld.ost input{font-weight:500}
+.fld:has(:disabled){opacity:.7}
+.two{display:flex;flex-wrap:wrap;gap:16px}.two>.fld{flex:1 1 220px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 4px 0 10px;border-radius:14px;background:var(--chip);font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.chip.ro{padding-right:10px}
+.chip button{border:0;background:none;color:var(--text2);cursor:pointer;padding:0 6px;font-size:16px;line-height:1}
+.chips input{height:28px;width:170px;padding:0 10px;border:1px dashed var(--line);border-radius:14px;background:transparent;color:var(--text);font-size:13px;outline:0}
+.chips input:focus{border-color:var(--blue);border-style:solid}
+.sel{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text)}
+.tl{position:relative;display:flex;height:30px;border-radius:6px;overflow:visible}
+.tl .seg{height:100%;border:0;padding:0 4px;cursor:pointer;font-size:11px;color:#111;font-weight:500;overflow:hidden;white-space:nowrap;text-align:left;flex:none;box-shadow:inset -2px 0 var(--surface)}
+.tl .seg:first-child{border-radius:6px 0 0 6px}.tl .seg:last-of-type{border-radius:0 6px 6px 0}
+.r-drop{background:#e0435e}.r-teacher{background:#8e7cf0}.r-crowd{background:#c98a2e}.r-build{background:#4b8fc0}.r-outro{background:#3e9e78}.r-other{background:#9aa0a6}
+.tl .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--text2)}.legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.vcard{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.vcard .vbox{background:#000;display:flex;justify-content:center}
+.vcard video{width:100%;max-width:360px;aspect-ratio:9/16;max-height:72vh;background:#000;display:block;object-fit:contain}
+.noimg{width:100%;max-width:360px;aspect-ratio:9/16;max-height:60vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ddd;font-size:13px}
+.vinfo{padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px}.vinfo .kv{display:flex;flex-direction:column}.vinfo .kv span:first-child{color:var(--text2)}
+.hist{display:flex;flex-direction:column;gap:10px;font-size:13px;max-height:340px;overflow:auto}.hist .fi{display:flex;gap:10px}.hist .fi>span:last-child,.feed .fi>span:last-child{overflow-wrap:anywhere;min-width:0}.hist .fi>span:first-child{width:104px;flex:none;color:var(--text2)}
+.checks{display:flex;flex-direction:column}.checks .ck{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.checks .ck:last-child{border-bottom:1px solid var(--line)}
+.script{white-space:pre-wrap;font-size:14px;line-height:1.6;padding:12px;border-radius:8px;background:var(--chip);margin-top:8px}
+details>summary{cursor:pointer;color:var(--text2);font-size:13px}
+.shots{font-size:12px;color:var(--text2);max-height:200px;overflow:auto;margin-top:8px}.shots div{padding:2px 0}
+/* uploads, channels, music */
+.list{display:flex;flex-direction:column}.lrow{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}.lrow:last-child{border-bottom:0}
+.lrow .grow{flex:1 1 220px;display:flex;flex-direction:column;min-width:0}.lrow b{font-weight:500}
+.card.flush{padding:0}.card.flush>h2{padding:20px 24px 0}
+.upill{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.bar{height:4px;border-radius:2px;background:var(--chip);overflow:hidden;flex:1 1 100%}.bar i{display:block;height:100%;background:var(--blue)}
+.acct{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}
+.av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#3949ab;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:500;flex:none}
+.acct .nm{flex:1 1 180px;display:flex;flex-direction:column;min-width:0}.acct b{font-weight:500}
+label.acct{cursor:pointer}label.acct.off{cursor:default;opacity:.6}.acct input[type=checkbox]{width:18px;height:18px;margin:0;flex:none}
+.avc{display:flex;gap:16px;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.avc .face{width:72px;height:72px;border-radius:50%;object-fit:cover;flex:none;background:#3949ab;color:#fff;font-size:28px;font-weight:500;display:flex;align-items:center;justify-content:center}
+.dash{border:1px dashed var(--line);background:transparent;color:var(--text2);flex-direction:column;justify-content:center}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.step{display:flex;gap:12px;font-size:13px;color:var(--text2)}.step .n{width:28px;height:28px;border-radius:50%;background:var(--chip);color:var(--text);display:flex;align-items:center;justify-content:center;font-weight:500;flex:none}
+.step b{color:var(--text);font-weight:500;display:block}
+.trk{display:grid;grid-template-columns:44px minmax(200px,1fr) 70px 60px 70px minmax(220px,1.2fr);align-items:center;column-gap:16px;padding:8px 16px;border-bottom:1px solid var(--line);min-width:760px;font-size:13px}
+.trk.head{color:var(--text2);font-weight:500;min-height:44px}
+/* dialogs */
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:0;width:min(560px,94vw);box-shadow:var(--shadow);max-height:92vh}
+dialog::backdrop{background:var(--scrim)}dialog.wide{width:min(900px,94vw)}
+.dhead{display:flex;align-items:center;gap:12px;padding:14px 16px 14px 24px;border-bottom:1px solid var(--line)}.dhead h2{flex:1;font-size:20px}
+.dbody{padding:20px 24px;display:flex;flex-direction:column;gap:16px}.dfoot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:12px;padding:14px 24px;border-top:1px solid var(--line)}
+.dcols{display:flex;flex-wrap:wrap;gap:24px}.dcols>.dmain{flex:999 1 400px;display:flex;flex-direction:column;gap:16px;min-width:0}.dcols>.dside{flex:1 1 200px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.seg2{display:inline-flex;padding:4px;border-radius:10px;background:var(--chip)}
+.seg2 button{height:34px;padding:0 16px;border:0;border-radius:8px;background:transparent;color:var(--text);font-weight:500;cursor:pointer}
+.seg2 button[aria-checked=true]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.toast{position:fixed;bottom:24px;left:24px;max-width:min(520px,92vw);background:#323232;color:#fff;padding:12px 16px;border-radius:8px;display:none;z-index:60;box-shadow:var(--shadow);overflow-wrap:anywhere}
+.toast.bad{color:#ffb4ab}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* tablets and phones: the menu becomes a drawer */
+@media(max-width:900px){
+ .side{position:fixed;left:0;top:var(--toph,64px);bottom:0;height:auto;z-index:25;transform:translateX(-105%);transition:transform .2s;box-shadow:var(--shadow);width:272px}
+ .side.mini{width:272px;padding:12px}
+ body.drawer .side{transform:none}body.drawer .scrim{display:block}
+ main{padding:20px 16px 72px}.rright{order:-1;max-width:none;align-items:stretch}.vcard video,.noimg{max-width:none}
+ .notice{padding:8px 16px}
 }
-/* phones */
-@media(max-width:520px){label .hint{display:none}h1{font-size:16px}.who{width:96px!important}.hacts .btn span.lbl,.hacts button span.lbl{display:none}.item{width:230px}}
-/* the Mac's state, under the header */
-.mac{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding:6px 16px;border-bottom:1px solid var(--l);color:var(--m);font-size:12px}
-.mac .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--f);margin-right:6px;vertical-align:0}
-.mac .on .dot{background:var(--ok)}.mac .off .dot{background:var(--w)}.mac b{color:var(--fg);font-weight:500}
-.item.pending{cursor:default;opacity:.8}.load{color:var(--m);padding:40px 10px;text-align:center}
-/* uploading: accounts and each upload's progress */
-dialog.wide{width:min(620px,94vw)}.alist{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
-.acct{display:flex;justify-content:flex-start;gap:10px;align-items:center;padding:8px;border:1px solid var(--l);border-radius:10px;background:var(--bg);font-size:14px;color:var(--fg);margin:0}
-.acct img,.acct .av{width:34px;height:34px;border-radius:50%;flex:none;background:var(--r);object-fit:cover}.acct input[type=checkbox]{width:18px;height:18px;flex:none;margin:0}
-.acct .nm{flex:1;min-width:0}.acct .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .nm .muted{display:block}
-.up{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--r)}.up:last-child{border-bottom:0}
-.bar{height:4px;background:var(--r);border-radius:2px;overflow:hidden;flex:1 1 100%}.bar i{display:block;height:100%;background:var(--a)}
-.pill.queued,.pill.uploading{background:#33290f;color:var(--w)}.pill.scheduled{background:#2a2550;color:#B9B0FF}.pill.published{background:#10283a;color:#6CC4FF}.pill.cancelled{background:var(--r);color:var(--m)}
+@media(max-width:430px){.brand b{display:none}}
+@media(max-width:640px){
+ .top{gap:8px;padding:8px 12px}.search{order:9;flex:1 1 100%;max-width:none}.macpill .lbl,.createbtn .lbl{display:none}.createbtn{padding:0 10px}.macpill{padding:0 14px}.brand b{font-size:18px}
+ h1{font-size:22px}.card{padding:16px}.toast{left:12px;right:12px;bottom:12px}
+}
 </style></head><body>
-<header><h1>Reels Studio</h1><div class="tabs" id="tabs"></div>
-<div class="hacts"><button onclick="openAccounts()" title="The channels reels can be uploaded to">👤<span class="lbl"> Accounts</span></button>
-<button class="acc" onclick="openNew()" title="New reel">+<span class="lbl"> New reel</span></button>
-<label class="btn" style="margin:0" title="Add music">♪<span class="lbl"> Add music</span><input type="file" id="up" accept="audio/*" style="display:none" onchange="upload(this)"></label>
-<input class="who" id="who" placeholder="your name"></div></header><div class="mac" id="mac"></div>
-<div class="app"><div class="list" id="list"><div class="load">Loading…</div></div><div class="detail" id="detail"><div class="empty">Pick a reel on the left.</div></div></div>
-<dialog id="dlg"><h3 style="margin-top:0">New reel</h3>
-<div class="form"><div><label>Kind</label><select id="nk" onchange="nkChange()"></select></div>
-<div id="npw"><label>Teacher</label><select id="np"></select></div>
-<div><label>Music</label><select id="nt"><option value="">Pick the best one for me</option></select></div>
-<p class="muted">The Mac plans it on the music (the teacher's best close-up lands on the drop), Claude writes the words, then it renders. It takes a few minutes once the Mac starts on it.</p>
-<div class="acts"><button class="pri" onclick="makeNew()">Make it</button><button onclick="dlg.close()">Cancel</button></div></div></dialog>
-<dialog id="acd" class="wide"><h3 style="margin-top:0">Accounts to upload to</h3>
-<div class="form"><div class="alist" id="alist"></div>
-<p class="muted">To connect a channel, sign in with the Google account that owns or manages it. If that account has several channels, Google asks which one: pick the fan page's. Do it once per channel.</p>
-<div class="acts"><button class="pri" onclick="connectYT()">+ Connect a YouTube channel</button><button onclick="acd.close()">Close</button></div></div></dialog>
-<dialog id="upd" class="wide"><h3 style="margin-top:0">Upload</h3><div class="form" id="upf"></div></dialog>
-<div class="toast" id="toast"></div>
+<header class="top">
+ <button class="ib" id="menuBtn" aria-label="Menu" aria-controls="side" onclick="toggleSide()"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+ <a class="brand" href="#/dashboard"><span class="mk">A</span><b>Reels Studio</b></a>
+ <label class="search"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+  <input id="q" type="search" aria-label="Search reels" placeholder="Search across your reels" oninput="onSearch(this.value)"></label>
+ <div class="tacts">
+  <button class="macpill" id="macpill" onclick="go('#/dashboard')" title="The render Mac"><span class="dot"></span><span class="lbl">Connecting…</span></button>
+  <div class="pop"><button class="createbtn" id="createBtn" aria-haspopup="menu" aria-expanded="false" onclick="toggleMenu('createMenu',this)">
+   <svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3"/><path d="M9 9.5v5M6.5 12h5"/></svg><span class="lbl">Create</span></button>
+   <div class="menu" id="createMenu" role="menu" hidden></div></div>
+  <button class="ib" id="themeBtn" onclick="toggleTheme()"></button>
+  <div class="pop"><button class="me" id="meBtn" aria-haspopup="dialog" aria-expanded="false" onclick="toggleMenu('nameMenu',this)"></button>
+   <div class="menu" id="nameMenu" hidden><div class="namebox"><label class="fld" style="gap:4px"><span class="lab">Your name (it goes in each reel's history)</span><input id="who" maxlength="40" placeholder="your name" autocomplete="name"></label></div></div></div>
+ </div>
+</header>
+<div class="notice" id="notice" role="status"></div>
+<div class="shell"><nav class="side" id="side" aria-label="Studio"></nav><main id="main"><div class="empty">Loading…</div></main></div>
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<input type="file" id="up" accept="audio/*" style="display:none" onchange="upload(this)">
+<audio id="aud" style="display:none"></audio>
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dhead"><h2 id="dlgT">New reel</h2><button class="ib" aria-label="Close" onclick="dlg.close()">ICON_X</button></div>
+ <div class="dbody"><label class="fld"><span class="lab">Kind</span><select id="nk" onchange="nkChange()"></select></label>
+ <label class="fld" id="npw"><span class="lab">Teacher</span><select id="np"></select></label>
+ <label class="fld"><span class="lab">Music</span><select id="nt"><option value="">Pick the best one for me</option></select></label>
+ <p class="muted small" style="margin:0">The Mac plans it on the music (the teacher's best close-up lands on the drop), Claude writes the words, then it renders. It takes a few minutes once the Mac starts on it.</p></div>
+ <div class="dfoot"><button class="btn text" onclick="dlg.close()">Cancel</button><button class="btn pri" onclick="makeNew()">Make it</button></div></dialog>
+<dialog id="upd" class="wide" aria-labelledby="updT"><div class="dhead"><h2 id="updT">Upload</h2><button class="ib" aria-label="Close" onclick="upd.close()">ICON_X</button></div><div id="upf"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 const C=window.CFG||{},H={apikey:C.key,Authorization:"Bearer "+C.key};
-const TABS=[["review","To review"],["changes","Changes asked"],["approved","Ready to upload"],["posted","Posted"],["making","Being made"],["rejected","Rejected"]];
+// ── icons (inline stroke SVG) ──
+const ICONS={dash:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+ content:'<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M10 8.5v5l4-2.5z"/><path d="M7 21h10"/>',avatar:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M6.5 19a6 6 0 0 1 11 0"/>',
+ upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',music:'<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+ channels:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+ back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',shots:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12M16 6v12"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',warn:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>',
+ bad:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14"/>',
+ download:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',person:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',people:'<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M10.5 20a5.5 5.5 0 0 1 11 0"/>',
+ filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+ script:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ queue:'<path d="M4 6h16M4 12h16M4 18h10"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+ moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ settings:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
+const ic=(n,s=22,cls="")=>`<svg class="ic ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||""}</svg>`;
+document.querySelectorAll("dialog .dhead .ib").forEach(b=>b.innerHTML=ic("x"));
+// ── state ──
+const GROUPS=[["review","To review","--st-review"],["changes","Changes asked","--st-changes"],["approved","Ready to upload","--st-ready"],["posted","Posted","--st-posted"],["making","Being made","--st-making"],["rejected","Rejected","--st-rejected"]];
+const GL=Object.fromEntries(GROUPS.map(g=>[g[0],g]));
 const MAKING=["planned","rendering","failed"],ACT={new:"new reel",render:"re-render",replan:"other shots",music:"new music",words:"rewrite the words",track:"add music"};
-let st={reels:[],counts:{},jobs:[],mac:null,accounts:[],uploads:[]},opts=null,tab="review",cur=null,reel=null,dirty=false,timer=null;
+const KTABS=[["all","All"],["fan_edit","Fan edits"],["mahol","Mahol"],["avatar","Avatar"]],KIND_ONE={fan_edit:"Fan edit",mahol:"Mahol reel",avatar:"Avatar reel"};
+const FORMATS={message:"Sir ka message",app:"App feature",toppers:"Toppers",trick:"Physics trick",news:"News",other:"Other"};
+const FALLBACK_AVATARS=[{id:"gaurav",name:"Gaurav Sir",subject:"Physics",face_min:0.9,photo:""}];
+let st={reels:[],counts:{},jobs:[],mac:null,accounts:[],uploads:[]},opts=null,cur=null,reel=null,dirty=false,timer=null,noExtra=false,started=false;
+let showAllReady=false,view={page:"dashboard",kind:"all",status:"all",q:""},lastList="#/content",navIds=[],afterLoad=null,actEvents=[],actEnd=false,upAt=false;
 const $=id=>document.getElementById(id),who=$("who");
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-who.value=store.get("who");who.oninput=()=>store.set("who",who.value);
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+who.value=store.get("who");who.oninput=()=>{store.set("who",who.value);drawMe();};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clean=t=>String(t||"").replace(/\s*#[\w]+/g,"").trim();
 const pub=p=>p?`${C.url}/storage/v1/object/public/reels/${p.split("/").map(encodeURIComponent).join("/")}`:null;
 const fileName=t=>(clean(t).replace(/[\\/:*?"<>|\n\r\t]+/g," ").trim().slice(0,80)||"reel")+".mp4";
 const hhmm=s=>{const d=new Date(s);return isNaN(d)?"":d.toLocaleString([], {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});};
-function toast(t,bad){const e=$("toast");e.textContent=t;e.style.display="block";e.style.color=bad?"var(--bad)":"";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",bad?6000:2500);}
+const day=s=>{const d=new Date(s);return isNaN(d)?"":d.toLocaleDateString([], {day:"numeric",month:"short"});};
+const when=s=>{const d=new Date(s);if(isNaN(d))return "";const t=d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});return d.toDateString()===new Date().toDateString()?"Today "+t:d.toLocaleDateString([], {day:"numeric",month:"short"})+" "+t;};
+function toast(t,bad){const e=$("toast");e.textContent=t;e.className="toast"+(bad?" bad":"");e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",bad?6000:2500);}
 async function rest(path,{method="GET",body,prefer,quiet}={}){const h={...H};if(body!==undefined)h["Content-Type"]="application/json";if(prefer)h.Prefer=prefer;
  let r;try{r=await fetch(C.url+"/rest/v1/"+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)});}
  catch(e){if(!quiet)toast("Can't reach the studio's server. Check the internet connection.",true);throw e;}
@@ -124,89 +253,370 @@ const logEvent=(id,event,note="")=>rest("events",{method:"POST",body:{reel_id:id
 const openJobs=()=>st.jobs.filter(j=>j.status==="queued"||j.status==="running");
 const jobFor=id=>openJobs().find(j=>j.reel_id===id);
 const macOn=()=>st.mac&&Date.now()-new Date(st.mac.seen_at)<120000;
-const inTab=(r,t)=>t==="making"?MAKING.includes(r.status):r.status===t;
+const grp=r=>MAKING.includes(r.status)?"making":r.status;
+const driveWait=r=>r.status==="failed"&&/^Waiting for Google Drive/i.test(r.error||"");
+const tname=r=>clean(r.title)||r.on_screen_text||r.id;
+const subOf=r=>[KIND_ONE[r.kind]||r.kind,r.subject,r.duration?Math.round(r.duration)+" s":""].filter(Boolean).join(" · ");
+const pendingNew=k=>openJobs().filter(j=>j.action==="new"&&!j.reel_id&&(k==="all"||j.args?.kind===k));
+const avatarsList=()=>(opts?.avatars&&opts.avatars.length?opts.avatars:FALLBACK_AVATARS);
+const initials=n=>String(n||"?").trim().charAt(0).toUpperCase()||"?";
+function stInfo(r){const g=GL[grp(r)]||["",r.status,"--st-posted"],j=jobFor(r.id);let note="",bad=false;
+ if(j)note=(j.status==="running"?"the Mac is on it: ":"waiting for the Mac: ")+(ACT[j.action]||j.action);
+ else if(driveWait(r))note="waiting for Google Drive";
+ else if(r.status==="failed"){note="failed";bad=true;}
+ else if(r.status==="rendering"||r.status==="planned")note=r.status;
+ else if(r.needs_render&&r.kind!=="avatar")note="needs a re-render";
+ return {label:g[1],color:`var(${g[2]})`,note,bad};}
+function checkOf(r){
+ if(r.kind==="avatar"){const cs=r.extra?.avatar?.checks||[],b=cs.find(c=>c.ok===false);if(b)return {ok:false,text:"Failed: "+(b.label||b.name)};
+  const f=cs.find(c=>c.name==="face");return {ok:true,text:f?"Face "+f.value:(cs.length?"Checks passed":"No checks sent"),none:!cs.length};}
+ if(r.needs_render)return {ok:false,text:"Needs a re-render"};
+ const s=r.track?.source||"";if(/released song/i.test(s))return {ok:false,text:"Released song"};if(/Epidemic/i.test(s))return {ok:false,text:"Epidemic track"};
+ return {ok:true,text:"No issues"};}
+const upsOf=id=>st.uploads.filter(u=>u.reel_id===id&&!["failed","cancelled"].includes(u.status));
+const upNames=id=>{const n=[...new Set(upsOf(id).map(u=>(acctById(u.account_id)||{}).name||"a removed channel"))];return n.length>2?n.length+" channels":n.join(", ");};
+// ── loading ──
+async function getReels(){const cols="id,kind,subject,status,title,on_screen_text,duration,updated_at,created_at,needs_render,track,media,error";
+ if(!noExtra){try{return await rest(`reels?select=${cols},extra&order=created_at.desc`,{quiet:true});}catch(e){if(!/extra/i.test(e.message))throw e;noExtra=true;}}
+ return await rest(`reels?select=${cols}&order=created_at.desc`,{quiet:true});}
 async function refresh(){clearTimeout(timer);
- try{const [rs,js,mt,ac,up]=await Promise.all([
-  rest("reels?select=id,kind,subject,status,title,on_screen_text,duration,updated_at,created_at,needs_render,track,media&order=created_at.desc",{quiet:true}),
+ try{const [rs,js,mt,ac,up]=await Promise.all([getReels(),
   rest("jobs?select=id,reel_id,action,args,status,error,who,created_at,finished_at&order=id.desc&limit=40",{quiet:true}),
   rest("meta?key=eq.worker&select=value",{quiet:true}),
   rest("accounts?select=id,platform,name,handle,picture,status,error&order=platform.asc,name.asc",{quiet:true}).catch(()=>[]),
   rest("uploads?select=id,reel_id,account_id,platform,status,progress,url,error,privacy,publish_at,started_at,created_at&order=id.desc&limit=300",{quiet:true}).catch(()=>[])]);
   st.reels=rs;st.jobs=js;st.mac=(mt[0]||{}).value||null;st.accounts=ac;st.uploads=up;st.counts={};rs.forEach(r=>st.counts[r.status]=(st.counts[r.status]||0)+1);st.err="";
  }catch(e){st.err="Can't reach the studio's server right now; retrying…";}
- drawTabs();drawList();drawMac();drawUploads();if($("acd").open)drawAccounts();
- if(cur&&!dirty){const s=st.reels.find(r=>r.id===cur);if(s&&reel&&(s.status!==reel.status||s.updated_at!==reel.updated_at||!!jobFor(cur)!==!!reel._job))load(cur,true);}
+ drawMac();if(started){drawSide();
+  if(view.page==="reel"){drawUploads();if(cur&&!dirty){const s=st.reels.find(r=>r.id===cur);if(s&&reel&&(s.status!==reel.status||s.updated_at!==reel.updated_at||!!jobFor(cur)!==!!reel._job))load(cur,true);}}
+  else if(!["activity"].includes(view.page)&&!document.activeElement?.closest?.("main input,main textarea,main select"))drawPage(true);}
  timer=setTimeout(refresh,(openJobs().length||upBusy()||st.reels.some(r=>MAKING.includes(r.status)&&r.status!=="failed"))?4000:15000);}
-function drawMac(){const m=st.mac,q=openJobs(),run=q.find(j=>j.status==="running"),wait=q.filter(j=>j.status==="queued");
+async function loadOpts(){const rows=await rest("meta?key=in.(tracks,people,kinds,pages,avatars)&select=key,value");opts={tracks:[],people:[],kinds:{},pages:[],avatars:[]};rows.forEach(x=>opts[x.key]=x.value);}
+// ── chrome: theme, Mac, menus, side ──
+function applyTheme(){const t=document.documentElement.dataset.theme==="dark"?"dark":"light";const b=$("themeBtn");
+ b.innerHTML=ic(t==="dark"?"sun":"moon");b.setAttribute("aria-label",t==="dark"?"Switch to light mode":"Switch to dark mode");b.title=b.getAttribute("aria-label");}
+function toggleTheme(){const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;store.set("theme",t);applyTheme();}
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",e=>{if(!store.get("theme")){document.documentElement.dataset.theme=e.matches?"dark":"light";applyTheme();}});}catch(e){}
+function drawMe(){const n=me(),b=$("meBtn");b.innerHTML=n?esc(initials(n)):ic("person",20);b.setAttribute("aria-label",n?"Your name: "+n:"Add your name");b.title=b.getAttribute("aria-label");}
+function drawMac(){const m=st.mac,q=openJobs(),run=q.find(j=>j.status==="running"),wait=q.filter(j=>j.status==="queued"),p=$("macpill");
  const fail=st.jobs.find(j=>j.status==="failed"&&Date.now()-new Date(j.finished_at)<30*60000);
- let h=st.err?`<span class="err">${esc(st.err)}</span>`:macOn()
-  ?`<span class="on"><span class="dot"></span><b>The Mac is on</b> · ${m.busy?"working on "+esc(m.busy):"idle"}</span>`
-  :`<span class="off"><span class="dot"></span><b>The Mac is off</b>${m?` (last seen ${esc(hhmm(m.seen_at))})`:""} · reviewing, editing and passing work; new videos start when it's back</span>`;
- if(wait.length)h+=`<span>${wait.length} waiting: ${wait.slice(0,4).map(j=>esc(ACT[j.action]||j.action)+(j.reel_id?" · "+esc(j.reel_id):j.args?.person?" · "+esc(j.args.person):"")).join(", ")}${wait.length>4?"…":""}</span>`;
- if(m&&m.note)h+=`<span class="warn">${esc(m.note)}</span>`;
- if(fail)h+=`<span class="err">Last problem (${esc(ACT[fail.action]||fail.action)}${fail.reel_id?" · "+esc(fail.reel_id):""}): ${esc(fail.error.slice(0,220))}</span>`;
- $("mac").innerHTML=h;}
-function drawTabs(){$("tabs").innerHTML=TABS.map(([k,l])=>{let n=k==="making"?MAKING.reduce((a,s)=>a+(st.counts[s]||0),0)+openJobs().filter(j=>j.action==="new"&&!j.reel_id).length:(st.counts[k]||0);
- return `<button class="${k===tab?"on":""}" onclick="setTab('${k}')">${l}<span class="n">${n}</span></button>`}).join("");}
-function setTab(k){tab=k;drawTabs();drawList();}
-function drawList(){const rs=st.reels.filter(r=>inTab(r,tab));
- const pend=tab==="making"?openJobs().filter(j=>j.action==="new"&&!j.reel_id).map(j=>`<div class="item pending"><div class="ph"></div><div><div class="t">New ${esc(opts?.kinds?.[j.args?.kind]||j.args?.kind||"reel")}${j.args?.person?" · "+esc(j.args.person):""}</div>
-  <div class="s"><span class="pill planned">${j.status==="running"?"making":"waiting"}</span></div><div class="s">${macOn()?"the Mac is on it":"starts when the Mac is on"}</div></div></div>`).join(""):"";
- $("list").innerHTML=pend+rs.map(r=>{const th=pub(r.media?.thumb);return `<button class="item ${r.id===cur?"cur":""}" onclick="load('${r.id}')">${th?`<img src="${th}" loading="lazy" alt="">`:`<div class="ph"></div>`}
- <div><div class="t">${esc(clean(r.title)||r.on_screen_text||r.id)}</div><div class="s"><span class="pill ${r.status}">${esc(r.status==="approved"?"ready":r.status)}</span> ${r.duration?r.duration.toFixed(0)+" s":""}</div>
- <div class="s">${esc(r.subject||"Mahol montage")}${r.track?.name?" · ♪ "+esc(r.track.name):""}</div>${jobFor(r.id)?`<div class="s warn">waiting for the Mac: ${esc(ACT[jobFor(r.id).action])}</div>`:r.needs_render?`<div class="s warn">needs a re-render</div>`:""}</div></button>`}).join("")||(pend?"":`<div class="empty">Nothing here.</div>`);}
-async function load(id,quiet){cur=id;const [rows,evs]=await Promise.all([rest(`reels?id=eq.${encodeURIComponent(id)}&select=*`),rest(`events?reel_id=eq.${encodeURIComponent(id)}&select=at,who,event,note&order=at.asc`)]);
- if(!rows.length){reel=null;$("detail").innerHTML=`<div class="empty">That reel is gone.</div>`;return;}
- reel={...rows[0],history:evs,_job:jobFor(id)};dirty=false;drawList();drawDetail(quiet);}
-function chipsHTML(dis){return (reel.hashtags||[]).map((t,i)=>`<span class="chip">#${esc(t)}${dis?"":`<button title="remove" onclick="rmTag(${i})">×</button>`}</span>`).join("")+(dis?"":`<input id="tagin" placeholder="add a hashtag, Enter" onkeydown="tagKey(event)">`);}
-function drawDetail(){const r=reel,D=$("detail");if(!r){D.innerHTML="";return;}
+ const on=macOn(),col=st.err?"var(--st-rejected)":on?"var(--st-ready)":"var(--st-changes)";
+ const txt=st.err?"Offline":on?"Mac on · "+(m.busy?"working":"idle"):"Mac off";
+ p.innerHTML=`<span class="dot" style="background:${col}"></span><span class="lbl">${esc(txt)}</span>`;
+ p.title=st.err||(on?"The render Mac is on"+(m.busy?": "+m.busy:""):`The render Mac is off${m?" (last seen "+hhmm(m.seen_at)+")":""}. Reviewing, editing and passing still work; new videos start when it's back.`);
+ p.setAttribute("aria-label",p.title);
+ let n="";if(st.err)n+=`<span class="bad">${esc(st.err)}</span>`;
+ if(m&&m.note)n+=`<span>${esc(m.note)}</span>`;
+ if(fail)n+=`<span class="bad">Last problem (${esc(ACT[fail.action]||fail.action)}${fail.reel_id?" · "+esc(fail.reel_id):""}): ${esc((fail.error||"").slice(0,220))}</span>`;
+ $("notice").innerHTML=n;}
+function toggleMenu(id,btn){const m=$(id),open=m.hidden;closeMenus();if(open){m.hidden=false;btn.setAttribute("aria-expanded","true");if(id==="nameMenu")setTimeout(()=>who.focus(),0);else m.querySelector("button")?.focus();}}
+function closeMenus(){["createMenu","nameMenu"].forEach(id=>{$(id).hidden=true;});$("createBtn").setAttribute("aria-expanded","false");$("meBtn").setAttribute("aria-expanded","false");}
+document.addEventListener("click",e=>{if(!e.target.closest(".pop"))closeMenus();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenus();closeDrawer();}});
+$("createMenu").innerHTML=[["avatar","Avatar reel","Made by the team's Claude Code with the avatar kit","createAvatar()",true],["person","Fan edit","One teacher, cut to the music's drop","openNew('fan_edit')"],
+ ["people","Mahol reel","The event's atmosphere, crowd and stage","openNew('mahol')"],["music","Add music","An MP3 the team owns, for the edits","pickMusic()"]].map(([i,t,s,f,n])=>
+ `<button role="menuitem" onclick="closeMenus();${f}">${ic(i,22)}<span class="mt"><b>${t}${n?` <span class="new" style="margin-left:6px">NEW</span>`:""}</b><span>${s}</span></span></button>`).join("");
+const isPhone=()=>matchMedia("(max-width:900px)").matches;
+function toggleSide(){if(isPhone())document.body.classList.toggle("drawer");else $("side").classList.toggle("mini");}
+function closeDrawer(){document.body.classList.remove("drawer");}
+function go(h){if(location.hash===h)onRoute();else location.hash=h;}
+function navItem(href,icon,label,on,aside=""){return `<a class="nav${on?" on":""}" href="${href}"${on?' aria-current="page"':""}>${ic(icon)}<span class="lbl">${label}</span>${aside}</a>`;}
+function drawSide(){const s=$("side");
+ if(view.page==="reel"&&reel){const r=reel,th=pub(r.media?.thumb),av=r.kind==="avatar";
+  const it=(id,icon,label)=>`<button class="nav" onclick="toSec('${id}')">${ic(icon)}<span class="lbl">${label}</span></button>`;
+  s.setAttribute("aria-label","This reel");
+  s.innerHTML=`<a class="nav" href="${esc(lastList)}">${ic("back")}<span class="lbl">Reels</span></a>
+  <div class="reelhead">${th?`<img src="${th}" alt="">`:`<span class="th"></span>`}<span class="stack" style="gap:4px"><span class="muted small">Your reel</span><b style="font-weight:500">${esc(tname(r))}</b></span></div>
+  <button class="nav on" onclick="toSec('top')">${ic("edit")}<span class="lbl">Details</span></button>
+  ${av?it("sec-avatar","avatar","Avatar and checks"):it("sec-music","music","Music")+it("sec-shots","shots","Shots")}
+  ${it("ups","upload","Uploads")}${it("sec-history","clock","History")}`;return;}
+ s.setAttribute("aria-label","Studio");
+ const rv=st.counts.review||0,p=view.page;
+ s.innerHTML=`<div class="chan"><span class="big" aria-hidden="true">A</span><b>Arivihan fan pages</b><span class="xs muted">${st.accounts.filter(a=>a.status==="connected").length} YouTube channel${st.accounts.filter(a=>a.status==="connected").length===1?"":"s"} connected</span></div>
+ ${navItem("#/dashboard","dash","Dashboard",p==="dashboard")}
+ ${navItem("#/content","content","Content",p==="content",rv?`<span class="aside">${rv} to review</span>`:"")}
+ ${navItem("#/avatars","avatar","Avatar studio",p==="avatars",`<span class="new">NEW</span>`)}
+ ${navItem("#/uploads","upload","Uploads",p==="uploads"&&view.focus!=="channels")}
+ ${navItem("#/music","music","Audio library",p==="music")}
+ ${navItem("#/channels","channels","Channels",p==="uploads"&&view.focus==="channels")}
+ ${navItem("#/activity","activity","Activity",p==="activity")}
+ <div class="grow"></div>
+ <button class="nav" onclick="toggleMenu('nameMenu',$('meBtn'))">${ic("settings")}<span class="lbl">Your name</span><span class="aside">${esc(me()||"not set")}</span></button>`;}
+function toSec(id){closeDrawer();if(id==="top"){window.scrollTo({top:0,behavior:"smooth"});return;}const e=$(id);if(e)e.scrollIntoView({behavior:"smooth",block:"start"});}
+// ── routing ──
+function parseHash(){let h=location.hash||"";
+ if(h==="#accounts"){history.replaceState(null,"",location.pathname+"#/channels");h="#/channels";}
+ h=h.replace(/^#\/?/,"");const [path,qs]=h.split("?"),parts=path.split("/"),q=new URLSearchParams(qs||""),page=parts[0]||"dashboard";
+ if(page==="reel")return {page:"reel",id:decodeURIComponent(parts[1]||"")};
+ if(page==="content")return {page:"content",kind:q.get("kind")||"all",status:q.get("status")||"all"};
+ if(page==="channels")return {page:"uploads",focus:"channels"};
+ if(["dashboard","avatars","uploads","music","activity"].includes(page))return {page};
+ return {page:"dashboard"};}
+async function onRoute(){const r=parseHash();closeDrawer();closeMenus();
+ if(reel&&dirty&&r.id!==cur){try{await flush();}catch(e){}}
+ if(r.page==="reel"){view.page="reel";view.focus=null;if(r.id!==cur||!reel){reel=null;await load(r.id);}else drawDetail();drawSide();return;}
+ cur=null;reel=null;dirty=false;view.page=r.page;view.focus=r.focus||null;
+ if(r.page==="content"){view.kind=r.kind;view.status=r.status;lastList=location.hash||"#/content";}
+ if(r.page==="activity"){actEvents=[];actEnd=false;}
+ drawSide();await drawPage();
+ if(view.focus==="channels")setTimeout(()=>$("channels")?.scrollIntoView({block:"start"}),30);else window.scrollTo(0,0);}
+window.addEventListener("hashchange",onRoute);
+function onSearch(v){view.q=v.trim();if(view.q&&!["content","avatars"].includes(view.page)){go("#/content");return;}if(["content","avatars"].includes(view.page))drawPage(true);}
+async function drawPage(soft){const p=view.page;
+ if(p==="dashboard")return renderDashboard(soft);if(p==="content")return renderContent();if(p==="avatars")return renderAvatars();
+ if(p==="uploads")return renderUploads();if(p==="music")return renderMusic();if(p==="activity")return renderActivity();}
+const main=$("main");
+// ── shared bits ──
+function rowHTML(r){const s=stInfo(r),c=checkOf(r),th=pub(r.media?.thumb),ups=upNames(r.id);
+ return `<a class="trow" href="#/reel/${encodeURIComponent(r.id)}">
+ <span class="cell-reel">${th?`<img class="th" src="${th}" loading="lazy" alt="">`:`<span class="th"></span>`}<span class="tt"><b>${esc(tname(r))}</b><span class="muted">${esc(subOf(r))}</span></span></span>
+ <span class="stat"><span class="dot" style="background:${s.color}"></span><span><span>${esc(s.label)}</span>${s.note?`<span class="xs ${s.bad?"badtxt":"muted"}" style="display:block">${esc(s.note)}</span>`:""}</span></span>
+ <span class="chk" title="${esc(r.track?.source||"")}">${c.none?"":ic(c.ok?"ok":"warn",18,c.ok?"okc":"warnc")}<span>${esc(c.text)}</span></span>
+ <span class="muted ell">${esc(r.track?.name||"—")}</span><span class="ell">${esc(ups||"—")}</span><span class="muted">${esc(day(r.updated_at))}</span></a>`;}
+function pendingRowHTML(j){return `<div class="trow pending"><span class="cell-reel"><span class="th"></span><span class="tt"><b>New ${esc((opts?.kinds?.[j.args?.kind]||j.args?.kind||"reel"))}${j.args?.person?" · "+esc(j.args.person):""}</b><span class="muted">${macOn()?"the Mac is on it":"starts when the Mac is on"}</span></span></span>
+ <span class="stat"><span class="dot" style="background:var(--st-making)"></span><span>Being made<span class="xs muted" style="display:block">${j.status==="running"?"making":"waiting"}</span></span></span><span></span><span></span><span></span><span class="muted">${esc(day(j.created_at))}</span></div>`;}
+const tableHead=`<div class="trow head"><span>Reel</span><span>Status</span><span>Checks</span><span>Music</span><span>Uploads</span><span>Date</span></div>`;
+const matchQ=r=>!view.q||(tname(r)+" "+r.id+" "+(r.subject||"")+" "+(r.title||"")).toLowerCase().includes(view.q.toLowerCase());
+// ── dashboard ──
+let dashEvents=[];
+async function renderDashboard(soft){
+ const review=st.reels.filter(r=>r.status==="review"),ready=st.counts.approved||0;
+ const lu=st.uploads.find(u=>u.status==="published"||u.status==="scheduled"),lr=lu&&st.reels.find(r=>r.id===lu.reel_id),la=lu&&acctById(lu.account_id);
+ const m=st.mac,on=macOn(),dw=st.reels.filter(driveWait),run=openJobs().find(j=>j.status==="running"),wait=openJobs().filter(j=>j.status==="queued");
+ const fail=st.jobs.find(j=>j.status==="failed"&&Date.now()-new Date(j.finished_at)<30*60000);
+ const av=avatarsList()[0],avReels=st.reels.filter(r=>r.kind==="avatar");
+ const macRow=(icon,cls,t,s)=>`<div style="display:flex;gap:12px">${ic(icon,20,cls)}<span><b style="font-weight:500">${t}</b>${s?`<br><span class="muted">${s}</span>`:""}</span></div>`;
+ main.innerHTML=`<div class="phead"><h1>Studio dashboard</h1>${ready?`<a class="btn pri" href="#/content?status=approved">${ready} reel${ready===1?"":"s"} ready to upload</a>`:""}</div>
+ <div class="grid">
+ <section class="card"><div class="chead"><h2>Needs your review</h2><span class="cnt">${review.length}</span></div>
+  ${review.length?`<div class="stack">${review.slice(0,3).map(r=>{const th=pub(r.media?.thumb);return `<a class="mini-row" href="#/reel/${encodeURIComponent(r.id)}">${th?`<img class="th" src="${th}" alt="" loading="lazy">`:`<span class="th"></span>`}<span class="tt"><b class="ell">${esc(tname(r))}</b><span class="xs muted">${esc(subOf(r))}</span></span></a>`}).join("")}</div>
+  ${review.length>3?`<p class="small muted" style="margin:14px 0 0">and ${review.length-3} more</p>`:""}<p style="margin:16px 0 0"><a class="lnk" href="#/content?status=review">Go to review</a></p>`
+  :`<p class="muted" style="margin:0">Nothing is waiting for review.</p>`}</section>
+ <section class="card"><h2>Latest upload</h2>${lu?`<div style="display:flex;gap:16px">${lr&&pub(lr.media?.thumb)?`<img src="${pub(lr.media.thumb)}" alt="" style="width:108px;height:192px;object-fit:cover;border-radius:8px;flex:none">`:""}
+  <div class="stack" style="gap:8px;min-width:0"><b style="font-weight:500">${esc(lr?tname(lr):lu.reel_id)}</b>
+  <span class="row small" style="gap:8px">${la?.picture?`<img class="av" style="width:22px;height:22px" src="${esc(la.picture)}" alt="" referrerpolicy="no-referrer">`:`<span class="av" style="width:22px;height:22px;font-size:11px">${esc(initials(la?.name))}</span>`}${esc(la?.name||"a removed channel")}</span>
+  <span class="row small" style="gap:6px">${ic("eye",18,"okc")}${lu.status==="scheduled"?"Goes public "+esc(when(lu.publish_at)):esc((lu.privacy||"public").replace(/^./,c=>c.toUpperCase()))+" · "+esc(when(lu.created_at))}</span>
+  <span class="small muted">${esc(lr?subOf(lr):"")}</span>${lu.url?`<a class="lnk" href="${esc(lu.url)}" target="_blank" rel="noopener">Open on YouTube</a>`:""}</div></div>`
+  :`<p class="muted" style="margin:0">Nothing uploaded yet. Pass a reel, then press Upload on it.</p>`}</section>
+ <section class="card"><h2>Render Mac</h2><div class="row" style="margin-bottom:16px"><span class="dot" style="width:10px;height:10px;background:${on?"var(--st-ready)":"var(--st-changes)"}"></span>
+  <b style="font-weight:500">${on?"On · "+(m.busy?"working":"idle"):"Off"}</b><span class="small muted">${m?(on?"seen just now":"last seen "+esc(hhmm(m.seen_at))):"never seen"}</span></div>
+  <div class="stack small" style="gap:14px">${run?macRow("refresh","",`Working: ${esc(ACT[run.action]||run.action)}${run.reel_id?" · "+esc(run.reel_id):""}`,m?.busy?esc(m.busy):""):""}
+  ${dw.length?macRow("clock","warnc",`${dw.length} fan edit${dw.length===1?"":"s"} wait for Google Drive.`,"Drive's daily download limit on their footage was reached. The Mac retries by itself when it lifts."):""}
+  ${fail?macRow("bad","badc",`Last problem: ${esc(ACT[fail.action]||fail.action)}`,esc((fail.error||"").slice(0,160))):""}
+  ${wait.length?macRow("queue","",`${wait.length} job${wait.length===1?"":"s"} waiting`,esc(wait.slice(0,3).map(j=>(ACT[j.action]||j.action)+(j.reel_id?" · "+j.reel_id:"")).join(", "))):macRow("queue","",run?"Nothing else waiting":"Queue is empty",on?"New jobs start as soon as they're asked for.":"Jobs wait until the Mac is back on.")}
+  ${m?.disk_gb!=null?macRow("info","",`${Number(m.disk_gb).toFixed(1)} GB free on the Mac`,""):""}</div></section>
+ <section class="card"><div class="row" style="margin-bottom:16px"><h2>Avatar studio</h2><span class="new" style="margin-left:0">NEW</span></div>
+  <div class="row" style="flex-wrap:nowrap;gap:14px;margin-bottom:16px">${av.photo?`<img src="${pub(av.photo)}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none">`:`<span class="av" style="width:56px;height:56px;font-size:22px">${esc(initials(av.name))}</span>`}
+  <span class="stack" style="gap:0"><b style="font-weight:500">${esc(av.name)}${av.subject?" · "+esc(av.subject):""}</b><span class="small muted">HeyGen avatar · face check passes at ${Number(av.face_min||0.9).toFixed(2)}</span></span></div>
+  <p class="small muted" style="margin:0 0 16px">${avReels.length?`${avReels.length} avatar reel${avReels.length===1?"":"s"}: ${GROUPS.map(g=>[g[1],avReels.filter(r=>grp(r)===g[0]).length]).filter(x=>x[1]).map(x=>x[1]+" "+x[0].toLowerCase()).join(", ")}.`:"No avatar reels yet. The team's Claude Code makes them with the avatar kit, and they arrive here in To review."}</p>
+  <a class="btn pri" href="#/avatars">Open avatar studio</a></section>
+ <section class="card"><h2 style="margin-bottom:12px">Reels by status</h2><div>${GROUPS.map(([k,l,c])=>{const n=k==="making"?MAKING.reduce((a,s)=>a+(st.counts[s]||0),0)+pendingNew("all").length:(st.counts[k]||0);
+  return `<a class="srow" href="#/content?status=${k}"><span class="dot" style="background:var(${c})"></span><span>${l}</span><b>${n}</b></a>`}).join("")}</div></section>
+ <section class="card"><h2>Recent activity</h2><div class="feed" id="dashFeed">${feedHTML(dashEvents.slice(0,5))||`<span class="muted">Loading…</span>`}</div><p style="margin:16px 0 0"><a class="lnk" href="#/activity">See all activity</a></p></section>
+ </div>`;
+ try{dashEvents=await rest("events?select=id,reel_id,at,who,event,note,source&order=id.desc&limit=30",{quiet:true})||[];}catch(e){}
+ if(view.page==="dashboard"&&$("dashFeed"))$("dashFeed").innerHTML=feedHTML(dashEvents.slice(0,5))||`<span class="muted">Nothing yet.</span>`;}
+function feedHTML(evs,full){return evs.map(e=>{const r=st.reels.find(x=>x.id===e.reel_id);
+ return `<div class="fi"><span>${esc(when(e.at))}</span><span><a href="#/reel/${encodeURIComponent(e.reel_id)}" style="color:var(--text);font-weight:500;text-decoration:none">${esc(r?tname(r):e.reel_id)}</a> · ${esc(e.event)}${e.note?` <span class="muted">— ${esc(e.note)}</span>`:""}${full?`<span class="xs muted" style="display:block">${esc(e.who||(e.source==="mac"?"the Mac":"someone"))}${e.source==="mac"?"":" · on the page"}</span>`:""}</span></div>`}).join("");}
+// ── content ──
+function renderContent(){const base=st.reels.filter(matchQ),inKind=base.filter(r=>view.kind==="all"||r.kind===view.kind);
+ const cnt=g=>g==="all"?inKind.length+pendingNew(view.kind).length:inKind.filter(r=>grp(r)===g).length+(g==="making"?pendingNew(view.kind).length:0);
+ const rows=inKind.filter(r=>view.status==="all"||grp(r)===view.status),pend=(view.status==="all"||view.status==="making")&&!view.q?pendingNew(view.kind):[];
+ navIds=rows.map(r=>r.id);const h=(k,s)=>`#/content?kind=${k}&status=${s}`;
+ main.innerHTML=`<div class="phead" style="margin-bottom:8px"><h1>Reels</h1>${view.q?`<span class="small muted">Matching “${esc(view.q)}” · <button class="lnk" onclick="$('q').value='';onSearch('')">Clear</button></span>`:""}</div>
+ <nav class="tabs" aria-label="Reel type">${KTABS.map(([k,l])=>`<a class="tab${view.kind===k?" on":""}" href="${h(k,view.status)}"${view.kind===k?' aria-current="page"':""}>${l} ${base.filter(r=>k==="all"||r.kind===k).length}</a>`).join("")}</nav>
+ <div class="filters" role="group" aria-label="Status">${ic("filter",22,"muted")}<a class="fchip${view.status==="all"?" on":""}" href="${h(view.kind,"all")}">All statuses</a>
+ ${GROUPS.map(([k,l,c])=>`<a class="fchip${view.status===k?" on":""}" href="${h(view.kind,k)}"${view.status===k?' aria-current="true"':""}><span class="dot" style="background:var(${c})"></span>${l} ${cnt(k)}</a>`).join("")}</div>
+ <div class="tbl">${tableHead}${pend.map(pendingRowHTML).join("")}${rows.map(rowHTML).join("")}
+ ${rows.length||pend.length?"":`<div class="empty">${view.kind==="avatar"?"No avatar reels here yet. The team's Claude Code makes them with the avatar kit; they arrive in To review.":"No reels here."}</div>`}</div>`;}
+// ── avatar studio ──
+function renderAvatars(){const avs=avatarsList(),rs=st.reels.filter(r=>r.kind==="avatar").filter(matchQ);navIds=rs.map(r=>r.id);
+ const groups=GROUPS.filter(g=>g[0]!=="making").concat([GROUPS.find(g=>g[0]==="making")]);
+ main.innerHTML=`<div class="phead"><div><h1>Avatar studio</h1><p class="muted">Reels where a teacher's HeyGen avatar speaks a script the team writes. The team's own Claude Code makes them with the avatar kit (the <b style="font-weight:500">avatar/</b> folder of the repo); each one arrives here in To review.</p></div></div>
+ <section class="stack" style="margin-bottom:28px"><h2>Avatars</h2><div class="grid" style="gap:16px">${avs.map(a=>`<div class="avc">${a.photo?`<img class="face" src="${pub(a.photo)}" alt="">`:`<span class="face">${esc(initials(a.name))}</span>`}
+  <div class="stack" style="gap:6px"><b style="font-size:16px;font-weight:500">${esc(a.name)} <span class="small muted" style="font-weight:400">${esc(a.subject||"")}</span></b>
+  <span class="row small" style="gap:6px;flex-wrap:nowrap">${ic("ok",16,"okc")}HeyGen avatar ready</span><span class="row small" style="gap:6px;flex-wrap:nowrap">${ic("ok",16,"okc")}Face check passes at ${Number(a.face_min||0.9).toFixed(2)}</span>
+  <span class="xs muted">${rs.filter(r=>(r.extra?.avatar?.teacher||"")===a.id||r.subject===a.name).length} reels</span></div></div>`).join("")}
+  <div class="avc dash"><b style="color:var(--text);font-weight:500" class="row">${ic("plus",20)}Add a teacher's avatar</b><span class="small">Make the avatar in HeyGen, then add a green-screen video of the teacher to the avatar kit so their face check can be set up.</span></div></div></section>
+ <section class="card" style="margin-bottom:28px"><h2>How avatar reels are made</h2><div class="steps">
+  <div class="step"><span class="n">1</span><span><b>The team writes the script</b>Plain Hinglish, the way the teacher speaks, 20 to 45 s.</span></div>
+  <div class="step"><span class="n">2</span><span><b>Makes the take in HeyGen</b>The teacher's avatar on a plain green background, 1080 × 1920.</span></div>
+  <div class="step"><span class="n">3</span><span><b>Their Claude Code runs the avatar kit</b>It checks the face (0.90 or better), the green screen and the words, then edits it in the promo look.</span></div>
+  <div class="step"><span class="n">4</span><span><b>It arrives here in To review</b>Then pass, then upload, like every reel.</span></div></div></section>
+ <section class="stack"><h2>Avatar reels</h2>${rs.length?groups.map(([k,l,c])=>{const g=rs.filter(r=>grp(r)===k);return g.length?`<div><h3 class="row" style="margin:12px 0 4px"><span class="dot" style="background:var(${c})"></span>${l} <span class="muted" style="font-weight:400">${g.length}</span></h3><div class="tbl">${tableHead}${g.map(rowHTML).join("")}</div></div>`:""}).join("")
+  :`<div class="card empty">No avatar reels yet.</div>`}</section>`;}
+function createAvatar(){go("#/avatars");}
+// ── uploads + channels ──
+const PL={youtube:"YouTube",instagram:"Instagram"},UPS={queued:"waiting",uploading:"uploading",scheduled:"scheduled",published:"live",failed:"failed",cancelled:"cancelled"};
+const UPC={queued:"--st-changes",uploading:"--st-changes",scheduled:"--st-making",published:"--st-ready",failed:"--st-rejected",cancelled:"--st-posted"};
+const acctById=id=>st.accounts.find(a=>a.id===id),upBusy=()=>st.uploads.some(u=>u.status==="queued"||u.status==="uploading");
+const avatar=a=>a.picture?`<img class="av" src="${esc(a.picture)}" alt="" referrerpolicy="no-referrer">`:`<span class="av">${esc(initials(a.name))}</span>`;
+async function fn(body){let r;try{r=await fetch(C.url+"/functions/v1/uploads",{method:"POST",headers:{apikey:C.key,"Content-Type":"application/json"},body:JSON.stringify({...body,who:me()})});}
+ catch(e){toast("Can't reach the upload service. Check the internet connection.",true);throw e;}
+ const j=await r.json().catch(()=>({}));if(!r.ok){const m=j.error||j.message||("error "+r.status);toast(m,true);throw new Error(m);}return j;}
+function upLine(u,withReel){const a=acctById(u.account_id)||{name:"(an account that was removed)"},moving=u.status==="uploading"||(u.status==="queued"&&u.progress>0),r=withReel&&st.reels.find(x=>x.id===u.reel_id);
+ return `<div class="lrow">${withReel?(r&&pub(r.media?.thumb)?`<img src="${pub(r.media.thumb)}" alt="" style="width:36px;height:64px;object-fit:cover;border-radius:4px;flex:none">`:`<span class="th" style="width:36px;height:64px"></span>`):""}
+ <span class="grow">${withReel?`<a href="#/reel/${encodeURIComponent(u.reel_id)}" style="color:var(--text);font-weight:500;text-decoration:none" class="ell">${esc(r?tname(r):u.reel_id)}</a>`:""}
+ <span class="${withReel?"small muted":""}">${withReel?"":"<b>"}${esc(a.name)}${withReel?"":"</b>"} · ${PL[u.platform]||esc(u.platform)}${u.publish_at?" · goes public "+esc(when(u.publish_at)):u.privacy&&u.privacy!=="public"?" · "+esc(u.privacy):""}${withReel?" · "+esc(when(u.created_at)):""}</span></span>
+ <span class="upill"><span class="dot" style="background:var(${UPC[u.status]||"--st-posted"})"></span>${UPS[u.status]||esc(u.status)}${moving?" "+Math.round((u.progress||0)*100)+"%":""}</span>
+ ${u.url?`<a class="lnk" href="${esc(u.url)}" target="_blank" rel="noopener">Open</a>`:""}
+ ${u.status==="failed"?`<button class="btn sm" onclick="upAct('retry',${u.id})">Retry</button>`:""}${u.status==="queued"&&!u.started_at?`<button class="btn sm text" onclick="upAct('cancel',${u.id})">Cancel</button>`:""}
+ ${moving?`<div class="bar"><i style="width:${Math.round((u.progress||0)*100)}%"></i></div>`:""}
+ ${u.error&&u.status!=="published"&&u.status!=="scheduled"?`<div class="xs ${u.status==="failed"?"badtxt":"muted"}" style="flex:1 1 100%">${esc(u.error)}</div>`:""}</div>`;}
+function drawUploads(){const e=$("ups");if(!e||!reel)return;const us=st.uploads.filter(u=>u.reel_id===reel.id);
+ e.innerHTML=`<section class="card flush"><h2>Uploads</h2>${us.length?`<div class="list" style="margin-top:8px">${us.map(u=>upLine(u,false)).join("")}</div>`:`<p class="small muted" style="margin:8px 24px 20px">Not uploaded yet.</p>`}</section>`;}
+async function upAct(action,id){try{await fn({action,id});}catch(e){return;}toast(action==="retry"?"Back in the queue":"Cancelled");refresh();}
+function renderUploads(){const ready=st.reels.filter(r=>r.status==="approved");
+ main.innerHTML=`<div class="phead"><h1>Uploads</h1></div>
+ <section class="card flush" style="margin-bottom:24px"><h2>Ready to upload <span class="muted" style="font-weight:400">${ready.length}</span></h2>${ready.length?`<div class="list" style="margin-top:8px">${ready.slice(0,showAllReady?ready.length:5).map(r=>{const th=pub(r.media?.thumb),on=upNames(r.id);
+  return `<div class="lrow">${th?`<img src="${th}" alt="" style="width:36px;height:64px;object-fit:cover;border-radius:4px;flex:none">`:`<span class="th" style="width:36px;height:64px"></span>`}
+  <span class="grow"><a href="#/reel/${encodeURIComponent(r.id)}" class="ell" style="color:var(--text);font-weight:500;text-decoration:none">${esc(tname(r))}</a><span class="small muted">${esc(subOf(r))}${on?" · on "+esc(on):""}</span></span>
+  <button class="btn sm pri" onclick="uploadReel('${esc(r.id)}')" ${r.media?.video?"":"disabled"}>${ic("upload",18)}Upload</button></div>`}).join("")}</div>${ready.length>5?`<p style="margin:0;padding:12px 24px 20px"><button class="lnk" onclick="showAllReady=!showAllReady;renderUploads()">${showAllReady?"Show fewer":"Show all "+ready.length}</button></p>`:""}`:`<p class="small muted" style="margin:8px 24px 20px">Nothing is waiting. Reels appear here once they're passed for upload.</p>`}</section>
+ <section class="card flush" style="margin-bottom:24px"><h2>Upload history</h2>${st.uploads.length?`<div class="list" style="margin-top:8px">${st.uploads.map(u=>upLine(u,true)).join("")}</div>`:`<p class="small muted" style="margin:8px 24px 20px">Nothing uploaded yet.</p>`}</section>
+ <section class="card" id="channels"><h2>Channels</h2><div class="stack" id="alist"></div>
+ <p class="small muted" style="margin:16px 0">To connect a channel, sign in with the Google account that owns or manages it. If that account has several channels, Google asks which one: pick the fan page's. Do it once per channel.</p>
+ <button class="btn" onclick="connectYT()" style="color:var(--blue)">${ic("plus",18)}Connect a YouTube channel</button></section>`;
+ drawAccounts();}
+function uploadReel(id){afterLoad="upload";go("#/reel/"+encodeURIComponent(id));}
+function drawAccounts(){const el=$("alist");if(!el)return;const as=st.accounts.filter(a=>a.status!=="disconnected");
+ el.innerHTML=as.length?as.map(a=>`<div class="acct">${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="small muted">${PL[a.platform]||esc(a.platform)}${a.handle?" · "+esc(a.handle):""}${a.status==="expired"?` · <span class="badtxt">the login expired</span>`:a.status==="connected"?" · connected":""}</span></span>
+  ${a.status==="expired"?`<button class="btn sm" onclick="connectYT()">Reconnect</button>`:""}<button class="btn sm text" onclick="disconnectAcct('${esc(a.id)}')">Disconnect</button></div>`).join(""):`<div class="small muted">No channels connected yet.</div>`;}
+function openAccounts(){go("#/channels");}
+async function connectYT(){const state="yt-"+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now());
+ let ss=[];try{ss=JSON.parse(store.get("oauth_states")||"[]");}catch(e){}   // the last few tries all count (clicking Connect twice is fine)
+ ss=ss.filter(x=>x&&Date.now()-x.t<30*60000).slice(-4);ss.push({s:state,t:Date.now()});store.set("oauth_states",JSON.stringify(ss));
+ try{const j=await fn({action:"auth_url",platform:"youtube",redirect_uri:location.origin+"/connect.html",state});location.href=j.url;}catch(e){}}
+async function disconnectAcct(id){const a=acctById(id);if(!confirm(`Disconnect ${a?.name||"this account"}? Nothing can be uploaded to it until it's connected again.`))return;
+ try{await fn({action:"disconnect",account_id:id});}catch(e){return;}toast("Disconnected");await refresh();drawAccounts();}
+// ── the Upload window ──
+async function openUpload(){if(!reel)return;await flush();const r=reel,th=pub(r.media?.thumb);
+ const taken=new Set(st.uploads.filter(u=>u.reel_id===r.id&&!["failed","cancelled"].includes(u.status)).map(u=>u.account_id));
+ const yt=st.accounts.filter(a=>a.platform==="youtube"&&a.status!=="disconnected");
+ const desc=((r.caption||"").trim()+"\n\n"+(r.hashtags||[]).map(t=>"#"+t).join(" ")).trim();
+ const risky=/released song|Epidemic/i.test(r.track?.source||"");upAt=!!r.post_at;
+ $("updT").innerHTML=`Upload <span class="small muted" style="font-weight:400">· ${esc(tname(r))}</span>`;
+ $("upf").innerHTML=`<div class="dbody"><div class="dcols"><div class="dmain">
+ <div class="stack" style="gap:8px"><b style="font-size:13px;font-weight:500">Upload to</b>${yt.length?yt.map(a=>{const off=a.status!=="connected"||taken.has(a.id);
+   return `<label class="acct${off?" off":""}"><input type="checkbox" name="ua" value="${esc(a.id)}" ${off?"disabled":""}>${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="xs muted">YouTube${a.handle?" · "+esc(a.handle):""}${taken.has(a.id)?" · already on its way or posted":a.status!=="connected"?" · connect it again first":""}</span></span></label>`}).join("")
+   :`<div class="small muted">No channels connected yet. <button class="lnk" onclick="upd.close();openAccounts()">Connect one</button></div>`}</div>
+ <label class="fld"><span class="lab"><span>Title</span><span id="u_tc">${(r.title||"").length}/100</span></span><input id="u_title" maxlength="100" value="${esc(r.title)}"></label>
+ <label class="fld"><span class="lab"><span>Description</span><span>the caption and hashtags</span></span><textarea id="u_desc" rows="5" maxlength="5000">${esc(desc)}</textarea></label>
+ <div class="row" style="align-items:flex-end;gap:16px"><div class="seg2" role="radiogroup" aria-label="When"><button type="button" role="radio" id="u_now" onclick="setWhen(false)">Now</button><button type="button" role="radio" id="u_later" onclick="setWhen(true)">At a set time</button></div>
+ <label class="fld" id="u_atw" style="flex:1 1 220px"><span class="lab">Goes public at (your time)</span><input id="u_at" type="datetime-local" value="${esc(r.post_at||"")}"></label>
+ <label class="fld" id="u_privw" style="flex:1 1 220px"><span class="lab">Visibility</span><select id="u_priv"><option value="public">Public</option><option value="unlisted">Unlisted (only with the link)</option><option value="private">Private</option></select></label></div>
+ <p class="small muted" id="u_note" style="margin:0"></p>
+ ${risky?`<div class="note warn">${ic("warn",18)}<span>${esc(r.track.source)}. On YouTube this can bring a copyright claim on the video, or a strike on the channel.</span></div>`:""}
+ ${r.kind==="avatar"?`<div class="note info">${ic("info",18)}<span>This reel uses an AI avatar of a real teacher. YouTube asks for realistic AI content to be labelled: once it's up, turn on "Altered or synthetic content" for it in YouTube Studio.</span></div>`:""}
+ </div><div class="dside">${th?`<img src="${th}" alt="" style="width:180px;height:320px;object-fit:cover;border-radius:12px">`:""}<span class="xs muted">${esc(r.id)}${r.duration?" · "+Math.round(r.duration)+" s":""}</span></div></div></div>
+ <div class="dfoot"><button class="btn text" onclick="upd.close()">Cancel</button><button class="btn pri" id="u_go" onclick="doUpload()">${ic("upload",18)}Upload</button></div>`;
+ $("u_title").oninput=e=>$("u_tc").textContent=e.target.value.length+"/100";setWhen(upAt);$("upd").showModal();}
+function setWhen(at){upAt=at;$("u_now").setAttribute("aria-checked",String(!at));$("u_later").setAttribute("aria-checked",String(at));
+ $("u_atw").style.display=at?"":"none";$("u_privw").style.display=at?"none":"";
+ $("u_note").textContent=at?"YouTube gets the video now and keeps it private, then makes it public at that time by itself (nothing needs to be on).":"It goes up straight away; each channel shows its progress under Uploads.";}
+async function doUpload(){const ids=[...document.querySelectorAll("input[name=ua]:checked")].map(x=>x.value);if(!ids.length)return toast("Tick at least one channel",true);
+ let publish_at=null;
+ if(upAt){const v=$("u_at").value,d=new Date(v);if(!v||isNaN(d))return toast("Pick the time it goes public",true);if(d-Date.now()<10*60000)return toast("Pick a time at least 10 minutes from now",true);publish_at=d.toISOString();}
+ const b=$("u_go");b.disabled=true;
+ try{await fn({action:"create",reel_id:reel.id,account_ids:ids,title:$("u_title").value,description:$("u_desc").value,tags:reel.hashtags||[],privacy:$("u_priv").value,publish_at});}
+ catch(e){b.disabled=false;return;}
+ $("upd").close();toast(upAt?"Scheduled: it uploads now and goes public at that time":"Uploading: watch it under Uploads");await refresh();load(cur);}
+// ── audio library ──
+function renderMusic(){const ts=opts?.tracks||[];
+ main.innerHTML=`<div class="phead"><div><h1>Audio library</h1><p class="muted">The tracks the Mac cuts fan edits and mahol reels to. Add only music the team owns or has the rights to; released songs are flagged before upload.</p></div>
+ <button class="btn pri" onclick="pickMusic()">${ic("plus",18)}Add music</button></div>
+ <section class="card flush"><div class="tbl"><div class="trk head"><span></span><span>Track</span><span>BPM</span><span>Hype</span><span>Drop</span><span>Source</span></div>
+ ${ts.map(t=>{const risky=/released song|Epidemic/i.test(t.source||"");return `<div class="trk"><button class="ib" style="width:36px;height:36px" aria-label="Hear the drop of ${esc(t.name)}" onclick="hearTrack('${esc(t.id)}',this)">${ic("play",18)}</button>
+  <b class="ell" style="font-weight:500">${esc(t.name)}</b><span>${t.bpm?Number(t.bpm).toFixed(0):"—"}</span><span>${t.hype??"—"}</span><span>${t.drop==null?"no drop":Number(t.drop).toFixed(1)+" s"}</span>
+  <span class="row" style="flex-wrap:nowrap;gap:6px">${risky?ic("warn",16,"warnc"):""}<span class="${risky?"":"muted"}">${esc(t.source||"")}</span></span></div>`}).join("")||`<div class="empty">No tracks yet.</div>`}</div></section>`;}
+function pickMusic(){$("up").click();}
+function hearTrack(id,btn){const t=(opts?.tracks||[]).find(x=>x.id===id),a=$("aud");if(!t)return;
+ document.querySelectorAll(".trk .ib").forEach(b=>b.innerHTML=ic("play",18));
+ if(!a.paused&&a.dataset.id===id){a.pause();return;}a.dataset.id=id;a.src=pub(t.preview);a.onloadedmetadata=()=>{a.currentTime=Math.max(0,(t.preview_drop??8)-4);a.play();};
+ btn.innerHTML=ic("pause",18);a.onpause=()=>{btn.innerHTML=ic("play",18);};clearTimeout(a._t);a._t=setTimeout(()=>a.pause(),10000);}
+const AUDIO={mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",aac:"audio/aac",flac:"audio/flac",ogg:"audio/ogg",opus:"audio/ogg"};
+async function upload(inp){const f=inp.files[0];inp.value="";if(!f)return;const ext=(f.name.split(".").pop()||"").toLowerCase();
+ if(!AUDIO[ext])return toast("Not an audio file: use mp3, wav, m4a, aac, flac or ogg",true);if(f.size>50*1024*1024)return toast("That file is over 50 MB",true);
+ toast("Uploading "+f.name+"…");const path=`music/${Date.now()}-${f.name.replace(/[^\w.()&' -]+/g,"").replace(/\s+/g,"_").slice(-90)}`;
+ let r;try{r=await fetch(`${C.url}/storage/v1/object/uploads/${path.split("/").map(encodeURIComponent).join("/")}`,{method:"POST",headers:{...H,"Content-Type":AUDIO[ext],"x-upsert":"false"},body:f});}
+ catch(e){return toast("Upload failed: check the internet connection",true);}
+ if(!r.ok){const j=await r.json().catch(()=>({}));return toast("Upload failed: "+(j.message||j.error||r.status),true);}
+ await queueJob("track",null,{path,name:f.name});toast(macOn()?"Uploaded. The Mac finds its beat and drops; it joins the music list in a minute.":"Uploaded. It joins the music list when the Mac is back on.");refresh();}
+// ── activity ──
+async function renderActivity(){if(!actEvents.length&&!actEnd)await moreActivity(true);
+ main.innerHTML=`<div class="phead"><h1>Activity</h1></div><section class="card"><div class="feed" id="actFeed">${feedHTML(actEvents,true)||`<span class="muted">Nothing yet.</span>`}</div>
+ ${actEnd?"":`<p style="margin:20px 0 0"><button class="btn" onclick="moreActivity()">Load more</button></p>`}</section>`;}
+async function moreActivity(silent){const last=actEvents.length?actEvents[actEvents.length-1].id:null;
+ let evs=[];try{evs=await rest(`events?select=id,reel_id,at,who,event,note,source&order=id.desc&limit=50${last?"&id=lt."+last:""}`,{quiet:true})||[];}catch(e){if(!silent)toast("Couldn't load more",true);return;}
+ actEvents=actEvents.concat(evs);if(evs.length<50)actEnd=true;if(!silent)renderActivity();}
+// ── one reel ──
+async function load(id,quiet){cur=id;let rows,evs;
+ try{[rows,evs]=await Promise.all([rest(`reels?id=eq.${encodeURIComponent(id)}&select=*`),rest(`events?reel_id=eq.${encodeURIComponent(id)}&select=at,who,event,note&order=at.asc`)]);}
+ catch(e){if(!quiet)main.innerHTML=`<div class="empty">Couldn't load that reel. <a href="${esc(lastList)}">Back to the reels</a></div>`;return;}
+ if(cur!==id)return;
+ if(!rows.length){reel=null;drawSide();main.innerHTML=`<div class="empty">That reel is gone. <a href="${esc(lastList)}">Back to the reels</a></div>`;return;}
+ reel={...rows[0],history:evs,_job:jobFor(id)};dirty=false;drawSide();drawDetail(quiet);
+ if(afterLoad==="upload"){afterLoad=null;if(reel.media?.video&&["approved","posted"].includes(reel.status))openUpload();}}
+function chipsHTML(dis){return (reel.hashtags||[]).map((t,i)=>`<span class="chip${dis?" ro":""}">#${esc(t)}${dis?"":`<button title="remove" aria-label="Remove #${esc(t)}" onclick="rmTag(${i})">×</button>`}</span>`).join("")+(dis?"":`<input id="tagin" aria-label="Add a hashtag" placeholder="Add a hashtag, Enter" onkeydown="tagKey(event)">`);}
+const ROLE=r=>({hero:"drop",peak_drop:"drop",teacher:"teacher",teacher_end:"teacher",any_teacher:"teacher",tease:"teacher",crowd:"crowd",peak:"crowd",build:"build",aura:"outro"}[r]||"other");
+function drawDetail(){const r=reel;if(!r){return;}const av=r.kind==="avatar",A=r.extra?.avatar||{};
  const total=(r.timeline||[]).reduce((a,c)=>Math.max(a,c.at+c.dur),0)||1;
- const tl=(r.timeline||[]).map(c=>`<div class="${esc(c.role)}" style="width:${(c.dur/total*100).toFixed(2)}%" title="${esc(c.role)}${c.who?" · "+esc(c.who):""} · ${c.dur.toFixed(1)} s · ${esc(c.note)}" onclick="seek(${c.at})">${c.who?esc(c.who.split(" ")[0]):""}</div>`).join("");
+ const tl=(r.timeline||[]).map(c=>`<button class="seg r-${ROLE(c.role)}" style="width:${(c.dur/total*100).toFixed(2)}%" title="${esc(c.role)}${c.who?" · "+esc(c.who):""} · ${c.dur.toFixed(1)} s · ${esc(c.note)}" aria-label="Play from this ${esc(c.role)} shot" onclick="seek(${Number(c.at)||0})">${c.who?esc(c.who.split(" ")[0]):""}</button>`).join("");
  const dropx=r.drop_at&&r.timeline?.length?(r.drop_at/total*100).toFixed(2):null;
- const tracks=(opts?.tracks||[]).map(t=>`<option value="${esc(t.id)}" ${r.track&&t.id===r.track.id?"selected":""}>${esc(t.name)} · ${t.bpm.toFixed(0)} BPM · hype ${t.hype}${t.drop===null?" · no drop":""}</option>`).join("");
- const lic=r.track&&/Epidemic/.test(r.track.source||"")?`<div class="warn">♪ ${esc(r.track.source)}</div>`:`<div class="muted">♪ ${esc(r.track?.source||"")}</div>`;
+ const tracks=(opts?.tracks||[]).map(t=>`<option value="${esc(t.id)}" ${r.track&&t.id===r.track.id?"selected":""}>${esc(t.name)} · ${Number(t.bpm||0).toFixed(0)} BPM · hype ${t.hype}${t.drop===null?" · no drop":""}</option>`).join("");
+ const risky=r.track&&/Epidemic|released song/i.test(r.track.source||"");
  const job=r._job,busy=["rendering","planned"].includes(r.status)||!!job;
- const ready=r.status==="approved",done=["posted","rejected"].includes(r.status),m=r.media||{};
+ const ready=r.status==="approved",done=["posted","rejected"].includes(r.status),m=r.media||{},s=stInfo(r);
  const vid=pub(m.preview||m.video),dl=m.video?pub(m.video)+"?download="+encodeURIComponent(fileName(r.title||r.id)):null;
  const waitMsg=job?(job.status==="running"?`The Mac is on it: ${esc(ACT[job.action])}…`:`Waiting for the Mac: ${esc(ACT[job.action])}.${macOn()?"":" It starts when the Mac is back on."}`):"";
- D.innerHTML=`<div class="grid"><div class="vid">${vid?`<video id="v" controls playsinline preload="metadata" poster="${pub(m.thumb)||""}" src="${vid}"></video>`:`<div class="noimg">${m.removed?"The cloud copy was removed to save space; it's still on the Mac.":busy?"Being made… this takes a few minutes.":esc(r.error||"Not rendered yet.")}</div>`}
- ${tl?`<div class="tl">${tl}${dropx?`<span class="mark" style="left:${dropx}%" title="the drop"></span>`:""}</div>
- <div class="legend"><span><i style="background:var(--drop)"></i>drop shot</span><span><i style="background:#9C8CFF"></i>teacher</span><span><i style="background:#E6A33C"></i>crowd</span><span><i style="background:#5FA8D3"></i>build-up</span><span><i style="background:#4DB38A"></i>outro</span></div>`:""}
- <p class="muted">${esc(r.id)} · ${r.duration?r.duration.toFixed(1)+" s":""} ${r.loudness?"· "+r.loudness+" LUFS":""}</p></div>
- <div class="form">
- <div class="head"><span class="pill ${r.status}">${esc(r.status==="approved"?"ready to upload":r.status)}</span><b>${esc(r.subject||"Mahol montage")}</b><span class="muted">${esc(opts?.kinds?.[r.kind]||r.kind)}</span></div>
- ${waitMsg?`<div class="card warn">${waitMsg}</div>`:""}
- ${r.status==="changes"&&r.note?`<div class="card warn">Changes asked: ${esc(r.note)}</div>`:""}${r.error&&r.status==="failed"?`<div class="card err">${esc(r.error)}</div>`:""}
- ${r.status==="posted"&&r.posted_url&&!st.uploads.some(u=>u.reel_id===r.id)?`<div class="card muted">Posted: <a href="${esc(r.posted_url)}" target="_blank" rel="noopener" style="color:#6CC4FF">${esc(r.posted_url)}</a></div>`:""}
- <div id="ups"></div>
- <div><label>On-screen text <span class="c hint">burned into the video · changing it needs a re-render</span></label><input class="ost" id="f_on_screen_text" value="${esc(r.on_screen_text)}" maxlength="120" ${done?"disabled":""}></div>
- ${r.needs_render&&!job?`<div class="row warn">The on-screen text changed. <button class="acc" onclick="act('render')">Re-render now</button></div>`:""}
- <div><label>Title <span class="c" id="c_title">${(r.title||"").length}/100</span></label><input class="ttl" id="f_title" value="${esc(r.title)}" maxlength="100" ${done?"disabled":""}></div>
- <div><label>Caption (description)</label><textarea id="f_caption" rows="4" maxlength="2200" ${done?"disabled":""}>${esc(r.caption)}</textarea></div>
- <div><label>Hashtags <span class="c" id="c_tags">${(r.hashtags||[]).length}</span></label><div class="chips" id="chips">${chipsHTML(done)}</div></div>
- <div class="row"><div class="grow"><label>Page</label><input id="f_page" list="pagelist" value="${esc(r.page)}" maxlength="80" placeholder="which fan page posts it" ${done?"disabled":""}>
- <datalist id="pagelist">${(opts?.pages||[]).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} ${esc(p.handle)}</option>`).join("")}</datalist></div>
- <div class="grow"><label>Post at (optional)</label><input id="f_post_at" type="datetime-local" value="${esc(r.post_at)}" ${done?"disabled":""}></div></div>
- <div class="card"><label>Music <span class="c hint">the drop moves with the track</span></label><div class="row"><select id="trk" class="grow" ${busy||done?"disabled":""}>${tracks}</select>
- <button onclick="preview()" title="hear the drop">▶ drop</button><button onclick="setMusic()" ${busy||done?"disabled":""}>Use this track</button></div>${lic}<audio id="aud" style="display:none"></audio></div>
- <div class="acts">${!done&&!ready?`<button class="pri" onclick="decide('approve')" ${busy||!m.video?"disabled":""}>✓ Pass for upload</button>
- <button onclick="decide('changes')" ${busy?"disabled":""}>Ask for changes</button><button class="bad" onclick="decide('reject')" ${busy?"disabled":""}>Reject</button>`:""}
- ${ready?`<button class="pri" onclick="openUpload()" ${m.video?"":"disabled"}>⬆ Upload</button><button onclick="copy('title')">Copy title</button><button onclick="copy('caption')">Copy caption + hashtags</button>
- ${dl?`<a class="btn" href="${dl}">⬇ Download video</a>`:""}<button onclick="decide('posted')">Mark as posted</button><button onclick="decide('reopen')">Back to review</button>`:""}
- ${r.status==="posted"&&m.video?`<button class="pri" onclick="openUpload()">⬆ Upload to more accounts</button>`:""}
- ${done?`<button onclick="decide('reopen')">Back to review</button>`:""}</div>
- ${done?"":`<textarea id="note" rows="2" maxlength="2000" placeholder="${ready?"The post link (for Mark as posted)":"Note (for Ask for changes)"}"></textarea>`}
- ${!done?`<div class="acts"><button onclick="act('replan')" ${busy?"disabled":""} title="same music, other clips">↻ Other shots</button><button onclick="act('words')" ${busy?"disabled":""}>✎ Rewrite the words (Claude)</button><button onclick="act('render')" ${busy?"disabled":""}>Re-render</button>${!ready&&dl?`<a class="btn" href="${dl}">⬇ Download</a>`:""}</div>`:""}
- <details class="card"><summary class="muted">Shots (${(r.shots||[]).length}) and where they come from</summary><div class="shots">${(r.shots||[]).map(c=>`<div><b>${esc(c.role)}</b> ${c.who?"· "+esc(c.who):""} · ${c.beats} beats · ${esc(c.clip)} @ ${c.start}s</div>`).join("")}</div></details>
- <details class="card"><summary class="muted">History</summary><div class="hist">${(r.history||[]).slice().reverse().map(h=>`<div>${esc(hhmm(h.at))} · ${esc(h.who||"—")} · ${esc(h.event)}${h.note?" — "+esc(h.note):""}</div>`).join("")}</div></details>
- </div></div>`;
+ const noVid=m.removed?(av?"The cloud copy was removed to save space; the maker keeps the original.":"The cloud copy was removed to save space; it's still on the Mac."):busy?"Being made… this takes a few minutes.":driveWait(r)?"Waiting for Google Drive. It renders by itself when Drive's limit lifts.":esc(r.error||"Not rendered yet.");
+ let heads="";
+ if(!done&&!ready)heads=`<button class="btn text bad" onclick="decide('reject')" ${busy?"disabled":""}>Reject</button><button class="btn" onclick="decide('changes')" ${busy?"disabled":""}>Ask for changes</button><button class="btn pri" onclick="decide('approve')" ${busy||!m.video?"disabled":""}>Pass for upload</button>`;
+ else if(ready)heads=`<button class="btn text" onclick="decide('reopen')">Back to review</button><button class="btn" onclick="decide('posted')">Mark as posted</button><button class="btn pri" onclick="openUpload()" ${m.video?"":"disabled"}>${ic("upload",18)}Upload</button>`;
+ else heads=`<button class="btn text" onclick="decide('reopen')">Back to review</button>${r.status==="posted"&&m.video?`<button class="btn pri" onclick="openUpload()">${ic("upload",18)}Upload to more accounts</button>`:""}`;
+ const fmtChecks=(A.checks||[]).map(c=>`<div class="ck">${ic(c.ok===false?"bad":"ok",22,c.ok===false?"badc":"okc")}<span class="stack" style="gap:0"><b style="font-weight:500">${esc(c.label||c.name)}${c.value!=null&&c.value!==""?": "+esc(c.value):""}</b>${c.need?`<span class="small muted">needs ${esc(c.need)}</span>`:""}${c.note?`<span class="small muted">${esc(c.note)}</span>`:""}</span></div>`).join("");
+ main.innerHTML=`<div class="phead"><div class="row"><h1>Reel details</h1><span class="row cnt" style="gap:8px"><span class="dot" style="background:${s.color}"></span>${esc(ready?"Ready to upload":s.label)}${s.note?` · <span class="${s.bad?"badtxt":""}">${esc(s.note)}</span>`:""}</span></div><div class="row">${heads}</div></div>
+ <div class="rgrid"><div class="rleft">
+ ${waitMsg?`<div class="note info">${ic("clock",18)}<span>${waitMsg}</span></div>`:""}
+ ${r.status==="changes"&&r.note?`<div class="note warn">${ic("warn",18)}<span>Changes asked: ${esc(r.note)}</span></div>`:""}
+ ${r.status==="failed"&&r.error?(driveWait(r)?`<div class="note info">${ic("clock",18)}<span>${esc(r.error)}</span></div>`:`<div class="note bad">${ic("bad",18)}<span>${esc(r.error)}</span></div>`):""}
+ ${r.status==="posted"&&r.posted_url&&!st.uploads.some(u=>u.reel_id===r.id)?`<div class="note info">${ic("ok",18,"okc")}<span>Posted: <a href="${esc(r.posted_url)}" target="_blank" rel="noopener">${esc(r.posted_url)}</a></span></div>`:""}
+ <label class="fld ost"><span class="lab"><span>On-screen text</span><span>${av?"burned into the video by the maker":"burned into the video · a change needs a re-render"}</span></span><input id="f_on_screen_text" value="${esc(r.on_screen_text)}" maxlength="120" ${done?"disabled":""}></label>
+ ${!av&&r.needs_render&&!job?`<div class="note warn">${ic("warn",18)}<span style="flex:1">The on-screen text changed.</span><button class="btn sm pri" onclick="act('render')">Re-render now</button></div>`:""}
+ ${av?`<div class="note info">${ic("info",18)}<span>The maker re-renders avatar reels: to change the video, Ask for changes with a note.</span></div>`:""}
+ <label class="fld"><span class="lab"><span>Title (required)</span><span id="c_title">${(r.title||"").length}/100</span></span><input id="f_title" value="${esc(r.title)}" maxlength="100" ${done?"disabled":""}></label>
+ <label class="fld"><span class="lab">Description (the caption)</span><textarea id="f_caption" rows="4" maxlength="2200" ${done?"disabled":""}>${esc(r.caption)}</textarea></label>
+ <div class="stack" style="gap:8px"><span style="font-size:13px;font-weight:500">Hashtags <span class="muted" style="font-weight:400" id="c_tags">${(r.hashtags||[]).length}</span></span><div class="chips" id="chips">${chipsHTML(done)}</div></div>
+ <div class="two"><label class="fld"><span class="lab">Page</span><input id="f_page" list="pagelist" value="${esc(r.page)}" maxlength="80" placeholder="which fan page posts it" ${done?"disabled":""}></label>
+  <datalist id="pagelist">${(opts?.pages||[]).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} ${esc(p.handle)}</option>`).join("")}</datalist>
+  <label class="fld"><span class="lab">Post at (optional)</span><input id="f_post_at" type="datetime-local" value="${esc(r.post_at)}" ${done?"disabled":""}></label></div>
+ ${av?`<section class="card" id="sec-avatar"><h2>Avatar reel</h2>
+  <p class="small muted" style="margin:-8px 0 12px">Made by ${esc(A.made_by||"the team")} with the avatar kit${A.teacher?" · "+esc((avatarsList().find(a=>a.id===A.teacher)||{}).name||r.subject||A.teacher):r.subject?" · "+esc(r.subject):""}${A.format?" · "+esc(FORMATS[A.format]||A.format):""}${A.version?" · version "+esc(A.version):""}${A.delivered_at?" · delivered "+esc(when(A.delivered_at)):""}</p>
+  ${fmtChecks?`<div class="checks">${fmtChecks}</div>`:`<p class="small muted">No check results were sent with this reel.</p>`}
+  ${A.script?`<details style="margin-top:14px"><summary>Script</summary><div class="script">${esc(A.script)}</div></details>`:""}</section>`
+ :`<section class="card" id="sec-music"><h2 style="margin-bottom:12px">Music <span class="xs muted" style="font-weight:400">the drop moves with the track</span></h2>
+  <div class="row"><select id="trk" class="sel" style="flex:1 1 240px" aria-label="Track" ${busy||done?"disabled":""}>${tracks}</select>
+  <button class="btn" onclick="preview()" title="hear the drop">${ic("play",16)}Hear the drop</button><button class="btn" onclick="setMusic()" ${busy||done?"disabled":""}>Use this track</button></div>
+  ${r.track?.source?`<div class="note ${risky?"warn":"info"}" style="margin-top:12px">${ic(risky?"warn":"music",18)}<span>${esc(r.track.source)}</span></div>`:""}</section>
+ <section class="card" id="sec-shots"><h2 style="margin-bottom:12px">Shots <span class="xs muted" style="font-weight:400">${(r.shots||[]).length} shots</span></h2>
+  ${tl?`<div class="tl">${tl}${dropx?`<span class="mark" style="left:${dropx}%" title="the drop"></span>`:""}</div>
+  <div class="legend" style="margin-top:10px"><span><i class="r-drop"></i>drop shot</span><span><i class="r-teacher"></i>teacher</span><span><i class="r-crowd"></i>crowd</span><span><i class="r-build"></i>build-up</span><span><i class="r-outro"></i>outro</span></div>`:`<p class="small muted">No shot timeline yet.</p>`}
+  ${!done?`<div class="row" style="margin-top:14px"><button class="btn" onclick="act('replan')" ${busy?"disabled":""} title="same music, other clips">${ic("refresh",18)}Other shots</button><button class="btn" onclick="act('words')" ${busy?"disabled":""}>${ic("edit",18)}Rewrite the words (Claude)</button><button class="btn" onclick="act('render')" ${busy?"disabled":""}>Re-render</button></div>`:""}
+  <details style="margin-top:14px"><summary>Shots (${(r.shots||[]).length}) and where they come from</summary><div class="shots">${(r.shots||[]).map(c=>`<div><b>${esc(c.role)}</b> ${c.who?"· "+esc(c.who):""} · ${c.beats} beats · ${esc(c.clip)} @ ${c.start}s</div>`).join("")}</div></details></section>`}
+ ${done?"":`<label class="fld"><span class="lab">${ready?"The post link (for Mark as posted)":"Note (needed for Ask for changes)"}</span><textarea id="note" rows="2" maxlength="2000" placeholder="${ready?"https://…":"What should change?"}"></textarea></label>`}
+ </div>
+ <aside class="rright"><div class="vcard"><div class="vbox">${vid?`<video id="v" controls playsinline preload="metadata" poster="${pub(m.thumb)||""}" src="${vid}"></video>`:`<div class="noimg">${noVid}</div>`}</div>
+  <div class="vinfo"><span class="kv"><span>Reel</span><span>${esc(r.id)}</span></span><span class="kv"><span>Length and loudness</span><span>${r.duration?r.duration.toFixed(1)+" s":"—"}${r.loudness!=null?" · "+r.loudness+" LUFS":""}</span></span>
+  ${r.subject?`<span class="kv"><span>${av?"Teacher":"Who"}</span><span>${esc(r.subject)}</span></span>`:""}
+  <div class="row" style="gap:8px"><button class="btn sm" onclick="copy('title')">${ic("copy",16)}Copy title</button><button class="btn sm" onclick="copy('caption')">${ic("copy",16)}Copy caption + hashtags</button>${dl?`<a class="btn sm" href="${dl}">${ic("download",16)}Download</a>`:""}</div></div></div>
+  <div id="ups"></div>
+  <section class="card" id="sec-history"><h2>History</h2><div class="hist">${(r.history||[]).slice().reverse().map(h=>`<div class="fi"><span>${esc(when(h.at))}</span><span>${esc(h.event)}${h.note?` <span class="muted">— ${esc(h.note)}</span>`:""}${h.who?`<span class="xs muted" style="display:block">${esc(h.who)}</span>`:""}</span></div>`).join("")||`<span class="muted small">Nothing yet.</span>`}</div></section>
+ </aside></div>`;
  ["on_screen_text","title","caption","page","post_at"].forEach(k=>{const e=$("f_"+k);if(!e)return;e.oninput=()=>{dirty=true;if(k==="title")$("c_title").textContent=e.value.length+"/100";};e.onchange=()=>save({[k]:e.value});});
- drawUploads();
-}
+ drawUploads();}
 const normTags=v=>[...new Set((Array.isArray(v)?v:String(v).split(/[\s,]+/)).map(x=>String(x).toLowerCase().replace(/^#+/,"").replace(/[^\p{L}\p{N}_]/gu,"")).filter(Boolean))].slice(0,30);
 async function save(fields){const f={};for(const [k,v] of Object.entries(fields))f[k]=k==="hashtags"?normTags(v):String(v).trim();
  const changed=Object.keys(f).filter(k=>JSON.stringify(f[k])!==JSON.stringify(reel[k]??(k==="hashtags"?[]:"")));if(!changed.length){dirty=false;return;}
- if(changed.includes("on_screen_text")&&reel.media?.video)f.needs_render=true;
+ if(changed.includes("on_screen_text")&&reel.media?.video&&reel.kind!=="avatar")f.needs_render=true;   // avatar reels: the maker re-renders, never the Mac
  const rows=await rest(`reels?id=eq.${encodeURIComponent(cur)}`,{method:"PATCH",body:f,prefer:"return=representation"});
  reel={...reel,...rows[0]};dirty=false;logEvent(cur,"edited "+changed.join(", "));
  if(f.on_screen_text!==undefined)drawDetail();toast("Saved");refresh();}
@@ -214,9 +624,9 @@ function tagKey(e){if(e.key==="Enter"||e.key===","||e.key===" "){e.preventDefaul
  e.target.value="";save({hashtags:[...(reel.hashtags||[]),...v.split(/[\s,]+/)]}).then(()=>{$("chips").innerHTML=chipsHTML();$("c_tags").textContent=reel.hashtags.length;$("tagin").focus();});}
  else if(e.key==="Backspace"&&!e.target.value&&(reel.hashtags||[]).length){rmTag(reel.hashtags.length-1);}}
 function rmTag(i){save({hashtags:reel.hashtags.filter((_,k)=>k!==i)}).then(()=>{$("chips").innerHTML=chipsHTML();$("c_tags").textContent=reel.hashtags.length;});}
-async function flush(){for(const k of ["on_screen_text","title","caption","page","post_at"]){const e=$("f_"+k);if(e&&!e.disabled&&e.value.trim()!==(reel[k]||""))await save({[k]:e.value});}}
+async function flush(){if(!reel)return;for(const k of ["on_screen_text","title","caption","page","post_at"]){const e=$("f_"+k);if(e&&!e.disabled&&e.value.trim()!==(reel[k]||""))await save({[k]:e.value});}}
 async function decide(d){await flush();const note=($("note")?.value||"").trim(),r=reel;
- if(d==="approve"){if(!r.media?.video)return toast("Render it first",true);if(r.needs_render)return toast("The on-screen text changed: re-render first, then pass it",true);
+ if(d==="approve"){if(!r.media?.video)return toast("Render it first",true);if(r.needs_render&&r.kind!=="avatar")return toast("The on-screen text changed: re-render first, then pass it",true);
   const miss=["title","caption"].filter(k=>!(r[k]||"").trim()).concat((r.hashtags||[]).length?[]:["hashtags"]);if(miss.length)return toast("Fill in "+miss.join(", ")+" first",true);}
  if(d==="changes"&&!note){$("note").focus();toast("Write what to change in the note box",true);return;}
  if(d==="reject"&&!confirm("Reject this reel?"))return;
@@ -226,85 +636,33 @@ async function decide(d){await flush();const note=($("note")?.value||"").trim(),
  toast({approve:"Passed for upload",changes:"Sent back with your note",reject:"Rejected",posted:"Marked as posted",reopen:"Back in review"}[d]);await refresh();load(cur);}
 async function queueJob(action,reel_id,args={}){await rest("jobs",{method:"POST",body:{action,reel_id,args,who:me()},prefer:"return=minimal"});
  if(reel_id)logEvent(reel_id,"asked the Mac: "+ACT[action]);}
-async function act(a){await flush();await queueJob(a,cur);toast(({render:"Re-render",replan:"Other shots",words:"Rewrite the words"}[a])+(macOn()?": the Mac is on it":": queued, starts when the Mac is on"));await refresh();load(cur);}
+async function act(a){if(reel?.kind==="avatar")return toast("The maker re-renders avatar reels: Ask for changes with a note",true);
+ await flush();await queueJob(a,cur);toast(({render:"Re-render",replan:"Other shots",words:"Rewrite the words"}[a])+(macOn()?": the Mac is on it":": queued, starts when the Mac is on"));await refresh();load(cur);}
 async function setMusic(){const id=$("trk").value;if(reel.track&&id===reel.track.id){toast("That's already the track");return;}await flush();
  await queueJob("music",cur,{track:id});toast("New music: the Mac re-renders it with the drop on the drop shot");await refresh();load(cur);}
 function preview(){const t=(opts?.tracks||[]).find(t=>t.id===$("trk").value),a=$("aud");if(!t)return;
- if(!a.paused){a.pause();return;}a.src=pub(t.preview);a.onloadedmetadata=()=>{a.currentTime=Math.max(0,(t.preview_drop??8)-4);a.play();};
+ if(!a.paused){a.pause();return;}a.dataset.id=t.id;a.onpause=null;a.src=pub(t.preview);a.onloadedmetadata=()=>{a.currentTime=Math.max(0,(t.preview_drop??8)-4);a.play();};
  clearTimeout(a._t);a._t=setTimeout(()=>a.pause(),10000);}
 function seek(t){const v=$("v");if(v){v.currentTime=t+0.01;v.play();}}
 function copyText(t){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t);}else{const x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();document.execCommand("copy");x.remove();}}
 function copy(what){const r=reel;copyText(what==="title"?r.title:(r.caption+"\n\n"+(r.hashtags||[]).map(t=>"#"+t).join(" ")));toast("Copied");}
-async function loadOpts(){const rows=await rest("meta?key=in.(tracks,people,kinds,pages)&select=key,value");opts={tracks:[],people:[],kinds:{},pages:[]};rows.forEach(x=>opts[x.key]=x.value);}
-async function openNew(){if(!opts?.people?.length)await loadOpts();$("nk").innerHTML=Object.entries(opts.kinds).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("");
+// ── new reel ──
+async function openNew(kind){if(!opts?.people?.length)await loadOpts();$("nk").innerHTML=Object.entries(opts.kinds).map(([k,l])=>`<option value="${esc(k)}" ${k===kind?"selected":""}>${esc(l)}</option>`).join("");
  $("np").innerHTML=opts.people.map(p=>`<option value="${esc(p.name)}">${esc(p.name)} · ${p.clips} clips${p.role&&p.role!=="faculty"?" · "+esc(p.role):""}</option>`).join("");
- $("nt").innerHTML=`<option value="">Pick the best one for me</option>`+opts.tracks.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · ${t.bpm.toFixed(0)} BPM · hype ${t.hype}</option>`).join("");nkChange();$("dlg").showModal();}
+ $("nt").innerHTML=`<option value="">Pick the best one for me</option>`+opts.tracks.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · ${Number(t.bpm||0).toFixed(0)} BPM · hype ${t.hype}</option>`).join("");
+ $("dlgT").textContent=kind==="mahol"?"New mahol reel":kind==="fan_edit"?"New fan edit":"New reel";nkChange();$("dlg").showModal();}
 function nkChange(){$("npw").style.display=$("nk").value==="fan_edit"?"":"none";}
 async function makeNew(){const kind=$("nk").value;await queueJob("new",null,{kind,person:kind==="fan_edit"?$("np").value:null,track:$("nt").value||null});
- $("dlg").close();toast(macOn()?"The Mac is making it. It shows under Being made, then To review.":"Queued. The Mac makes it when it's back on.");tab="making";refresh();}
-const AUDIO={mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",aac:"audio/aac",flac:"audio/flac",ogg:"audio/ogg",opus:"audio/ogg"};
-async function upload(inp){const f=inp.files[0];inp.value="";if(!f)return;const ext=(f.name.split(".").pop()||"").toLowerCase();
- if(!AUDIO[ext])return toast("Not an audio file: use mp3, wav, m4a, aac, flac or ogg",true);if(f.size>50*1024*1024)return toast("That file is over 50 MB",true);
- toast("Uploading "+f.name+"…");const path=`music/${Date.now()}-${f.name.replace(/[^\w.()&' -]+/g,"").replace(/\s+/g,"_").slice(-90)}`;
- let r;try{r=await fetch(`${C.url}/storage/v1/object/uploads/${path.split("/").map(encodeURIComponent).join("/")}`,{method:"POST",headers:{...H,"Content-Type":AUDIO[ext],"x-upsert":"false"},body:f});}
- catch(e){return toast("Upload failed: check the internet connection",true);}
- if(!r.ok){const j=await r.json().catch(()=>({}));return toast("Upload failed: "+(j.message||j.error||r.status),true);}
- await queueJob("track",null,{path,name:f.name});toast(macOn()?"Uploaded. The Mac finds its beat and drops; it joins the music list in a minute.":"Uploaded. It joins the music list when the Mac is back on.");refresh();}
-// ── uploading (supabase/functions/uploads): accounts, the Upload window, each upload's progress ──
-const PL={youtube:"YouTube",instagram:"Instagram"},UPS={queued:"waiting",uploading:"uploading",scheduled:"scheduled",published:"live",failed:"failed",cancelled:"cancelled"};
-const acctById=id=>st.accounts.find(a=>a.id===id),upBusy=()=>st.uploads.some(u=>u.status==="queued"||u.status==="uploading");
-const avatar=a=>a.picture?`<img src="${esc(a.picture)}" alt="" referrerpolicy="no-referrer">`:`<div class="av"></div>`;
-async function fn(body){let r;try{r=await fetch(C.url+"/functions/v1/uploads",{method:"POST",headers:{apikey:C.key,"Content-Type":"application/json"},body:JSON.stringify({...body,who:me()})});}
- catch(e){toast("Can't reach the upload service. Check the internet connection.",true);throw e;}
- const j=await r.json().catch(()=>({}));if(!r.ok){const m=j.error||j.message||("error "+r.status);toast(m,true);throw new Error(m);}return j;}
-function drawUploads(){const e=$("ups");if(!e||!reel)return;const us=st.uploads.filter(u=>u.reel_id===reel.id);
- e.innerHTML=us.length?`<div class="card"><label>Uploads</label>${us.map(u=>{const a=acctById(u.account_id)||{name:"(an account that was removed)"},moving=u.status==="uploading"||(u.status==="queued"&&u.progress>0);
-  return `<div class="up"><span class="pill ${u.status}">${UPS[u.status]||esc(u.status)}</span><b>${esc(a.name)}</b><span class="muted">${PL[u.platform]||esc(u.platform)}${u.publish_at?" · goes public "+esc(hhmm(u.publish_at)):u.privacy!=="public"?" · "+esc(u.privacy):""}</span>
-  ${u.url?`<a href="${esc(u.url)}" target="_blank" rel="noopener" style="color:#6CC4FF">open ↗</a>`:""}
-  ${u.status==="failed"?`<button onclick="upAct('retry',${u.id})">Retry</button>`:""}${u.status==="queued"&&!u.started_at?`<button onclick="upAct('cancel',${u.id})">Cancel</button>`:""}
-  ${moving?`<div class="bar"><i style="width:${Math.round(u.progress*100)}%"></i></div>`:""}
-  ${u.error&&u.status!=="published"&&u.status!=="scheduled"?`<div class="${u.status==="failed"?"err":"muted"}" style="flex:1 1 100%">${esc(u.error)}</div>`:""}</div>`}).join("")}</div>`:"";}
-async function upAct(action,id){try{await fn({action,id});}catch(e){return;}toast(action==="retry"?"Back in the queue":"Cancelled");refresh();}
-async function openUpload(){if(!reel)return;await flush();const r=reel;
- const taken=new Set(st.uploads.filter(u=>u.reel_id===r.id&&!["failed","cancelled"].includes(u.status)).map(u=>u.account_id));
- const yt=st.accounts.filter(a=>a.platform==="youtube"&&a.status!=="disconnected");
- const desc=((r.caption||"").trim()+"\n\n"+(r.hashtags||[]).map(t=>"#"+t).join(" ")).trim();
- const risky=/released song|Epidemic/i.test(r.track?.source||"");
- $("upf").innerHTML=`<div><label>Upload to</label><div class="alist">${yt.length?yt.map(a=>{const off=a.status!=="connected"||taken.has(a.id);
-   return `<label class="acct" style="cursor:${off?"default":"pointer"};${off?"opacity:.6":""}"><input type="checkbox" name="ua" value="${a.id}" ${off?"disabled":""}>${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="muted">YouTube${a.handle?" · "+esc(a.handle):""}${taken.has(a.id)?" · already on its way or posted":a.status!=="connected"?" · connect it again first":""}</span></span></label>`}).join("")
-   :`<div class="muted">No channels connected yet. <button onclick="upd.close();openAccounts()">Connect one</button></div>`}</div></div>
- <div><label>Title <span class="c" id="u_tc">${(r.title||"").length}/100</span></label><input class="ttl" id="u_title" maxlength="100" value="${esc(r.title)}"></div>
- <div><label>Description <span class="c hint">the caption and hashtags</span></label><textarea id="u_desc" rows="5" maxlength="5000">${esc(desc)}</textarea></div>
- <div class="row"><div class="grow"><label>When</label><select id="u_when" onchange="upWhen()"><option value="now">Now</option><option value="at" ${r.post_at?"selected":""}>At a set time…</option></select></div>
- <div class="grow" id="u_atw"><label>Goes public at (your time)</label><input id="u_at" type="datetime-local" value="${esc(r.post_at||"")}"></div>
- <div class="grow" id="u_privw"><label>Visibility</label><select id="u_priv"><option value="public">Public</option><option value="unlisted">Unlisted (only with the link)</option><option value="private">Private</option></select></div></div>
- <p class="muted" id="u_note"></p>
- ${risky?`<div class="card warn">♪ ${esc(r.track.source)}. On YouTube this can bring a copyright claim on the video, or a strike on the channel.</div>`:""}
- <div class="acts"><button class="pri" id="u_go" onclick="doUpload()">⬆ Upload</button><button onclick="upd.close()">Cancel</button></div>`;
- $("u_title").oninput=e=>$("u_tc").textContent=e.target.value.length+"/100";upWhen();$("upd").showModal();}
-function upWhen(){const at=$("u_when").value==="at";$("u_atw").style.display=at?"":"none";$("u_privw").style.display=at?"none":"";
- $("u_note").textContent=at?"YouTube gets the video now and keeps it private, then makes it public at that time by itself (nothing needs to be on).":"It goes up straight away; each channel shows its progress under Uploads.";}
-async function doUpload(){const ids=[...document.querySelectorAll("input[name=ua]:checked")].map(x=>x.value);if(!ids.length)return toast("Tick at least one channel",true);
- const at=$("u_when").value==="at";let publish_at=null;
- if(at){const v=$("u_at").value,d=new Date(v);if(!v||isNaN(d))return toast("Pick the time it goes public",true);if(d-Date.now()<10*60000)return toast("Pick a time at least 10 minutes from now",true);publish_at=d.toISOString();}
- const b=$("u_go");b.disabled=true;
- try{await fn({action:"create",reel_id:reel.id,account_ids:ids,title:$("u_title").value,description:$("u_desc").value,tags:reel.hashtags||[],privacy:$("u_priv").value,publish_at});}
- catch(e){b.disabled=false;return;}
- $("upd").close();toast(at?"Scheduled: it uploads now and goes public at that time":"Uploading: watch it under Uploads");await refresh();load(cur);}
-function drawAccounts(){const as=st.accounts.filter(a=>a.status!=="disconnected");
- $("alist").innerHTML=as.length?as.map(a=>`<div class="acct">${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="muted">${PL[a.platform]||esc(a.platform)}${a.handle?" · "+esc(a.handle):""}${a.status==="expired"?` · <span class="err">the login expired</span>`:""}</span></span>
-  ${a.status==="expired"?`<button onclick="connectYT()">Reconnect</button>`:""}<button class="bad" onclick="disconnectAcct('${a.id}')">Disconnect</button></div>`).join(""):`<div class="muted">No accounts connected yet.</div>`;}
-async function openAccounts(){await refresh();drawAccounts();if(!$("acd").open)$("acd").showModal();}
-async function connectYT(){const state="yt-"+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now());
- let ss=[];try{ss=JSON.parse(store.get("oauth_states")||"[]");}catch(e){}   // the last few tries all count (clicking Connect twice is fine)
- ss=ss.filter(x=>x&&Date.now()-x.t<30*60000).slice(-4);ss.push({s:state,t:Date.now()});store.set("oauth_states",JSON.stringify(ss));
- try{const j=await fn({action:"auth_url",platform:"youtube",redirect_uri:location.origin+"/connect.html",state});location.href=j.url;}catch(e){}}
-async function disconnectAcct(id){const a=acctById(id);if(!confirm(`Disconnect ${a?.name||"this account"}? Nothing can be uploaded to it until it's connected again.`))return;
- try{await fn({action:"disconnect",account_id:id});}catch(e){return;}toast("Disconnected");await refresh();drawAccounts();}
-document.addEventListener("keydown",e=>{if(["TEXTAREA","INPUT","SELECT"].includes(document.activeElement.tagName))return;
- const rs=st.reels.filter(r=>inTab(r,tab)),i=rs.findIndex(r=>r.id===cur);if(e.key==="j"&&rs[i+1])load(rs[i+1].id);if(e.key==="k"&&i>0)load(rs[i-1].id);});
+ $("dlg").close();toast(macOn()?"The Mac is making it. It shows under Being made, then To review.":"Queued. The Mac makes it when it's back on.");await refresh();go("#/content?kind=all&status=making");}
+// ── keys and start ──
+document.addEventListener("keydown",e=>{if(["TEXTAREA","INPUT","SELECT"].includes(document.activeElement.tagName)||document.querySelector("dialog[open]"))return;
+ if(view.page!=="reel"||!navIds.length)return;const i=navIds.indexOf(cur);if(e.key==="j"&&navIds[i+1])go("#/reel/"+encodeURIComponent(navIds[i+1]));if(e.key==="k"&&i>0)go("#/reel/"+encodeURIComponent(navIds[i-1]));});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
-(async()=>{if(!C.url){$("list").innerHTML=`<div class="empty">This page isn't connected to its database (config.js is missing).</div>`;return;}
- try{await loadOpts();}catch(e){}await refresh();const first=st.reels.find(r=>inTab(r,tab));if(first)await load(first.id);
- if(location.hash==="#accounts"){history.replaceState(null,"",location.pathname);openAccounts();}})();
+const setTop=()=>document.documentElement.style.setProperty("--toph",document.querySelector(".top").offsetHeight+"px");
+window.addEventListener("resize",()=>{setTop();if(!isPhone())closeDrawer();});
+(async()=>{applyTheme();drawMe();setTop();
+ if(!C.url){main.innerHTML=`<div class="empty">This page isn't connected to its database (config.js is missing).</div>`;return;}
+ try{await loadOpts();}catch(e){}await refresh();started=true;
+ if(!location.hash)history.replaceState(null,"",location.pathname+"#/dashboard");
+ await onRoute();})();
 </script></body></html>

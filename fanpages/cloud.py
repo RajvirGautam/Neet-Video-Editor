@@ -295,6 +295,31 @@ def _track_preview(t: dict) -> dict:
             "preview_drop": (drop - start) if drop is not None else None}
 
 
+def _avatars() -> list[dict]:
+    """The teachers with an avatar profile (avatar/characters/*.json), for the page's Avatar studio."""
+    out = []
+    for f in sorted((config.REPO / "avatar" / "characters").glob("*.json")):
+        try:
+            ch = json.loads(f.read_text(encoding="utf-8"))
+            photo = ""
+            ref = f.with_name(ch.get("face_reference", ""))
+            if ref.is_file():
+                from PIL import Image
+                im = Image.open(ref).convert("RGB")
+                side = min(im.size)
+                im = im.crop(((im.width - side) // 2, 0, (im.width + side) // 2, side)).resize((240, 240))
+                tmp = config.DATA / "cloud" / f"avatar_{f.stem}.jpg"
+                tmp.parent.mkdir(parents=True, exist_ok=True)
+                im.save(tmp, quality=88)
+                photo = f"_avatars/{f.stem}.jpg"
+                upload(photo, tmp, "image/jpeg")
+            out.append({"id": f.stem, "name": ch.get("display", f.stem), "subject": ch.get("subject", ""),
+                        "face_min": ch.get("face_min", 0.9), "photo": photo})
+        except Exception as e:                          # an avatar card is a nicety; never stop the options for it
+            log(f"cloud: avatar {f.stem}: {e}")
+    return out
+
+
 def publish_options() -> None:
     tracks = []
     for t in music.tracks():
@@ -305,7 +330,8 @@ def publish_options() -> None:
     from .studio import _pages
     people = [p for p in reels.people_with_clips() if p.get("role") != "topper"]
     rows = [{"key": "tracks", "value": tracks}, {"key": "people", "value": people},
-            {"key": "kinds", "value": reels.KINDS}, {"key": "pages", "value": _pages()}]
+            {"key": "kinds", "value": reels.KINDS}, {"key": "pages", "value": _pages()},
+            {"key": "avatars", "value": _avatars()}]
     rest("POST", "meta?on_conflict=key", [x | {"updated_at": now_iso()} for x in rows],
          "resolution=merge-duplicates,return=minimal")
     log(f"cloud: options up ({len(tracks)} tracks, {len(people)} teachers)")
@@ -323,6 +349,7 @@ def _render(rid: str, who: str) -> None:
     r = reels.get(rid)
     r["status"] = "rendering"
     r.pop("error", None)
+    r.pop("drive_wait", None)       # set again if Drive still refuses; a stale one would hide a real failure
     reels.save(r)
     push(rid, media=False, owned=True)
     r = reels.render(rid, who)
@@ -442,7 +469,13 @@ def run_one(job: dict) -> None:
         out = do(job)
         rest("PATCH", f"jobs?id=eq.{job['id']}", {"status": "done", "finished_at": now_iso(), "error": str(out)[:500]},
              "return=minimal")
-        log(f"cloud: done {label}")
+        try:
+            r = reels.get(out or job.get("reel_id") or "")
+            waiting = r.get("status") == "failed" and r.get("drive_wait")
+        except Exception:
+            waiting = False
+        log(f"cloud: {label}: still waiting for Google Drive (its clips are blocked again)" if waiting
+            else f"cloud: done {label}")
     except Exception as e:
         msg = str(e)[-600:] if isinstance(e, StepError) else f"{type(e).__name__}: {e}"[-600:]
         log(f"cloud: {label} failed: {msg}\n{traceback.format_exc()[-800:]}")
@@ -480,7 +513,7 @@ def prune() -> None:
         busy = {u["reel_id"] for u in rest("GET", "uploads?select=reel_id&status=in.(queued,uploading)") or []}
     except StepError:
         busy = set()
-    for row in rest("GET", "reels?select=id,status,updated_at,media&status=in.(rejected,posted)") or []:
+    for row in rest("GET", "reels?select=id,kind,status,updated_at,media&status=in.(rejected,posted)") or []:
         m = row.get("media") or {}
         age = now - datetime.fromisoformat(row["updated_at"])
         if row["id"] in busy:
@@ -488,7 +521,8 @@ def prune() -> None:
         if m.get("v") and not m.get("removed") and age > PRUNE_AFTER[row["status"]]:
             remove(listing(row["id"] + "/"))
             rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {"removed": True, "was": m}}, "return=minimal")
-            log(f"cloud: {row['id']}: removed its cloud video ({row['status']} {age.days} days ago; the Mac keeps it)")
+            keeps = "whoever made it keeps it" if row.get("kind") == "avatar" else "the Mac keeps it"
+            log(f"cloud: {row['id']}: removed its cloud video ({row['status']} {age.days} days ago; {keeps})")
 
 
 def recover(also_failed: bool = False) -> None:
