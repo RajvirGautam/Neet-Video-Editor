@@ -1,12 +1,16 @@
 """Instagram Reels through the Instagram Graph API (content publishing), resumable upload.
 
-Needs, per page (see README § Posting): the Instagram account as Business or Creator, linked
-to a Facebook Page; a Meta app with instagram_basic + instagram_content_publish (and
-pages_read_engagement / instagram_manage_insights for stats); a long-lived access token and
-the Instagram user id. Save them with:
-    fp auth instagram --page <id> --token <long-lived token> --ig-user-id <id>
-Long-lived tokens last about 60 days; `fp auth instagram` again with a fresh one before then
-(`fp doctor` warns when one is close to expiry).
+The usual way to post is the studio dashboard (Channels → Connect an Instagram account, then
+Upload; supabase/functions/uploads). This is the command-line route for `fp publish`.
+
+Needs, per page: the Instagram account as Business or Creator, invited as an Instagram Tester of
+the Meta app "Arivihan Neet Reels" (new Meta apps only get "Unified login", Facebook Login for
+Business). Its login gives a system-user token that never expires, with instagram_basic +
+instagram_content_publish. Save it with:
+    fp auth instagram --page <id> --token <token> [--ig-user-id <id>]
+Without --ig-user-id, the token's only Instagram account is used (from
+/me/assigned_instagram_accounts); with several, name one. An older long-lived user token
+(about 60 days) works too; `fp doctor` warns when one is close to expiry.
 
 Flow: create a REELS container with upload_type=resumable → send the file to the upload URL
 Meta returns → wait until the container is FINISHED → publish → read the permalink.
@@ -32,8 +36,16 @@ def version() -> str:
 
 def authorize(page_id: str, token: str, ig_user_id: str | None) -> dict:
     v = version()
-    if not ig_user_id:
-        raise StepError("give --ig-user-id (the Instagram professional account id from the Graph API Explorer)")
+    if not ig_user_id:                       # a system-user token lists the Instagram accounts it was given
+        try:
+            got = creds.http("GET", f"{GRAPH}/{v}/me/assigned_instagram_accounts?fields=id,username&access_token={token}").get("data", [])
+        except StepError:
+            got = []
+        if len(got) != 1:
+            names = ", ".join(f"{a.get('username')} ({a.get('id')})" for a in got)
+            raise StepError("give --ig-user-id" + (f": this token has {names}" if got else
+                            " (the token lists no Instagram account by itself)"))
+        ig_user_id = str(got[0]["id"])
     me = creds.http("GET", f"{GRAPH}/{v}/{ig_user_id}?fields=id,username&access_token={token}")
     dbg = {}
     try:

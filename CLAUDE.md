@@ -152,11 +152,19 @@ Tokens are per machine: `fp auth youtube|instagram --page <id>`. Never put them 
    together, resets 1:30 pm IST). Since 2 Nov 2026 unaudited projects can upload public videos. An
    audit (support.google.com/youtube/contact/yt_api_form) is only for more than 100 a day.
 
-**Instagram**
-1. The account must be Business or Creator, linked to a Facebook Page, with a Meta app that
-   has `instagram_content_publish`.
-2. Run `fp auth instagram --page <id> --token <long-lived> --ig-user-id <id>`.
-3. Tokens last about 60 days.
+**Instagram** (the dashboard's Connect button is the main way; see "Uploading from the dashboard")
+1. Meta app **Arivihan Neet Reels** (app id `1831454321414360`), use case Instagram API, in
+   **development mode**, business verification skipped. New Meta apps can't use "Instagram
+   login"; it uses **API setup with Unified login** (Facebook Login for Business). Its
+   configuration `1209972071715517` gives a **system-user token that never expires**
+   (`instagram_basic`, `instagram_content_publish`).
+2. Each fan page's account: professional (Creator or Business), added under App roles → Roles as an
+   **Instagram Tester**, and the invite accepted on instagram.com/accounts/manage_access. No Facebook
+   Page or App Review is needed while we only post to our own accounts.
+3. Redirect URL registered in Meta: `.../connect.html` (and `.../privacy.html`, a leftover from the
+   first test; remove it).
+4. App id, secret and configuration id: `<tools folder>/credentials/instagram_app.json`
+   (`app_id`, `app_secret`, `config_id`). CLI: `fp auth instagram --page <id> --token <token>`.
 
 ## Hosting the studio (free, always on)
 
@@ -275,12 +283,16 @@ Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
 - **Retired:** `scripts/host_studio.sh` (a quick tunnel from this Mac). Its link changed on every
   network drop or sleep. `fp studio` still runs locally, but its edits don't reach the cloud.
 
-## Uploading from the dashboard (YouTube, since 8 Dec 2026)
+## Uploading from the dashboard (YouTube since 8 Dec 2026, Instagram since 9 Dec 2026)
 
 - **For the team:** 👤 Accounts → Connect a YouTube channel (sign in as the channel's owner or Brand
   Account manager; YouTube Studio "Editor" access isn't enough). On a reel in Ready to upload:
   ⬆ Upload → tick channels → title, description, Now (public/unlisted/private) or a time it goes
   public → each channel shows waiting → uploading → live, with a link and Retry.
+- **Instagram, for the team:** Channels → Connect an Instagram account → log in to Instagram as the
+  fan page (it must be a tester of the Meta app). One login can bring several accounts. In Upload,
+  Instagram posts are always public, the title isn't used, the description is the caption (2,200
+  characters, 30 hashtags), and the sound in the video is what's posted.
 - **Open by the user's choice** (8 Dec 2026): anyone with the link can connect, upload and
   disconnect. Logins are never readable by the page.
 - **How it works:** the page calls the Edge Function `uploads` (`supabase/functions/uploads/index.ts`,
@@ -292,20 +304,24 @@ Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
     saving the place after each, so a function cut off at its time limit continues on the next run.
   - The pg_cron job `uploads-tick` wakes the function every minute **only while there's work**.
   - "At a set time" uploads at once as private with YouTube's `publishAt`; YouTube publishes it.
+  - Instagram: the queue holds the upload until `publish_at`, then makes a REELS container from the
+    video's public URL in bucket `reels` (cover: the thumbnail), waits for Instagram to process it
+    (about 30 s), and publishes. `private.upload_sessions.session_url` keeps `ig:c:<container>`, then
+    `ig:m:<media>`, so a cut-off run never posts twice. A Meta error 190 marks the account expired.
   - On success the reel becomes `posted` (first link in `posted_url`, `edited_at` set so
     `cloud.pull` brings it to the Mac) and the history gets "uploaded to YouTube · <channel>".
   - `cloud.prune` keeps a reel's cloud video while an upload of it is waiting.
-- **Pages:** `cloud/web/connect.html` is Google's return address
+- **Pages:** `cloud/web/connect.html` is Google's and Meta's return address (it tells them apart by the state's `yt-`/`ig-` prefix)
   (`https://arivihan-reels-studio-cn9.pages.dev/connect.html`; Cloudflare serves it at `/connect`, so
   the page always sends `/connect.html`). `cloud/web/privacy.html` is the consent screen's privacy
   link.
 - **Changing it:** `scripts/cloud.sh functions` deploys the function and sets its secrets
-  (`YT_CLIENT_ID`, `YT_CLIENT_SECRET` from the credentials file, `OAUTH_REDIRECTS`). Setting
+  (`YT_CLIENT_ID`, `YT_CLIENT_SECRET` from the credentials file, `OAUTH_REDIRECTS`, and
+  `IG_APP_ID`, `IG_APP_SECRET`, `IG_CONFIG_ID` from `instagram_app.json`). A Mac without
+  `avatar_token` in its settings keeps the live avatar token instead of making a new one. Setting
   secrets needs the Supabase **Administrator** role; Developer can only deploy. New tables: the
   "uploads" section at the end of `cloud/schema.sql` (it ran on its own; `scripts/cloud.sh schema`
   runs the whole file and is safe).
-- **Instagram:** not built yet. The tables and screens are made for it (`platform`, holding uploads
-  until `publish_at`, since Instagram's API can't schedule).
 
 ## Rules that are easy to break
 

@@ -652,30 +652,32 @@ function renderUploads(){const ready=st.reels.filter(r=>r.status==="approved");
   <button class="btn sm pri" onclick="uploadReel('${esc(r.id)}')" ${r.media?.video?"":"disabled"}>${ic("upload",18)}Upload</button></div>`}).join("")}</div>${ready.length>5?`<p style="margin:0;padding:12px 24px 20px"><button class="lnk" onclick="showAllReady=!showAllReady;renderUploads()">${showAllReady?"Show fewer":"Show all "+ready.length}</button></p>`:""}`:`<p class="small muted" style="margin:8px 24px 20px">Nothing is waiting. Reels appear here once they're passed for upload.</p>`}</section>
  <section class="card flush" style="margin-bottom:24px"><h2>Upload history</h2>${st.uploads.length?`<div class="list" style="margin-top:8px">${st.uploads.map(u=>upLine(u,true)).join("")}</div>`:`<p class="small muted" style="margin:8px 24px 20px">Nothing uploaded yet.</p>`}</section>
  <section class="card" id="channels"><h2>Channels</h2><div class="stack" id="alist"></div>
- <p class="small muted" style="margin:16px 0">To connect a channel, sign in with the Google account that owns or manages it. If that account has several channels, Google asks which one: pick the fan page's. Do it once per channel.</p>
- <button class="btn" onclick="connectYT()" style="color:var(--blue)">${ic("plus",18)}Connect a YouTube channel</button></section>`;
+ <p class="small muted" style="margin:16px 0 8px"><b>YouTube:</b> sign in with the Google account that owns or manages the channel. If that account has several channels, Google asks which one: pick the fan page's. Do it once per channel.</p>
+ <p class="small muted" style="margin:0 0 16px"><b>Instagram:</b> the account must be a professional (Creator or Business) account, invited as an Instagram Tester of the Meta app "Arivihan Neet Reels" with the invite accepted. Log in to Instagram as that account when Meta asks. The login never runs out.</p>
+ <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" onclick="connectAcct('youtube')" style="color:var(--blue)">${ic("plus",18)}Connect a YouTube channel</button>
+ <button class="btn" onclick="connectAcct('instagram')" style="color:var(--blue)">${ic("plus",18)}Connect an Instagram account</button></div></section>`;
  drawAccounts();}
 function uploadReel(id){afterLoad="upload";go("#/reel/"+encodeURIComponent(id));}
 function drawAccounts(){const el=$("alist");if(!el)return;const as=st.accounts.filter(a=>a.status!=="disconnected");
  el.innerHTML=as.length?as.map(a=>`<div class="acct">${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="small muted">${PL[a.platform]||esc(a.platform)}${a.handle?" · "+esc(a.handle):""}${a.status==="expired"?` · <span class="badtxt">the login expired</span>`:a.status==="connected"?" · connected":""}</span></span>
-  ${a.status==="expired"?`<button class="btn sm" onclick="connectYT()">Reconnect</button>`:""}<button class="btn sm text" onclick="disconnectAcct('${esc(a.id)}')">Disconnect</button></div>`).join(""):`<div class="small muted">No channels connected yet.</div>`;}
+  ${a.status==="expired"?`<button class="btn sm" onclick="connectAcct('${esc(a.platform)}')">Reconnect</button>`:""}<button class="btn sm text" onclick="disconnectAcct('${esc(a.id)}')">Disconnect</button></div>`).join(""):`<div class="small muted">No channels connected yet.</div>`;}
 function openAccounts(){go("#/channels");}
-async function connectYT(){const state="yt-"+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now());
+async function connectAcct(platform){const state=(platform==="instagram"?"ig-":"yt-")+(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now());   // connect.html reads the platform from the prefix
  let ss=[];try{ss=JSON.parse(store.get("oauth_states")||"[]");}catch(e){}   // the last few tries all count (clicking Connect twice is fine)
  ss=ss.filter(x=>x&&Date.now()-x.t<30*60000).slice(-4);ss.push({s:state,t:Date.now()});store.set("oauth_states",JSON.stringify(ss));
- try{const j=await fn({action:"auth_url",platform:"youtube",redirect_uri:location.origin+"/connect.html",state});location.href=j.url;}catch(e){}}
+ try{const j=await fn({action:"auth_url",platform,redirect_uri:location.origin+"/connect.html",state});location.href=j.url;}catch(e){}}
 async function disconnectAcct(id){const a=acctById(id);if(!confirm(`Disconnect ${a?.name||"this account"}? Nothing can be uploaded to it until it's connected again.`))return;
  try{await fn({action:"disconnect",account_id:id});}catch(e){return;}toast("Disconnected");await refresh();drawAccounts();}
 // ── the Upload window ──
 async function openUpload(){if(!reel)return;await flush();const r=reel,th=pub(r.media?.thumb);
  const taken=new Set(st.uploads.filter(u=>u.reel_id===r.id&&!["failed","cancelled"].includes(u.status)).map(u=>u.account_id));
- const yt=st.accounts.filter(a=>a.platform==="youtube"&&a.status!=="disconnected");
+ const yt=st.accounts.filter(a=>(a.platform==="youtube"||a.platform==="instagram")&&a.status!=="disconnected");
  const desc=((r.caption||"").trim()+"\n\n"+(r.hashtags||[]).map(t=>"#"+t).join(" ")).trim();
  const risky=/released song|Epidemic/i.test(r.track?.source||"");upAt=!!r.post_at;
  $("updT").innerHTML=`Upload <span class="small muted" style="font-weight:400">· ${esc(tname(r))}</span>`;
  $("upf").innerHTML=`<div class="dbody"><div class="dcols"><div class="dmain">
  <div class="stack" style="gap:8px"><b style="font-size:13px;font-weight:500">Upload to</b>${yt.length?yt.map(a=>{const off=a.status!=="connected"||taken.has(a.id);
-   return `<label class="acct${off?" off":""}"><input type="checkbox" name="ua" value="${esc(a.id)}" ${off?"disabled":""}>${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="xs muted">YouTube${a.handle?" · "+esc(a.handle):""}${taken.has(a.id)?" · already on its way or posted":a.status!=="connected"?" · connect it again first":""}</span></span></label>`}).join("")
+   return `<label class="acct${off?" off":""}"><input type="checkbox" name="ua" value="${esc(a.id)}" data-p="${esc(a.platform)}" onchange="upPlat()" ${off?"disabled":""}>${avatar(a)}<span class="nm"><b>${esc(a.name)}</b><span class="xs muted">${PL[a.platform]||esc(a.platform)}${a.handle?" · "+esc(a.handle):""}${taken.has(a.id)?" · already on its way or posted":a.status!=="connected"?" · connect it again first":""}</span></span></label>`}).join("")
    :`<div class="small muted">No channels connected yet. <button class="lnk" onclick="upd.close();openAccounts()">Connect one</button></div>`}</div>
  <label class="fld"><span class="lab"><span>Title</span><span id="u_tc">${(r.title||"").length}/100</span></span><input id="u_title" maxlength="100" value="${esc(r.title)}"></label>
  <label class="fld"><span class="lab"><span>Description</span><span>the caption and hashtags</span></span><textarea id="u_desc" rows="5" maxlength="5000">${esc(desc)}</textarea></label>
@@ -683,15 +685,20 @@ async function openUpload(){if(!reel)return;await flush();const r=reel,th=pub(r.
  <label class="fld" id="u_atw" style="flex:1 1 220px"><span class="lab">Goes public at (your time)</span><input id="u_at" type="datetime-local" value="${esc(r.post_at||"")}"></label>
  <label class="fld" id="u_privw" style="flex:1 1 220px"><span class="lab">Visibility</span><select id="u_priv"><option value="public">Public</option><option value="unlisted">Unlisted (only with the link)</option><option value="private">Private</option></select></label></div>
  <p class="small muted" id="u_note" style="margin:0"></p>
- ${risky?`<div class="note warn">${ic("warn",18)}<span>${esc(r.track.source)}. On YouTube this can bring a copyright claim on the video, or a strike on the channel.</span></div>`:""}
+ <div class="note info" id="u_ig" style="display:none">${ic("info",18)}<span>Instagram: the reel is always public there (Visibility is for YouTube), the title isn't used, and the description becomes the caption (at most 2,200 characters and 30 hashtags). The sound in the video is what's posted: Instagram's own music can't be added through its API.</span></div>
+ ${risky?`<div class="note warn">${ic("warn",18)}<span>${esc(r.track.source)}. On YouTube this can bring a copyright claim on the video, or a strike on the channel. On Instagram the sound can be muted or the reel blocked.</span></div>`:""}
  ${r.kind==="avatar"?`<div class="note info">${ic("info",18)}<span>This reel uses an AI avatar of a real teacher, so it goes up with YouTube's "Altered or synthetic content" label switched on. That's automatic for every avatar reel.</span></div>`:""}
  </div><div class="dside">${th?`<img src="${th}" alt="" style="width:180px;height:320px;object-fit:cover;border-radius:12px">`:""}<span class="xs muted">${esc(r.id)}${r.duration?" · "+Math.round(r.duration)+" s":""}</span></div></div></div>
  <div class="dfoot"><button class="btn text" onclick="upd.close()">Cancel</button><button class="btn pri" id="u_go" onclick="doUpload()">${ic("upload",18)}Upload</button></div>`;
  $("u_title").oninput=e=>$("u_tc").textContent=e.target.value.length+"/100";setWhen(upAt);$("upd").showModal();}
 function setWhen(at){upAt=at;$("u_now").setAttribute("aria-checked",String(!at));$("u_later").setAttribute("aria-checked",String(at));
  $("u_atw").style.display=at?"":"none";$("u_privw").style.display=at?"none":"";
- $("u_note").textContent=at?"YouTube gets the video now and keeps it private, then makes it public at that time by itself (nothing needs to be on).":"It goes up straight away; each channel shows its progress under Uploads.";}
-async function doUpload(){const ids=[...document.querySelectorAll("input[name=ua]:checked")].map(x=>x.value);if(!ids.length)return toast("Tick at least one channel",true);
+ $("u_note").textContent=at?"YouTube gets the video now and keeps it private, then makes it public at that time by itself. Instagram can't schedule, so the studio posts it there at that time (nothing needs to be on).":"It goes up straight away; each channel shows its progress under Uploads.";}
+function upPlat(){const ig=[...document.querySelectorAll("input[name=ua]:checked")].some(x=>x.dataset.p==="instagram");$("u_ig").style.display=ig?"":"none";}
+async function doUpload(){const box=[...document.querySelectorAll("input[name=ua]:checked")],ids=box.map(x=>x.value);if(!ids.length)return toast("Tick at least one channel",true);
+ if(box.some(x=>x.dataset.p==="instagram")){const d=$("u_desc").value,n=(d.match(/#[^\s#]+/g)||[]).length;
+  if([...d].length>2200)return toast(`Instagram's caption limit is 2,200 characters; the description has ${[...d].length}`,true);
+  if(n>30)return toast(`Instagram allows 30 hashtags; the description has ${n}`,true);}
  let publish_at=null;
  if(upAt){const v=$("u_at").value,d=new Date(v);if(!v||isNaN(d))return toast("Pick the time it goes public",true);if(d-Date.now()<10*60000)return toast("Pick a time at least 10 minutes from now",true);publish_at=d.toISOString();}
  const b=$("u_go");b.disabled=true;

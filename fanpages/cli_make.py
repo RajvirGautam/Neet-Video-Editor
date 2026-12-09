@@ -285,7 +285,7 @@ def run(a) -> bool:
             youtube.authorize(a.page)
         else:
             if not a.token:
-                raise SystemExit("give --token (a long-lived Instagram Graph API token) and --ig-user-id")
+                raise SystemExit("give --token (the system-user token from the Meta login; see publish/instagram.py)")
             instagram.authorize(a.page, a.token, a.ig_user_id)
     elif a.cmd == "track":
         from . import track

@@ -19,17 +19,19 @@ function show(title,msg,cls){box.innerHTML=`<h1 class="${cls||""}">${esc(title)}
  let ss=[];try{ss=JSON.parse(localStorage.getItem("oauth_states")||"[]");}catch(e){}
  const st=q.get("state")||"",hit=ss.find(x=>x&&x.s===st&&Date.now()-x.t<30*60000);
  try{localStorage.setItem("oauth_states",JSON.stringify(ss.filter(x=>x&&x.s!==st)));}catch(e){}   // each sign-in works once
- if(q.get("error"))return show("Not connected",q.get("error")==="access_denied"?"The Google sign-in was cancelled.":"Google said: "+q.get("error"),"bad");
+ const ig=st.startsWith("ig-"),site=ig?"Meta":"Google";            // the studio starts Instagram sign-ins with "ig-", YouTube's with "yt-"
+ if(q.get("error"))return show("Not connected",q.get("error")==="access_denied"?`The ${site} sign-in was cancelled.`:`${site} said: `+(q.get("error_description")||q.get("error")),"bad");
  if(!q.get("code"))return show("Nothing to connect","Start from the Accounts screen in the studio.","bad");
  if(!st||!hit)return show("Not connected",ss.length?"That sign-in is older than 30 minutes or was already used. Start again from the Accounts screen.":"This sign-in didn't start in this browser (or its site data was cleared). Start again from the Accounts screen, in this browser.","bad");
  if(!C.url)return show("Not connected","This page isn't linked to the studio's database (config.js is missing).","bad");
  let who="";try{who=localStorage.getItem("who")||"";}catch(e){}
  try{
   const r=await fetch(C.url+"/functions/v1/uploads",{method:"POST",headers:{apikey:C.key,"Content-Type":"application/json"},
-   body:JSON.stringify({action:"connect",platform:"youtube",code:q.get("code"),redirect_uri:location.origin+"/connect.html",who})});
+   body:JSON.stringify({action:"connect",platform:ig?"instagram":"youtube",code:q.get("code"),redirect_uri:location.origin+"/connect.html",who})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)return show("Not connected",j.error||("error "+r.status),"bad");
-  show("Connected ✓",`${j.account.name}${j.account.handle?" ("+j.account.handle+")":""} can now be picked when uploading.`,"ok");
+  const as=j.accounts||[j.account];                                   // one Meta login can bring several Instagram accounts
+  show("Connected ✓",`${as.map(a=>a.handle==="@"+a.name?a.handle:a.name+(a.handle?" ("+a.handle+")":"")).join(", ")} can now be picked when uploading.`,"ok");
   setTimeout(()=>location.href="./#accounts",2500);
  }catch(e){show("Not connected","Couldn't reach the studio's server. Check the internet connection and try again.","bad");}
 })();

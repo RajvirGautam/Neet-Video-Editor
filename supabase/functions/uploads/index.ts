@@ -1,8 +1,9 @@
-// Uploads for the Reels Studio page: connect YouTube channels, then send passed reels to them.
+// Uploads for the Reels Studio page: connect YouTube channels and Instagram accounts, then send
+// passed reels to them.
 //
 // The page (cloud/web) calls this with POST {action, ...}:
-//   auth_url    {platform, redirect_uri, state}      → {url}: Google's sign-in page
-//   connect     {platform, code, redirect_uri, who}  → {account}: stores the channel's login
+//   auth_url    {platform, redirect_uri, state}      → {url}: Google's or Meta's sign-in page
+//   connect     {platform, code, redirect_uri, who}  → {account, accounts}: stores the login
 //   create      {reel_id, account_ids, title, description, tags, privacy, publish_at, who} → {ids}
 //   retry       {id}   a failed upload goes back in the queue (it continues where it stopped)
 //   cancel      {id}   an upload that hasn't started
@@ -11,8 +12,14 @@
 //
 // Open by the user's choice (anyone with the dashboard link may upload); deploy with
 // --no-verify-jwt. The logins never leave this function and the `private` schema.
-// Secrets: YT_CLIENT_ID, YT_CLIENT_SECRET, OAUTH_REDIRECTS (comma-separated allowed redirect URIs).
-// Deploy: scripts/cloud.sh functions.
+// Secrets: YT_CLIENT_ID, YT_CLIENT_SECRET, OAUTH_REDIRECTS (comma-separated allowed redirect URIs),
+// IG_APP_ID, IG_APP_SECRET, IG_CONFIG_ID (the Meta app "Arivihan Neet Reels" and its Facebook Login
+// for Business configuration). Deploy: scripts/cloud.sh functions.
+//
+// Instagram: Meta's login gives a system-user token that never expires and covers every Instagram
+// account the person picked; each becomes an account here. Its API can't schedule, so an upload with
+// a time waits in the queue until then. A post is a REELS container made from the video's public URL
+// in bucket "reels" (Instagram fetches it), then published once Instagram has processed it.
 import postgres from "npm:postgres@3.4.5";
 
 const BASE = Deno.env.get("SUPABASE_URL") ?? "";
@@ -20,6 +27,14 @@ const YT_ID = Deno.env.get("YT_CLIENT_ID") ?? "";
 const YT_SECRET = Deno.env.get("YT_CLIENT_SECRET") ?? "";
 const REDIRECTS = (Deno.env.get("OAUTH_REDIRECTS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
+const IG_ID = Deno.env.get("IG_APP_ID") ?? "";
+const IG_SECRET = Deno.env.get("IG_APP_SECRET") ?? "";
+const IG_CONFIG = Deno.env.get("IG_CONFIG_ID") ?? "";
+const GRAPH = "https://graph.facebook.com/v23.0";
+const IG_CAPTION = 2200;            // Instagram's caption limit (characters), and at most 30 hashtags
+const IG_TAGS = 30;
+const PLATFORM: Record<string, string> = { youtube: "YouTube", instagram: "Instagram" };
+const NOT_READY = "Instagram is still processing the video.";
 const CHUNK = 8 * 1024 * 1024;      // YouTube wants multiples of 256 KiB
 const BUDGET_MS = 110_000;          // the free plan stops a function at 150 s; leave room to hand back
 const MAX_TRIES = 6;
@@ -34,6 +49,7 @@ const sql = postgres(Deno.env.get("SUPABASE_DB_URL") ?? "", { prepare: false, ma
 
 class Fail extends Error {
   oauth?: string;
+  meta?: number;                    // Meta's error code (190: the login is no longer valid)
   constructor(msg: string, public code = 400) {
     super(msg);
   }
@@ -110,7 +126,8 @@ function checkRedirect(u: unknown) {
 }
 
 function authUrl(b: Any) {
-  if (b.platform !== "youtube") throw new Fail("Only YouTube can be connected for now.");
+  if (b.platform === "instagram") return igAuthUrl(b);
+  if (b.platform !== "youtube") throw new Fail("Pick YouTube or Instagram.");
   if (!YT_ID) throw new Fail("YouTube isn't set up on the server yet.", 500);
   checkRedirect(b.redirect_uri);
   const q = new URLSearchParams({
@@ -152,7 +169,8 @@ function gerr(j: Any, status: number) {
 }
 
 async function connect(b: Any) {
-  if (b.platform !== "youtube") throw new Fail("Only YouTube can be connected for now.");
+  if (b.platform === "instagram") return await igConnect(b);
+  if (b.platform !== "youtube") throw new Fail("Pick YouTube or Instagram.");
   checkRedirect(b.redirect_uri);
   if (!b.code) throw new Fail("Google didn't send a sign-in code. Try connecting again.");
   const tok = await form("https://oauth2.googleapis.com/token", {
@@ -191,7 +209,7 @@ async function connect(b: Any) {
         expires_at = excluded.expires_at, scope = excluded.scope, updated_at = now()`;
     return a;
   });
-  return { account: acc };
+  return { account: acc, accounts: [acc] };
 }
 
 /** A fresh access token for an account (refreshing it when it's close to expiry, or when forced). */
@@ -217,6 +235,113 @@ async function token(accountId: string, force = false): Promise<string> {
     }
     throw e;
   }
+}
+
+// ── Instagram (Meta) sign-in ────────────────────────────────────────────────
+function igAuthUrl(b: Any) {
+  if (!IG_ID || !IG_SECRET || !IG_CONFIG) throw new Fail("Instagram isn't set up on the server yet.", 500);
+  checkRedirect(b.redirect_uri);
+  const q = new URLSearchParams({
+    client_id: IG_ID, config_id: IG_CONFIG, display: "page", override_default_response_type: "true",
+    redirect_uri: String(b.redirect_uri), response_type: "code", state: String(b.state ?? "").slice(0, 200), prompt: "login",
+  });
+  return { url: "https://www.facebook.com/dialog/oauth?" + q };
+}
+
+/** What Meta's error means for the team. Transient ones come back as plain Errors (retried by the queue). */
+function igError(j: Any, status: number): Error {
+  const e = j?.error ?? {};
+  const code = Number(e.code ?? 0), sub = Number(e.error_subcode ?? 0);
+  if (sub === 2207027) return new Error(NOT_READY);
+  const known: Record<number, string> = {
+    2207042: "This account has reached Instagram's limit of 100 posts a day. Press Retry tomorrow.",
+    2207026: "Instagram doesn't accept this video's format. Re-render the reel, then upload again.",
+    2207052: "Instagram couldn't fetch the video from the cloud. Press Retry; if it keeps failing, re-render the reel.",
+    2207050: "This Instagram account is restricted or inactive. Check it in the Instagram app.",
+    2207004: "The cover image is too big for Instagram. Re-render the reel, then upload again.",
+  };
+  let msg = known[sub] || e.error_user_msg || e.message || `Instagram answered ${status}`;
+  if (code === 190) msg = "Meta ended this account's login. Connect it again on the Channels screen, then press Retry.";
+  else if (code === 10 || code === 200) msg = "This account's login doesn't allow posting. Connect it again and allow everything Meta asks.";
+  else if ([4, 17, 32, 613].includes(code)) msg = "Meta is limiting how fast we post. Press Retry in an hour.";
+  const transient = !known[sub] && code !== 190 && (e.is_transient || status >= 500 || code === 1 || code === 2);
+  const err = transient ? new Error(msg) : new Fail(msg);
+  if (err instanceof Fail) err.meta = code;
+  return err;
+}
+
+async function graph(method: "GET" | "POST", path: string, tok: string, params: Record<string, string> = {}) {
+  const q = new URLSearchParams({ ...params, access_token: tok });
+  const r = method === "GET"
+    ? await fetch(`${GRAPH}/${path}?${q}`)
+    : await fetch(`${GRAPH}/${path}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: q });
+  const j: Any = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw igError(j, r.status);
+  return j;
+}
+
+async function igConnect(b: Any) {
+  if (!IG_ID || !IG_SECRET) throw new Fail("Instagram isn't set up on the server yet.", 500);
+  checkRedirect(b.redirect_uri);
+  if (!b.code) throw new Fail("Meta didn't send a sign-in code. Try connecting again.");
+  const q = new URLSearchParams({ client_id: IG_ID, client_secret: IG_SECRET, redirect_uri: String(b.redirect_uri), code: String(b.code) });
+  const r = await fetch(`${GRAPH}/oauth/access_token?${q}`);
+  const j: Any = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) {
+    throw new Fail(r.status === 400 && /code/i.test(j?.error?.message ?? "")
+      ? "That sign-in was already used or is too old. Start again from the Channels screen."
+      : (j?.error?.message || `Meta answered ${r.status}`));
+  }
+  const tok = String(j.access_token);
+  const dbg: Any = (await graph("GET", "debug_token", `${IG_ID}|${IG_SECRET}`, { input_token: tok })).data ?? {};
+  const scopes: string[] = dbg.scopes ?? [];
+  if (!scopes.includes("instagram_content_publish")) {
+    throw new Fail("Meta didn't give posting access. Connect again and allow everything Meta asks.");
+  }
+  const list: Any[] = (await graph("GET", "me/assigned_instagram_accounts", tok, { fields: "id,username", limit: "100" })).data ?? [];
+  if (!list.length) {
+    throw new Fail("That login didn't include an Instagram account. Connect again and pick the fan page's account when Meta asks. "
+      + "It has to be a professional account, invited as an Instagram Tester of the Meta app.");
+  }
+  const expires = dbg.expires_at ? new Date(Number(dbg.expires_at) * 1000) : null;   // 0: never
+  const accs = await sql.begin(async (tx) => {
+    const out: Any[] = [];
+    for (const ig of list) {
+      const name = String(ig.username ?? ig.id);
+      const [a] = await tx`
+        insert into public.accounts (platform, remote_id, name, handle, picture, status, error, connected_by, connected_at, updated_at)
+        values ('instagram', ${String(ig.id)}, ${name}, ${"@" + name}, '', 'connected', '', ${who(b.who)}, now(), now())
+        on conflict (platform, remote_id) do update set name = excluded.name, handle = excluded.handle,
+          status = 'connected', error = '', connected_by = excluded.connected_by, connected_at = now(), updated_at = now()
+        returning id, platform, name, handle`;
+      // a system-user token is used as it is: there's nothing to refresh, so it's kept in both columns
+      await tx`
+        insert into private.account_tokens (account_id, refresh_token, access_token, expires_at, scope, updated_at)
+        values (${a.id}, ${tok}, ${tok}, ${expires}, ${scopes.join(" ")}, now())
+        on conflict (account_id) do update set refresh_token = excluded.refresh_token, access_token = excluded.access_token,
+          expires_at = excluded.expires_at, scope = excluded.scope, updated_at = now()`;
+      out.push(a);
+    }
+    return out;
+  });
+  return { account: accs[0], accounts: accs };
+}
+
+async function igToken(accountId: string): Promise<string> {
+  const [t] = await sql`select access_token from private.account_tokens where account_id = ${accountId}`;
+  if (!t?.access_token) throw new Fail("This account isn't connected any more. Connect it again on the Channels screen.");
+  return t.access_token;
+}
+
+/** Instagram's caption: the description, held to its limits (2,200 characters, 30 hashtags). */
+function igCaption(text: string): string {
+  return text.slice(0, IG_CAPTION);
+}
+
+function igCheck(text: string) {
+  if ([...text].length > IG_CAPTION) throw new Fail(`The description is over Instagram's limit (${IG_CAPTION} characters). Shorten it.`);
+  const tags = (text.match(/#[^\s#]+/g) ?? []).length;
+  if (tags > IG_TAGS) throw new Fail(`Instagram allows ${IG_TAGS} hashtags and the description has ${tags}. Remove some.`);
 }
 
 // ── the page's requests ─────────────────────────────────────────────────────
@@ -250,17 +375,20 @@ async function create(b: Any) {
   const accs = await sql`select id, platform, name, status from public.accounts where id in ${sql(ids)}`;
   if (accs.length !== ids.length) throw new Fail("One of those accounts no longer exists. Reload the page.");
   for (const a of accs) {
-    if (a.status !== "connected") throw new Fail(`${a.name} needs to be connected again first (Accounts).`);
-    if (a.platform !== "youtube") throw new Fail("Instagram uploads aren't built yet.");
+    if (a.status !== "connected") throw new Fail(`${a.name} needs to be connected again first (Channels).`);
+    if (!["youtube", "instagram"].includes(a.platform)) throw new Fail(`${a.name}: uploads to ${a.platform} aren't built.`);
   }
+  if (accs.some((a: Any) => a.platform === "instagram")) igCheck(description);
   const by = who(b.who);
   try {
     const out = await sql.begin(async (tx) => {
       const made: string[] = [];
       for (const a of accs) {
+        // Instagram has no unlisted or private reels: a post there is always public
+        const priv = a.platform === "instagram" ? "public" : privacy;
         const [u] = await tx`
           insert into public.uploads (reel_id, account_id, platform, title, description, tags, privacy, publish_at, video, who)
-          values (${reel.id}, ${a.id}, ${a.platform}, ${title}, ${description}, ${pgArray(tags)}::text[], ${privacy}, ${publishAt}, ${video}, ${by})
+          values (${reel.id}, ${a.id}, ${a.platform}, ${title}, ${description}, ${pgArray(tags)}::text[], ${priv}, ${publishAt}, ${video}, ${by})
           returning id`;
         made.push(u.id);
       }
@@ -298,8 +426,9 @@ async function cancel(b: Any) {
 async function disconnect(b: Any) {
   const id = String(b.account_id ?? "");
   if (!UUID.test(id)) throw new Fail("Which account?");
-  const [t] = await sql`select refresh_token from private.account_tokens where account_id = ${id}`;
-  if (t) {
+  const [t] = await sql`select t.refresh_token, a.platform from private.account_tokens t join public.accounts a on a.id = t.account_id
+                        where t.account_id = ${id}`;
+  if (t && t.platform === "youtube") {             // an Instagram login is a system-user token, shared by its accounts: just forget it
     await fetch("https://oauth2.googleapis.com/revoke", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ token: t.refresh_token }),
@@ -341,6 +470,10 @@ async function work() {
 async function failed(u: Any, e: unknown) {
   const msg = (e instanceof Error ? e.message : String(e)).slice(0, 500);
   console.error("upload", u.id, msg);
+  if (e instanceof Fail && e.meta === 190) {        // Meta ended the login: the account shows "the login expired"
+    await sql`update public.accounts set status = 'expired', error = 'Meta ended this login. Connect the account again.',
+              updated_at = now() where id = ${u.account_id}`;
+  }
   if (!(e instanceof Fail) && u.attempts < 4) {     // a network hiccup: try again on the next tick
     await sql`update public.uploads set status = 'queued', claimed_at = null, error = ${"Retrying: " + msg}, updated_at = now()
               where id = ${u.id}`;
@@ -349,10 +482,20 @@ async function failed(u: Any, e: unknown) {
   await sql`update public.uploads set status = 'failed', claimed_at = null, error = ${msg}, updated_at = now() where id = ${u.id}`;
 }
 
+/** The public link of a file in bucket "reels". */
+const stored = (p: string) => `${BASE}/storage/v1/object/public/reels/${String(p).split("/").map(encodeURIComponent).join("/")}`;
+
+/** Out of time: the next tick continues from where this one stopped. */
+async function later(u: Any) {
+  await sql`update public.uploads set status = 'queued', claimed_at = null, attempts = greatest(attempts - 1, 0),
+            updated_at = now() where id = ${u.id}`;
+}
+
 async function runOne(u: Any, t0: number) {
-  if (u.platform !== "youtube") throw new Fail("Instagram uploads aren't built yet.");
   if (u.attempts > MAX_TRIES) throw new Fail(`Gave up after ${MAX_TRIES} tries. Press Retry to start again.`);
-  const src = `${BASE}/storage/v1/object/public/reels/${String(u.video).split("/").map(encodeURIComponent).join("/")}`;
+  if (u.platform === "instagram") return await igRun(u, t0);
+  if (u.platform !== "youtube") throw new Fail(`Uploads to ${u.platform} aren't built.`);
+  const src = stored(u.video);
   let s: Any = (await sql`select session_url, total from private.upload_sessions where upload_id = ${u.id}`)[0];
   let offset = 0;
   let total = 0;
@@ -374,11 +517,7 @@ async function runOne(u: Any, t0: number) {
   }
   let hiccups = 0;
   while (!done) {
-    if (Date.now() - t0 > BUDGET_MS) {             // out of time: the next tick continues from here
-      await sql`update public.uploads set status = 'queued', claimed_at = null, attempts = greatest(attempts - 1, 0),
-                updated_at = now() where id = ${u.id}`;
-      return;
-    }
+    if (Date.now() - t0 > BUDGET_MS) return await later(u);   // out of time: the next tick continues from here
     const end = Math.min(offset + CHUNK, total) - 1;
     const part = await range(src, offset, end);
     const r = await fetch(s.session_url, {
@@ -488,8 +627,71 @@ async function ytStart(u: Any, total: number): Promise<string> {
 async function finish(u: Any, v: Any) {
   const id = String(v?.id ?? "");
   if (!id) throw new Fail("YouTube took the video but didn't say its id. Check the channel in YouTube Studio.");
-  const url = `https://youtube.com/shorts/${id}`;
   const scheduled = !!u.publish_at && new Date(u.publish_at).getTime() > Date.now();
+  await posted(u, id, `https://youtube.com/shorts/${id}`, scheduled);
+}
+
+// ── posting to Instagram ────────────────────────────────────────────────────
+// Where a post stands is kept in private.upload_sessions.session_url: "ig:c:<container>" once Instagram
+// has the video, "ig:m:<media>" once it's published (so a cut-off run never posts it twice).
+async function igRun(u: Any, t0: number) {
+  const tok = await igToken(u.account_id);
+  const [acc] = await sql`select remote_id, name from public.accounts where id = ${u.account_id}`;
+  if (!acc) throw new Fail("That account was removed. Connect it again on the Channels screen.");
+  const ig = String(acc.remote_id);
+  const s = String((await sql`select session_url from private.upload_sessions where upload_id = ${u.id}`)[0]?.session_url ?? "");
+  const keep = (v: string) => sql`insert into private.upload_sessions (upload_id, session_url, total) values (${u.id}, ${v}, 0)
+                                  on conflict (upload_id) do update set session_url = excluded.session_url, created_at = now()`;
+  const step = (p: number) => sql`update public.uploads set progress = ${p}, claimed_at = now(), updated_at = now() where id = ${u.id}`;
+  let media = s.startsWith("ig:m:") ? s.slice(5) : "";
+  let box = s.startsWith("ig:c:") ? s.slice(5) : "";
+  if (!media && !box) {
+    const [reel] = await sql`select media from public.reels where id = ${u.reel_id}`;
+    const p: Record<string, string> = { media_type: "REELS", video_url: stored(u.video), caption: igCaption(u.description), share_to_feed: "true" };
+    if (reel?.media?.thumb) p.cover_url = stored(reel.media.thumb);
+    box = String((await graph("POST", `${ig}/media`, tok, p)).id ?? "");
+    if (!box) throw new Fail("Instagram didn't take the video. Press Retry.");
+    await keep("ig:c:" + box);
+    await step(0.2);
+  }
+  while (!media) {                                  // Instagram fetches and processes the video: usually under a minute
+    if (Date.now() - t0 > BUDGET_MS) return await later(u);
+    const st = await graph("GET", box, tok, { fields: "status_code,status" });
+    const code = String(st.status_code ?? "");
+    if (code === "FINISHED") {
+      try {
+        media = String((await graph("POST", `${ig}/media_publish`, tok, { creation_id: box })).id ?? "");
+      } catch (e) {
+        if (e instanceof Error && e.message === NOT_READY) { await sleep(5000); continue; }
+        throw e;
+      }
+      if (!media) throw new Fail("Instagram didn't say whether it posted. Check the account before pressing Retry.");
+      await keep("ig:m:" + media);
+      break;
+    }
+    if (code === "ERROR" || code === "EXPIRED") {
+      await sql`delete from private.upload_sessions where upload_id = ${u.id}`;
+      throw new Fail(code === "EXPIRED" ? "Instagram's copy expired before it was posted. Press Retry."
+        : `Instagram couldn't process the video${st.status ? ` (${st.status})` : ""}. Press Retry; if it fails again, re-render the reel.`);
+    }
+    if (code === "PUBLISHED") {
+      throw new Fail("Instagram says this was already posted, but didn't say where. Check the account; don't press Retry.");
+    }
+    await step(0.5);
+    await sleep(4000);
+  }
+  let url = "";
+  try {
+    url = String((await graph("GET", media, tok, { fields: "permalink" })).permalink ?? "");
+  } catch { /* posted: the link is a nicety */ }
+  await posted(u, media, url || `https://www.instagram.com/${encodeURIComponent(acc.name)}/`, false);
+}
+
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+/** The upload is done: mark it, mark the reel posted, and add it to the reel's history. */
+async function posted(u: Any, id: string, url: string, scheduled: boolean) {
+  const where = PLATFORM[u.platform] ?? u.platform;
   await sql.begin(async (tx) => {
     await tx`update public.uploads set status = ${scheduled ? "scheduled" : "published"}, progress = 1, remote_id = ${id},
              url = ${url}, error = '', claimed_at = null, finished_at = now(), updated_at = now() where id = ${u.id}`;
@@ -498,8 +700,8 @@ async function finish(u: Any, v: Any) {
     await tx`update public.reels set status = 'posted', posted_url = case when posted_url = '' then ${url} else posted_url end,
              edited_at = now() where id = ${u.reel_id} and status in ('approved', 'posted')`;
     const [a] = await tx`select name from public.accounts where id = ${u.account_id}`;
-    const what = (scheduled ? `scheduled on YouTube · ${a?.name ?? ""} · goes public ${ist(new Date(u.publish_at))}`
-                            : `uploaded to YouTube · ${a?.name ?? ""}`).slice(0, 200);
+    const what = (scheduled ? `scheduled on ${where} · ${a?.name ?? ""} · goes public ${ist(new Date(u.publish_at))}`
+                            : `uploaded to ${where} · ${a?.name ?? ""}`).slice(0, 200);
     await tx`insert into public.events (reel_id, who, event, note, source) values (${u.reel_id}, ${u.who ?? ""}, ${what}, ${url}, 'page')`;
   });
 }

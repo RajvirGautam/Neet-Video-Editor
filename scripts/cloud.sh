@@ -156,9 +156,30 @@ PYX
   else
     echo "no YouTube client at $cs; secrets left as they are"
   fi
+  # Instagram: the Meta app "Arivihan Neet Reels" and its Facebook Login for Business configuration,
+  # from {"app_id", "app_secret", "config_id"} in the same credentials folder
+  local ig="$HOME/Library/Application Support/FanPageFactory/credentials/instagram_app.json"
+  if [[ -f $ig ]]; then
+    local env3=$(mktemp); chmod 600 "$env3"
+    python3 -I - "$ig" > "$env3" <<'PYX'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(f"IG_APP_ID={d['app_id']}\nIG_APP_SECRET={d['app_secret']}\nIG_CONFIG_ID={d['config_id']}")
+PYX
+    supabase secrets set --remote="$ref" --env-file "$env3" --yes >/dev/null; rm -f "$env3"
+    echo "secrets set (Instagram app and login configuration)"
+  else
+    echo "no Instagram app at $ig; its secrets left as they are"
+  fi
   supabase functions deploy uploads --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
   # the avatar kit's delivery (supabase/functions/avatar). Its token is made once and kept in
   # config/settings.local.json as avatar_token; `scripts/cloud.sh kit-settings` prints what a teammate needs.
+  # A Mac without that token (not the studio Mac) leaves the live one alone: a new one would cut off the avatar PC.
+  if [[ -z $(setting avatar_token) ]] && supabase secrets list --remote="$ref" 2>/dev/null | grep -q AVATAR_TOKEN; then
+    echo "avatar delivery token: kept (this Mac doesn't hold it; the studio Mac does)"
+    supabase functions deploy avatar --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
+    return
+  fi
   local env2=$(mktemp); chmod 600 "$env2"
   python3 -I - config/settings.local.json > "$env2" <<'PYX'
 import json, secrets, sys
