@@ -5,7 +5,7 @@ the whole line (sort → make → review → post) is in [Fan-Page Factory.html]
 
 **All twelve stations are built.** Scan → audio → transcribe (Hindi/Hinglish, word times) →
 AI picks moments (motivation, funny, savage, relatable, insight) → cut (face-tracked 9:16)
-→ edit + render from templates (hook, captions, stickers, music, SFX, grade) → nine checks →
+→ edit + render from templates (hook, captions, stickers, music, SFX, grade) → ten checks →
 weekly queue per page → review page → post to Instagram Reels and YouTube Shorts → track.
 What they still need from you: the footage, the editors' kit (`assets/`), reference reels
 for the looks, the channel list and account access. The technical spec is
@@ -28,6 +28,10 @@ the model (~550 MB, resumable) and tests that whisper actually runs. On Windows 
 NVIDIA GPU it uses the CUDA build and falls back to the CPU build if CUDA won't start. On
 a Mac it uses Metal. Tools go in a per-user folder outside the repo, so a fresh clone on
 the same machine is ready at once.
+
+**The face checker** (the avatar kit's face check and the face gate) needs its own environment,
+`.venv-face`, because torch and facenet-pytorch pin numpy < 2 and Pillow < 10.3: double-click
+`setup-face.bat` (Windows) or run `./setup-face.sh` (about 1 GB). Never `pip install` them into `.venv`.
 
 Check a machine any time, with a speed test on real footage:
 
@@ -59,7 +63,7 @@ fp doctor --bench          (Windows)
 | One reel from one moment | `fp render <moment id> -t bold-hook` |
 | The best moment in every look, side by side | `fp sample` |
 | Line up the week for every page (needs `config/pages.json`) | `fp queue build` |
-| Render every planned slot, run the nine checks | `fp queue render` |
+| Render every planned slot, run the ten checks (the tenth is the gates) | `fp queue render` |
 | Watch and decide: Approve / Changes / Reject (A C R, J K) | `fp review` |
 | Show what would be posted (dry run) | `fp publish` |
 | Post approved reels at their slots (one machine) | `fp publish --live --loop` |
@@ -73,6 +77,22 @@ Tokens stay in that machine's tools folder, never in git.
 
 Renders use the machine's hardware encoder (VideoToolbox on Mac, NVENC on NVIDIA) and run
 at low priority, so they don't starve other work on the machine.
+
+## Gates: nothing ships without passing
+
+Every finished video is measured before it can reach To review, be passed, or go to YouTube.
+The spec is [docs/GATES.md](docs/GATES.md).
+
+- **One command, two flows:** `fp gates check <video.mp4> --flow marketing --kind avatar --teacher gaurav`
+  (avatar reels, fan edits, mahol reels, moment renders) or `--flow pyq --presenter ritesh --part 2 --parts 2`
+  (PYQ videos uploaded on the dashboard). `fp gates doctor` says whether this machine can run every gate;
+  `fp gates flows` lists every gate with its pass mark.
+- **A report belongs to one file:** it is written beside the video as `<video>.gates.json` with the file's
+  SHA-256, and delivery checks it (`fp gates verify <video> --flow …`).
+- **Built in:** the avatar worker and `av check`/`av deliver`, fan-edit and mahol renders (`fp reels`), the
+  tenth check of moment renders, and the PYQ worker on the studio PC.
+- **Waivers** only for gates the flow marks waivable, always with a reason. The machine, face, integrity,
+  format, answer-page, AI-label and hook gates are never waived.
 
 ## Several machines, one archive
 

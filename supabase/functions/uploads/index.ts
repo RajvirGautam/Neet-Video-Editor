@@ -23,6 +23,8 @@ const SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.g
 const CHUNK = 8 * 1024 * 1024;      // YouTube wants multiples of 256 KiB
 const BUDGET_MS = 110_000;          // the free plan stops a function at 150 s; leave room to hand back
 const MAX_TRIES = 6;
+// a reel the studio PC moved off the cloud (docs/STORAGE.md): YouTube reads the cloud copy
+const KEPT_ON_PC = "This video is kept on the studio PC: bring it back to the dashboard first.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -224,15 +226,17 @@ async function create(b: Any) {
   const raw: unknown[] = Array.isArray(b.account_ids) ? b.account_ids : [];
   const ids = [...new Set(raw.map((x) => String(x)))].filter((x) => UUID.test(x)).slice(0, 20);
   if (!ids.length) throw new Fail("Pick at least one account.");
-  const [reel] = await sql`select id, status, media from public.reels where id = ${String(b.reel_id ?? "")}`;
+  const [reel] = await sql`select id, kind, status, media, extra from public.reels where id = ${String(b.reel_id ?? "")}`;
   if (!reel) throw new Fail("That reel is gone.");
   if (!["approved", "posted"].includes(reel.status)) throw new Fail("Pass the reel for upload first.");
-  const video = reel.media?.video;
-  if (!video) {
-    throw new Fail(reel.media?.removed
-      ? "The cloud copy of this video was removed to save space. Re-render it first."
-      : "Render it first.");
+  // the gates (docs/GATES.md): a video that failed them never goes out, whatever the page let through
+  if (reel.extra?.gates?.ok === false) throw new Fail("This video failed its gates, so it can't be uploaded. Fix it and send it again.");
+  if (reel.kind === "pyq" && reel.extra?.gates?.ok !== true) throw new Fail("This PYQ video hasn't passed its gates yet.");
+  if (reel.media?.removed) {
+    throw new Fail(reel.media?.on_pc ? KEPT_ON_PC : "The cloud copy of this video was removed to save space. Re-render it first.");
   }
+  const video = reel.media?.video;
+  if (!video) throw new Fail("Render it first.");
   const title = clean(b.title).replace(/\s+/g, " ").slice(0, 100);
   if (!title) throw new Fail("Write a title.");
   const description = clean(b.description);
@@ -277,10 +281,23 @@ async function create(b: Any) {
 }
 
 async function retry(b: Any) {
+  const [g] = await sql`select r.kind, r.extra->'gates'->>'ok' as ok, r.media, u.video from public.uploads u
+                        join public.reels r on r.id = u.reel_id where u.id = ${Number(b.id) || 0}`;
+  if (g && (g.ok === "false" || (g.kind === "pyq" && g.ok !== "true"))) {
+    throw new Fail("This video failed its gates, so it can't be uploaded. Fix it and send it again.");
+  }
+  if (g?.media?.removed) {
+    throw new Fail(g.media.on_pc ? KEPT_ON_PC : "The cloud copy of this video was removed to save space. Re-render it first.");
+  }
+  // the reel's video may have moved since it was queued (brought back from the studio PC, or made again):
+  // send the one it points at now, from the start
+  const video = String(g?.media?.video || g?.video || "");
   try {
-    const [u] = await sql`update public.uploads set status = 'queued', error = '', claimed_at = null, attempts = 0, updated_at = now()
+    const [u] = await sql`update public.uploads set status = 'queued', error = '', claimed_at = null, attempts = 0, updated_at = now(),
+                            video = ${video}
                           where id = ${Number(b.id) || 0} and status = 'failed' returning id`;
     if (!u) throw new Fail("Only a failed upload can be retried.");
+    if (g && video !== g.video) await sql`delete from private.upload_sessions where upload_id = ${u.id}`;
     return { ok: true };
   } catch (e: Any) {
     if (e?.code === "23505") throw new Fail("Another upload of this reel to that account is already on its way.");
@@ -418,7 +435,10 @@ async function sizeOf(src: string): Promise<number> {
   const r = await fetch(src, { headers: { Range: "bytes=0-0" } });
   await r.body?.cancel();
   const n = Number((r.headers.get("content-range") ?? "").split("/")[1]);
-  if (!r.ok || !n) throw new Fail("The video file isn't in the cloud any more. Re-render the reel, then upload again.");
+  if (!r.ok || !n) {
+    throw new Fail("The video file isn't in the cloud any more. If it's kept on the studio PC, bring it back to the " +
+                   "dashboard, then press Retry; otherwise re-render the reel.");
+  }
   return n;
 }
 
@@ -454,10 +474,12 @@ async function ytStatus(url: string, total: number): Promise<{ offset: number; v
 async function ytStart(u: Any, total: number): Promise<string> {
   const status: Any = { privacyStatus: u.publish_at ? "private" : u.privacy, selfDeclaredMadeForKids: false, embeddable: true };
   if (u.publish_at) status.publishAt = new Date(u.publish_at).toISOString();
-  // An avatar reel (a teacher's AI avatar, made with avatar/ in the repo) tells YouTube it holds synthetic
-  // media, which shows as its "altered or synthetic content" label. Always on for these, never a choice.
-  const kind = (await sql`select kind from public.reels where id = ${u.reel_id}`)[0]?.kind;
-  if (kind === "avatar") status.containsSyntheticMedia = true;
+  // An avatar reel (a teacher's AI avatar, made with avatar/ in the repo) and a PYQ video (a HeyGen presenter,
+  // made with the PYQ kit) tell YouTube they hold synthetic media, which shows as its "altered or synthetic
+  // content" label. So does any reel whose gates' report marks it AI-made (extra.gates.synthetic, docs/GATES.md).
+  // Always on for these, never a choice.
+  const r0 = (await sql`select kind, extra->'gates'->'synthetic' as synthetic from public.reels where id = ${u.reel_id}`)[0];
+  if (r0?.kind === "avatar" || r0?.kind === "pyq" || r0?.synthetic === true) status.containsSyntheticMedia = true;
   const meta = {
     snippet: { title: u.title, description: u.description, tags: u.tags, categoryId: "27", defaultLanguage: "hi", defaultAudioLanguage: "hi" },
     status,

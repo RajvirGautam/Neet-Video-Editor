@@ -1,2 +1,5 @@
+# The face check (FaceNet). Installed into the face checker's own environment, .venv-face, by setup-face.bat /
+# setup-face.sh (CPU torch 2.2.2, facenet-pytorch 2.6.0), never into .venv: facenet-pytorch pins numpy < 2 and
+# Pillow < 10.3. The avatar worker reinstalls this file into .venv-face when it changes.
 torch>=2.1
 facenet-pytorch>=2.5.3

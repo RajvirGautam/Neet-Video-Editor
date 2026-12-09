@@ -232,6 +232,15 @@ Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
   stops that).
   - The database is about 15 MB; files are the tight one. A fan edit is about 21 MB of full video plus a
     3 MB preview and a thumbnail.
+  - **The studio PC keeps every video; the cloud keeps the latest 10** (the user's call, 9 Dec 2026; the spec is
+    `docs/STORAGE.md`). The PC's service (`studio_pc/`) mirrors every video into `D:\ReelsStudio`, serves them on
+    the office network (port 8770), and takes older videos out of the cloud through the Edge Function
+    `supabase/functions/storage` (token `STORAGE_TOKEN`, kept here as `storage_token`; `scripts/cloud.sh
+    pc-settings` prints the PC's settings). Such a reel keeps its row with `media.removed` and `media.on_pc`;
+    "Bring it back" on the page is a `storage_jobs` request the PC answers. Never removed from the cloud: reels in
+    review, changes, approved, planned or rendering, with a YouTube upload waiting, or brought back in the last day.
+  - **While the PC's heartbeat (meta `storage_worker`) is under 15 minutes old, the Mac's `prune()` stands down**
+    and only reports the storage use; when the PC is off, it works as below.
   - The Mac's `prune()` (every 10 minutes) keeps files under `STORAGE_BUDGET_MB` = 450, or
     `cloud_storage_budget_mb` in the settings. It measures with `rpc/storage_usage`.
     - Always: rejected reels after 1 day, posted reels 3 days after their uploads finish.
@@ -306,6 +315,26 @@ Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
   runs the whole file and is safe).
 - **Instagram:** not built yet. The tables and screens are made for it (`platform`, holding uploads
   until `publish_at`, since Instagram's API can't schedule).
+
+## Gates: nothing ships without passing (since 9 Dec 2026)
+
+Every finished video is measured by the **gates** before it can reach To review, be passed, or go to
+YouTube (the user's call: robust, like the PYQ kit's gates). The spec is `docs/GATES.md`; the engine is
+`gates/`, the flows `config/gates/`.
+- **One command, two flows:** `python -m gates check <video> --flow marketing|pyq …` (or `fp gates …`).
+  `marketing`: avatar reels, fan edits, mahol reels, moment renders. `pyq`: PYQ videos the team uploads on
+  the dashboard (over 3 minutes: split into parts; only the last part ends on the answer page).
+  `python -m gates doctor` says whether a machine can run every gate.
+- **Where they run:** the avatar worker after its final checks and `av check`; `av deliver` refuses without a
+  passing report for the exact file (SHA-256) and sends it as `extra.gates`; `fp reels` renders (a failure
+  sets status `failed` and the video isn't uploaded); the tenth check of `fp render`; the PYQ worker on the
+  studio PC.
+- **Never waived:** machine, face, integrity, format, answer page, AI label, hook. Other gates only when the
+  flow marks them waivable, with a reason that travels to the dashboard. Never lower a pass mark to get a
+  video out.
+- **The face checker lives in `.venv-face`** (`setup-face.bat` / `./setup-face.sh`), never in `.venv`:
+  torch and facenet-pytorch pin numpy < 2 and Pillow < 10.3. The gates and the avatar kit find it by
+  themselves.
 
 ## Rules that are easy to break
 

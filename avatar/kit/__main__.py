@@ -7,7 +7,7 @@
     av plan <slug> [--force]                    draft plan.json (then edit it)
     av preview <slug>                           stills of every beat + out/sheet.jpg, for the review
     av render <slug>                            the finished reel in out/
-    av check <slug>                             the checks on the finished reel
+    av check <slug>                             the checks and the gates (docs/GATES.md) on the finished reel
     av deliver <slug> [--waive name="why"]      send it to the dashboard, into To review
     av status [<slug>]                          what the dashboard says (passed, changes asked: the note)
     av footage <teacher>                        Kota clips of the teacher, for cutaways
@@ -48,14 +48,11 @@ def cmd_doctor(a) -> int:
         wp = settings().get("whisper_python")
         line(bool(wp), "speech-to-text" + (f": openai-whisper via {wp}" if wp else ""),
              "run ./setup.sh in the repo (installs whisper.cpp and its model), or set whisper_python")
-    try:
-        import facenet_pytorch  # noqa: F401
-        import torch  # noqa: F401
-        line(True, "face check (torch + facenet-pytorch)")
-    except ImportError:
-        fp = settings().get("face_python")
-        line(bool(fp), "face check (torch + facenet-pytorch)",
-             "pip install -r avatar/requirements.txt (or set face_python in avatar/settings.local.json)")
+    from .common import face_python
+    fp = face_python()
+    line(bool(fp), "face check (torch + facenet-pytorch)" + (f": {fp}" if fp else ""),
+         "run setup-face.bat (Windows) or ./setup-face.sh in the repo: the face checker gets its own .venv-face "
+         "(never pip install torch into .venv: it breaks numpy and Pillow there)")
     try:
         b = brand_dir()
         need = [pack_dir() / "CLAUDE.md", pack_dir() / "03_Products" / "_Phone_Frame" / "phone_frame_transparent.png",
@@ -157,13 +154,16 @@ def cmd_render(a) -> int:
 
 
 def cmd_check(a) -> int:
-    from .checks import final
+    from .checks import final, run_gates
     cs = final(reel_dir(a.slug), a.slug)
     for c in cs:
         print(f"  {'ok  ' if c['ok'] else 'FAIL'} {c['label']}: {c['value']} (needs {c['need']})" + (f" · {c['why']}" if c.get("why") else ""))
     bad = [c for c in cs if not c["ok"]]
-    print("all checks passed: av deliver " + a.slug if not bad else f"{len(bad)} check(s) failed")
-    return 0 if not bad else 1
+    print("all checks passed" if not bad else f"{len(bad)} check(s) failed")
+    rep = run_gates(reel_dir(a.slug), a.slug)           # every gate runs, even after a failed check
+    if not bad and rep["ok"]:
+        print("checks and gates passed: av deliver " + a.slug)
+    return 0 if not bad and rep["ok"] else 1
 
 
 def cmd_deliver(a) -> int:

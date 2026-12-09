@@ -4,7 +4,8 @@
 //   start   {id, sizes: {video, preview, thumb}}  → {v, uploads: {video, preview, thumb}}
 //           signed upload addresses for the next version of the reel (avatar-<slug>/v<N>/...)
 //   finish  {id, v, subject, title, caption, hashtags, on_screen_text, duration, loudness, who, extra}
-//           → {ok, v}: the reel is in To review with its video, script and check results
+//           → {ok, v}: the reel is in To review with its video, script and check results; refused (409)
+//           without a passing marketing gates report (extra.gates, docs/GATES.md) for the bytes that arrived
 //   status  {id?}  → {reels: [{id, status, note, title, posted_url, updated_at}]}
 //
 // Guarded by a DELIVERY TOKEN (secret AVATAR_TOKEN), not the database keys: the token can add and
@@ -145,6 +146,15 @@ async function finish(b: Any) {
   }
   const extra = b.extra && typeof b.extra === "object" ? b.extra : {};
   if (JSON.stringify(extra).length > 20000) throw new Fail("The script and checks are too long.");
+  // nothing ships without passing its gates (docs/GATES.md): a passing marketing report for the bytes that arrived
+  const gates = extra.gates && typeof extra.gates === "object" ? extra.gates : null;
+  if (!gates) throw new Fail("It has no gates report: update the avatar kit on that machine (git pull) and deliver again.", 409);
+  if (gates.ok !== true) throw new Fail("It hasn't passed its gates, so it can't go to To review.", 409);
+  if (gates.flow !== "marketing") throw new Fail(`That report is from the ${gates.flow} gates, not the marketing gates.`, 409);
+  const measured = Number(gates.file?.bytes ?? 0);
+  if (!measured || (bytes && measured !== bytes)) {
+    throw new Fail(`The gates measured a ${measured}-byte file but ${bytes} bytes arrived; send it again.`, 409);
+  }
   if (extra.avatar) extra.avatar.delivered_at = new Date().toISOString();
   const tags = (Array.isArray(b.hashtags) ? b.hashtags : []).map((t: unknown) =>
     String(t).toLowerCase().replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean).slice(0, 30);
@@ -171,6 +181,7 @@ async function finish(b: Any) {
     const old = Object.values(paths(id, v - 1));
     await storage("DELETE", `/object/${BUCKET}`, { prefixes: old }).catch(() => {});
   }
+  await dropBackCopies(id);                     // a copy the studio PC brought back (docs/STORAGE.md)
   await dropFrames(id);                         // the review frames aren't needed once it's delivered (free plan)
   return { ok: true, v };
 }
@@ -253,13 +264,15 @@ async function reelUpdate(b: Any) {
   }
   const patch = f.avatar && typeof f.avatar === "object" ? f.avatar : {};
   if (JSON.stringify(patch).length > 20000) throw new Fail("Too much to store.");
+  const gates = f.gates && typeof f.gates === "object" && !Array.isArray(f.gates) ? f.gates : null;   // a failed report
+  if (gates && JSON.stringify(gates).length > 12000) throw new Fail("The gates' report is too long.");
   const tags = Array.isArray(f.hashtags) ? f.hashtags.map((t: unknown) => String(t).toLowerCase().replace(/^#+/, "")
     .replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean).slice(0, 30) : null;
   if (!cur) {
     await sql`insert into public.reels ${sql({
       id, kind: "avatar", subject: text(f.subject, 60), status: f.status ?? "planned", error: text(f.error, 600),
       title: text(f.title, 200), caption: text(f.caption, 2200), hashtags: tags ?? [], on_screen_text: text(f.on_screen_text, 120),
-      extra: sql.json({ avatar: patch }),
+      extra: sql.json(gates ? { avatar: patch, gates } : { avatar: patch }),
     }, "id", "kind", "subject", "status", "error", "title", "caption", "hashtags", "on_screen_text", "extra")}`;
   } else {
     await sql`
@@ -273,6 +286,8 @@ async function reelUpdate(b: Any) {
         on_screen_text = case when ${f.on_screen_text !== undefined} then ${text(f.on_screen_text, 120)} else on_screen_text end,
         note = case when ${f.status === "planned"} and status = 'changes' then '' else note end,
         extra = jsonb_set(coalesce(extra, '{}'::jsonb), '{avatar}', coalesce(extra->'avatar', '{}'::jsonb) || ${sql.json(patch)})
+                || case when ${gates !== null} then jsonb_build_object('gates', ${sql.json(gates ?? {})}::jsonb)
+                        else '{}'::jsonb end
       where id = ${id}`;
   }
   if (b.event) {
@@ -316,6 +331,19 @@ async function changes() {
   const rows = await sql`select id, note, updated_at, extra->'avatar'->>'stage' as stage from public.reels
                          where kind = 'avatar' and status = 'changes' order by updated_at`;
   return { reels: rows };
+}
+
+/** The copies the studio PC brought back to the dashboard (<id>/back-<n>/): a new version replaces them. */
+async function dropBackCopies(id: string) {
+  const top = await storage("POST", `/object/list/${BUCKET}`, { prefix: `${id}/`, limit: 100 });
+  if (!top.ok) return;
+  for (const f of (await top.json()) as Any[]) {
+    if (f.id || !/^back-\d+$/.test(String(f.name))) continue;
+    const dir = `${id}/${f.name}/`;
+    const r = await storage("POST", `/object/list/${BUCKET}`, { prefix: dir, limit: 100 });
+    const files = r.ok ? ((await r.json()) as Any[]).filter((o) => o.id).map((o) => dir + o.name) : [];
+    if (files.length) await storage("DELETE", `/object/${BUCKET}`, { prefixes: files }).catch(() => {});
+  }
 }
 
 /** Delete every review frame of a reel (all versions): storage is the free plan's tight limit. */

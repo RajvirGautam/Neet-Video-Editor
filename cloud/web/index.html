@@ -166,6 +166,9 @@ dialog::backdrop{background:var(--scrim)}dialog.wide{width:min(900px,94vw)}
 /* avatar PC: pill, pending cards, frames, the take picker, the new-reel form */
 .pill2{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:16px;background:var(--chip);font-size:13px;white-space:nowrap;max-width:100%}
 .pcard{display:flex;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);align-items:flex-start}
+/* the studio PC keeps every video; the cloud keeps the latest 10 (docs/STORAGE.md) */
+.kept{display:flex;flex-direction:column;gap:12px;align-items:flex-start;padding:24px 20px;background:var(--chip);border-bottom:1px solid var(--line)}.kept .ic{color:var(--text2)}
+.thpc{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;line-height:1.25;font-weight:500;color:var(--text2);padding:2px;border:1px dashed var(--line)}
 .plain{border:0;padding:0;background:transparent;cursor:zoom-in;text-align:left;color:var(--text);display:block;width:100%;font:inherit}
 .sheet{width:100%;max-height:560px;object-fit:contain;border-radius:8px;display:block;background:#000}
 .frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
@@ -245,7 +248,9 @@ const ICONS={dash:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y
  script:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
  queue:'<path d="M4 6h16M4 12h16M4 18h10"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
- fwd:'<path d="M5 12h14M13 6l6 6-6 6"/>',settings:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
+ pyq:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 14l2 2 4-4.5"/>',
+ fwd:'<path d="M5 12h14M13 6l6 6-6 6"/>',settings:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+ pc:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'};
 const ic=(n,s=22,cls="")=>`<svg class="ic ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||""}</svg>`;
 document.querySelectorAll("dialog .dhead .ib[aria-label=Close]").forEach(b=>b.innerHTML=ic("x"));
 document.getElementById("lbPrev").innerHTML=ic("back");document.getElementById("lbNext").innerHTML=ic("fwd");
@@ -254,11 +259,14 @@ document.getElementById("lb").addEventListener("keydown",e=>{if(e.key==="ArrowLe
 const GROUPS=[["review","To review","--st-review"],["changes","Changes asked","--st-changes"],["approved","Ready to upload","--st-ready"],["posted","Posted","--st-posted"],["making","Being made","--st-making"],["rejected","Rejected","--st-rejected"]];
 const GL=Object.fromEntries(GROUPS.map(g=>[g[0],g]));
 const MAKING=["planned","rendering","failed"],ACT={new:"new reel",render:"re-render",replan:"other shots",music:"new music",words:"rewrite the words",track:"add music"};
-const KTABS=[["all","All"],["fan_edit","Fan edits"],["mahol","Mahol"],["avatar","Avatar"]],KIND_ONE={fan_edit:"Fan edit",mahol:"Mahol reel",avatar:"Avatar reel"};
+const KTABS=[["all","All"],["fan_edit","Fan edits"],["mahol","Mahol"],["avatar","Avatar"],["pyq","PYQ"]],KIND_ONE={fan_edit:"Fan edit",mahol:"Mahol reel",avatar:"Avatar reel",pyq:"PYQ video"};
+const ELSEWHERE=["avatar","pyq"];   // made off the Mac (the avatar PC, the PYQ kit): the Mac never re-renders them
+const SUBJECTS=["Physics","Chemistry","Biology","Mathematics","History","Geography","Political Science","Economics","Sociology","Hindi","English","Other"];
+const FALLBACK_PYQP=[{id:"ritesh",name:"Ritesh Sir",face_min:0.9,photo:""}];
 const FORMATS={message:"Sir ka message",app:"App feature",toppers:"Toppers",trick:"Physics trick",news:"News",other:"Other"};
 const FALLBACK_AVATARS=[{id:"gaurav",name:"Gaurav Sir",subject:"Physics",face_min:0.9,photo:""}];
-let st={reels:[],counts:{},jobs:[],mac:null,accounts:[],uploads:[],ajobs:[],aw:null},opts=null,cur=null,reel=null,dirty=false,timer=null,noExtra=false,started=false;
-let noAJobs=false,ajTry=0,jobArgs={},TAKES={},UPLOADED={},LB=[],lbAt=0;
+let st={reels:[],counts:{},jobs:[],mac:null,accounts:[],uploads:[],ajobs:[],aw:null,pjobs:[],pw:null,sjobs:[],sw:null,usage:null,usageAt:0},opts=null,cur=null,reel=null,dirty=false,timer=null,noExtra=false,started=false;
+let noAJobs=false,ajTry=0,noPJobs=false,pjTry=0,noSJobs=false,sjTry=0,jobArgs={},TAKES={},UPLOADED={},LB=[],lbAt=0;
 let showAllReady=false,view={page:"dashboard",kind:"all",status:"all",q:""},lastList="#/content",navIds=[],afterLoad=null,actEvents=[],actEnd=false,upAt=false;
 const $=id=>document.getElementById(id),who=$("who");
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -294,13 +302,22 @@ function stInfo(r){const g=GL[grp(r)]||["",r.status,"--st-posted"],j=jobFor(r.id
   else if(r.status==="changes")note="the avatar PC is applying the note";
   else if(MAKING.includes(r.status)){note=STAGE[stg]||(r.status==="failed"?"failed":r.status);bad=r.status==="failed"&&!needsYou(r);}
   return {label:g[1],color:`var(${g[2]})`,note,bad,needs:needsYou(r)};}
+ if(r.kind==="pyq"){const pj=pjobFor(r.id);
+  if(pj)note=(pj.status==="running"?"the PYQ PC is checking ":"waiting for the PYQ PC: ")+(pj.action==="replace"?"the fixed video":"the video");
+  else if(r.status==="failed"){note="a gate failed: upload a fixed video";bad=true;}
+  else if(MAKING.includes(r.status))note="the PYQ PC is checking the gates";
+  return {label:g[1],color:`var(${g[2]})`,note,bad};}
  if(j)note=(j.status==="running"?"the Mac is on it: ":"waiting for the Mac: ")+(ACT[j.action]||j.action);
  else if(driveWait(r))note="waiting for Google Drive";
  else if(r.status==="failed"){note="failed";bad=true;}
  else if(r.status==="rendering"||r.status==="planned")note=r.status;
- else if(r.needs_render&&r.kind!=="avatar")note="needs a re-render";
+ else if(r.needs_render&&!ELSEWHERE.includes(r.kind))note="needs a re-render";
  return {label:g[1],color:`var(${g[2]})`,note,bad};}
-function checkOf(r){
+function checkOf(r){const G=r.extra?.gates;
+ if(G&&Array.isArray(G.gates)){const f=G.gates.filter(x=>x.result==="fail"),w=G.gates.filter(x=>x.waived).length;
+  if(f.length)return {ok:false,text:f.length===1?"Failed: "+(f[0].label||f[0].name):f.length+" gates failed",title:G.summary};
+  return {ok:G.ok!==false,text:"Gates passed"+(w?` · ${w} waived`:""),title:G.summary};}
+ if(r.kind==="pyq")return r.status==="failed"?{ok:false,text:"Failed: "+(r.error||"see the reel").slice(0,60)}:{ok:false,text:MAKING.includes(r.status)?"Being checked":"No gates report",none:MAKING.includes(r.status)};
  if(r.kind==="avatar"){const cs=r.extra?.avatar?.checks||[],b=cs.find(c=>c.ok===false);if(b)return {ok:false,text:"Failed: "+(b.label||b.name)};
   const f=cs.find(c=>c.name==="face");return {ok:true,text:f?"Face "+f.value:(cs.length?"Checks passed":"No checks sent"),none:!cs.length};}
  if(r.needs_render)return {ok:false,text:"Needs a re-render"};
@@ -313,19 +330,21 @@ async function getReels(){const cols="id,kind,subject,status,title,on_screen_tex
  if(!noExtra){try{return await rest(`reels?select=${cols},extra&order=created_at.desc`,{quiet:true});}catch(e){if(!/extra/i.test(e.message))throw e;noExtra=true;}}
  return await rest(`reels?select=${cols}&order=created_at.desc`,{quiet:true});}
 async function refresh(){clearTimeout(timer);
- try{const [rs,js,mt,ac,up,aj]=await Promise.all([getReels(),
+ try{const [rs,js,mt,ac,up,aj,pj,sj]=await Promise.all([getReels(),
   rest("jobs?select=id,reel_id,action,args,status,error,who,created_at,finished_at&order=id.desc&limit=40",{quiet:true}),
-  rest("meta?key=in.(worker,avatar_worker)&select=key,value",{quiet:true}),
+  rest("meta?key=in.(worker,avatar_worker,pyq_worker,storage_worker)&select=key,value",{quiet:true}),
   rest("accounts?select=id,platform,name,handle,picture,status,error&order=platform.asc,name.asc",{quiet:true}).catch(()=>[]),
-  rest("uploads?select=id,reel_id,account_id,platform,status,progress,url,error,privacy,publish_at,started_at,created_at&order=id.desc&limit=300",{quiet:true}).catch(()=>[]),getAJobs()]);
+  rest("uploads?select=id,reel_id,account_id,platform,status,progress,url,error,privacy,publish_at,started_at,created_at&order=id.desc&limit=300",{quiet:true}).catch(()=>[]),getAJobs(),getPJobs(),getSJobs()]);
   st.ajobs=aj;st.aw=(mt.find(x=>x.key==="avatar_worker")||{}).value||null;await fillArgs();
+  st.pjobs=pj;st.pw=(mt.find(x=>x.key==="pyq_worker")||{}).value||null;
+  st.sjobs=sj;st.sw=(mt.find(x=>x.key==="storage_worker")||{}).value||null;
   st.reels=rs;st.jobs=js;st.mac=(mt.find(x=>x.key==="worker")||{}).value||null;st.accounts=ac;st.uploads=up;st.counts={};rs.forEach(r=>st.counts[r.status]=(st.counts[r.status]||0)+1);st.err="";
  }catch(e){st.err="Can't reach the studio's server right now; retrying…";}
  drawMac();if(started){drawSide();
-  if(view.page==="reel"){drawUploads();if(cur&&!dirty){const s=st.reels.find(r=>r.id===cur);if(s&&reel&&(s.status!==reel.status||s.updated_at!==reel.updated_at||!!jobFor(cur)!==!!reel._job||ajKey(cur)!==reel._ajk))load(cur,true);}}
-  else if(!["activity","avnew"].includes(view.page)&&!document.activeElement?.closest?.("main input,main textarea,main select"))drawPage(true);}
- timer=setTimeout(refresh,(openJobs().length||aOpen().length||upBusy()||st.reels.some(r=>MAKING.includes(r.status)&&r.status!=="failed"))?4000:15000);}
-async function loadOpts(){const rows=await rest("meta?key=in.(tracks,people,kinds,pages,avatars)&select=key,value");opts={tracks:[],people:[],kinds:{},pages:[],avatars:[]};rows.forEach(x=>opts[x.key]=x.value);}
+  if(view.page==="reel"){drawUploads();if(cur&&!dirty){const s=st.reels.find(r=>r.id===cur);if(s&&reel&&(s.status!==reel.status||s.updated_at!==reel.updated_at||!!jobFor(cur)!==!!reel._job||ajKey(cur)!==reel._ajk||pjKey(cur)!==reel._pjk||sjKey(cur)!==reel._sjk))load(cur,true);}}
+  else if(!["activity","avnew","pyqnew"].includes(view.page)&&!document.activeElement?.closest?.("main input,main textarea,main select"))drawPage(true);}
+ timer=setTimeout(refresh,(openJobs().length||aOpen().length||pOpen().length||sOpen().length||upBusy()||st.reels.some(r=>MAKING.includes(r.status)&&r.status!=="failed"))?4000:15000);}
+async function loadOpts(){const rows=await rest("meta?key=in.(tracks,people,kinds,pages,avatars,pyq_presenters)&select=key,value");opts={tracks:[],people:[],kinds:{},pages:[],avatars:[],pyq_presenters:[]};rows.forEach(x=>opts[x.key]=x.value);}
 // ── chrome: theme, Mac, menus, side ──
 function applyTheme(){const t=document.documentElement.dataset.theme==="dark"?"dark":"light";const b=$("themeBtn");
  b.innerHTML=ic(t==="dark"?"sun":"moon");b.setAttribute("aria-label",t==="dark"?"Switch to light mode":"Switch to dark mode");b.title=b.getAttribute("aria-label");}
@@ -348,7 +367,7 @@ function toggleMenu(id,btn){const m=$(id),open=m.hidden;closeMenus();if(open){m.
 function closeMenus(){["createMenu","nameMenu"].forEach(id=>{$(id).hidden=true;});$("createBtn").setAttribute("aria-expanded","false");$("meBtn").setAttribute("aria-expanded","false");}
 document.addEventListener("click",e=>{if(!e.target.closest(".pop"))closeMenus();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenus();closeDrawer();}});
-$("createMenu").innerHTML=[["avatar","Avatar reel","Send an approved script and its HeyGen take","createAvatar()",true],["person","Fan edit","One teacher, cut to the music's drop","openNew('fan_edit')"],
+$("createMenu").innerHTML=[["avatar","Avatar reel","Send an approved script and its HeyGen take","createAvatar()",true],["pyq","PYQ video","A finished PYQ video: the PYQ PC runs its gates","createPyq()",true],["person","Fan edit","One teacher, cut to the music's drop","openNew('fan_edit')"],
  ["people","Mahol reel","The event's atmosphere, crowd and stage","openNew('mahol')"],["music","Add music","An MP3 the team owns, for the edits","pickMusic()"]].map(([i,t,s,f,n])=>
  `<button role="menuitem" onclick="closeMenus();${f}">${ic(i,22)}<span class="mt"><b>${t}${n?` <span class="new" style="margin-left:6px">NEW</span>`:""}</b><span>${s}</span></span></button>`).join("");
 const isPhone=()=>matchMedia("(max-width:900px)").matches;
@@ -357,20 +376,21 @@ function closeDrawer(){document.body.classList.remove("drawer");}
 function go(h){if(location.hash===h)onRoute();else location.hash=h;}
 function navItem(href,icon,label,on,aside=""){return `<a class="nav${on?" on":""}" href="${href}"${on?' aria-current="page"':""}>${ic(icon)}<span class="lbl">${label}</span>${aside}</a>`;}
 function drawSide(){const s=$("side");
- if(view.page==="reel"&&reel){const r=reel,th=pub(r.media?.thumb),av=r.kind==="avatar";
+ if(view.page==="reel"&&reel){const r=reel,th=thumbOf(r),av=r.kind==="avatar",pq=r.kind==="pyq",gt=Array.isArray(r.extra?.gates?.gates);
   const it=(id,icon,label)=>`<button class="nav" onclick="toSec('${id}')">${ic(icon)}<span class="lbl">${label}</span></button>`;
   s.setAttribute("aria-label","This reel");
   s.innerHTML=`<a class="nav" href="${esc(lastList)}">${ic("back")}<span class="lbl">Reels</span></a>
-  <div class="reelhead">${th?`<img src="${th}" alt="">`:`<span class="th"></span>`}<span class="stack" style="gap:4px"><span class="muted small">Your reel</span><b style="font-weight:500">${esc(tname(r))}</b></span></div>
+  <div class="reelhead">${th?`<img src="${th}" alt="">`:onPC(r)?pcThumb():`<span class="th"></span>`}<span class="stack" style="gap:4px"><span class="muted small">Your reel</span><b style="font-weight:500">${esc(tname(r))}</b></span></div>
   <button class="nav on" onclick="toSec('top')">${ic("edit")}<span class="lbl">Details</span></button>
-  ${av?(MAKING.includes(r.status)||r.status==="changes"?it("sec-stage","refresh","Avatar PC"):"")+it("sec-avatar","avatar","Avatar and checks"):it("sec-music","music","Music")+it("sec-shots","shots","Shots")}
-  ${it("ups","upload","Uploads")}${it("sec-history","clock","History")}`;return;}
+  ${av?(MAKING.includes(r.status)||r.status==="changes"?it("sec-stage","refresh","Avatar PC"):"")+it("sec-avatar","avatar","Avatar and checks"):pq?it("sec-pyq","pyq","PYQ video"):it("sec-music","music","Music")+it("sec-shots","shots","Shots")}
+  ${gt?it("sec-gates","ok","Gates"):""}${it("ups","upload","Uploads")}${it("sec-history","clock","History")}`;return;}
  s.setAttribute("aria-label","Studio");
  const rv=st.counts.review||0,p=view.page;
  s.innerHTML=`<div class="chan"><span class="big" aria-hidden="true">A</span><b>Arivihan fan pages</b><span class="xs muted">${st.accounts.filter(a=>a.status==="connected").length} YouTube channel${st.accounts.filter(a=>a.status==="connected").length===1?"":"s"} connected</span></div>
  ${navItem("#/dashboard","dash","Dashboard",p==="dashboard")}
  ${navItem("#/content","content","Content",p==="content",rv?`<span class="aside">${rv} to review</span>`:"")}
  ${navItem("#/avatars","avatar","Avatar studio",p==="avatars"||p==="avnew",`<span class="new">NEW</span>`)}
+ ${navItem("#/pyq","pyq","PYQ videos",p==="pyq"||p==="pyqnew",(()=>{const n=st.reels.filter(r=>r.kind==="pyq"&&r.status==="failed"&&!pjobFor(r.id)).length;return n?`<span class="aside" style="color:var(--st-rejected)">${n} failed</span>`:`<span class="new">NEW</span>`;})())}
  ${navItem("#/uploads","upload","Uploads",p==="uploads"&&view.focus!=="channels")}
  ${navItem("#/music","music","Audio library",p==="music")}
  ${navItem("#/channels","channels","Channels",p==="uploads"&&view.focus==="channels")}
@@ -384,9 +404,10 @@ function parseHash(){let h=location.hash||"";
  h=h.replace(/^#\/?/,"");const [path,qs]=h.split("?"),parts=path.split("/"),q=new URLSearchParams(qs||""),page=parts[0]||"dashboard";
  if(page==="reel")return {page:"reel",id:decodeURIComponent(parts[1]||"")};
  if(page==="avatars"&&parts[1]==="new")return {page:"avnew"};
+ if(page==="pyq"&&parts[1]==="new")return {page:"pyqnew"};
  if(page==="content")return {page:"content",kind:q.get("kind")||"all",status:q.get("status")||"all"};
  if(page==="channels")return {page:"uploads",focus:"channels"};
- if(["dashboard","avatars","uploads","music","activity"].includes(page))return {page};
+ if(["dashboard","avatars","pyq","uploads","music","activity"].includes(page))return {page};
  return {page:"dashboard"};}
 async function onRoute(){const r=parseHash();closeDrawer();closeMenus();
  if(reel&&dirty&&r.id!==cur){try{await flush();}catch(e){}}
@@ -397,17 +418,17 @@ async function onRoute(){const r=parseHash();closeDrawer();closeMenus();
  drawSide();await drawPage();
  if(view.focus==="channels")setTimeout(()=>$("channels")?.scrollIntoView({block:"start"}),30);else window.scrollTo(0,0);}
 window.addEventListener("hashchange",onRoute);
-function onSearch(v){view.q=v.trim();if(view.q&&!["content","avatars"].includes(view.page)){go("#/content");return;}if(["content","avatars"].includes(view.page))drawPage(true);}
+function onSearch(v){view.q=v.trim();if(view.q&&!["content","avatars","pyq"].includes(view.page)){go("#/content");return;}if(["content","avatars","pyq"].includes(view.page))drawPage(true);}
 async function drawPage(soft){const p=view.page;
  if(p==="dashboard")return renderDashboard(soft);if(p==="content")return renderContent();if(p==="avatars")return renderAvatars();
- if(p==="avnew")return renderAvNew();if(p==="uploads")return renderUploads();if(p==="music")return renderMusic();if(p==="activity")return renderActivity();}
+ if(p==="avnew")return renderAvNew();if(p==="pyq")return renderPyq();if(p==="pyqnew")return renderPyqNew();if(p==="uploads")return renderUploads();if(p==="music")return renderMusic();if(p==="activity")return renderActivity();}
 const main=$("main");
 // ── shared bits ──
-function rowHTML(r){const s=stInfo(r),c=checkOf(r),th=pub(r.media?.thumb),ups=upNames(r.id);
+function rowHTML(r){const s=stInfo(r),c=checkOf(r),th=thumbOf(r),ups=upNames(r.id);
  return `<a class="trow" href="#/reel/${encodeURIComponent(r.id)}">
- <span class="cell-reel">${th?`<img class="th" src="${th}" loading="lazy" alt="">`:`<span class="th"></span>`}<span class="tt"><b>${esc(tname(r))}</b><span class="muted">${esc(subOf(r))}</span></span></span>
+ <span class="cell-reel">${th?`<img class="th" src="${th}" loading="lazy" alt="">`:onPC(r)?pcThumb():`<span class="th"></span>`}<span class="tt"><b>${esc(tname(r))}</b><span class="muted">${esc(subOf(r))}</span></span></span>
  <span class="stat"><span class="dot" style="background:${s.color}"></span><span><span>${esc(s.label)}</span>${s.note?`<span class="xs ${s.bad?"badtxt":"muted"}" style="display:block">${esc(s.note)}</span>`:""}</span></span>
- <span class="chk" title="${esc(r.track?.source||"")}">${c.none?"":ic(c.ok?"ok":"warn",18,c.ok?"okc":"warnc")}<span>${esc(c.text)}</span></span>
+ <span class="chk" title="${esc(c.title||r.track?.source||"")}">${c.none?"":ic(c.ok?"ok":"warn",18,c.ok?"okc":"warnc")}<span>${esc(c.text)}</span></span>
  <span class="muted ell">${esc(r.track?.name||"—")}</span><span class="ell">${esc(ups||"—")}</span><span class="muted">${esc(day(r.updated_at))}</span></a>`;}
 function pendingRowHTML(j){return `<div class="trow pending"><span class="cell-reel"><span class="th"></span><span class="tt"><b>New ${esc((opts?.kinds?.[j.args?.kind]||j.args?.kind||"reel"))}${j.args?.person?" · "+esc(j.args.person):""}</b><span class="muted">${macOn()?"the Mac is on it":"starts when the Mac is on"}</span></span></span>
  <span class="stat"><span class="dot" style="background:var(--st-making)"></span><span>Being made<span class="xs muted" style="display:block">${j.status==="running"?"making":"waiting"}</span></span></span><span></span><span></span><span></span><span class="muted">${esc(day(j.created_at))}</span></div>`;}
@@ -425,10 +446,10 @@ async function renderDashboard(soft){
  main.innerHTML=`<div class="phead"><h1>Studio dashboard</h1>${ready?`<a class="btn pri" href="#/content?status=approved">${ready} reel${ready===1?"":"s"} ready to upload</a>`:""}</div>
  <div class="grid">
  <section class="card"><div class="chead"><h2>Needs your review</h2><span class="cnt">${review.length}</span></div>
-  ${review.length?`<div class="stack">${review.slice(0,3).map(r=>{const th=pub(r.media?.thumb);return `<a class="mini-row" href="#/reel/${encodeURIComponent(r.id)}">${th?`<img class="th" src="${th}" alt="" loading="lazy">`:`<span class="th"></span>`}<span class="tt"><b class="ell">${esc(tname(r))}</b><span class="xs muted">${esc(subOf(r))}</span></span></a>`}).join("")}</div>
+  ${review.length?`<div class="stack">${review.slice(0,3).map(r=>{const th=thumbOf(r);return `<a class="mini-row" href="#/reel/${encodeURIComponent(r.id)}">${th?`<img class="th" src="${th}" alt="" loading="lazy">`:onPC(r)?pcThumb():`<span class="th"></span>`}<span class="tt"><b class="ell">${esc(tname(r))}</b><span class="xs muted">${esc(subOf(r))}</span></span></a>`}).join("")}</div>
   ${review.length>3?`<p class="small muted" style="margin:14px 0 0">and ${review.length-3} more</p>`:""}<p style="margin:16px 0 0"><a class="lnk" href="#/content?status=review">Go to review</a></p>`
   :`<p class="muted" style="margin:0">Nothing is waiting for review.</p>`}</section>
- <section class="card"><h2>Latest upload</h2>${lu?`<div style="display:flex;gap:16px">${lr&&pub(lr.media?.thumb)?`<img src="${pub(lr.media.thumb)}" alt="" style="width:108px;height:192px;object-fit:cover;border-radius:8px;flex:none">`:""}
+ <section class="card"><h2>Latest upload</h2>${lu?`<div style="display:flex;gap:16px">${lr&&thumbOf(lr)?`<img src="${thumbOf(lr)}" alt="" style="width:108px;height:192px;object-fit:cover;border-radius:8px;flex:none">`:lr&&onPC(lr)?pcThumb("width:108px;height:192px;border-radius:8px;font-size:12px"):""}
   <div class="stack" style="gap:8px;min-width:0"><b style="font-weight:500">${esc(lr?tname(lr):lu.reel_id)}</b>
   <span class="row small" style="gap:8px">${la?.picture?`<img class="av" style="width:22px;height:22px" src="${esc(la.picture)}" alt="" referrerpolicy="no-referrer">`:`<span class="av" style="width:22px;height:22px;font-size:11px">${esc(initials(la?.name))}</span>`}${esc(la?.name||"a removed channel")}</span>
   <span class="row small" style="gap:6px">${ic("eye",18,"okc")}${lu.status==="scheduled"?"Goes public "+esc(when(lu.publish_at)):esc((lu.privacy||"public").replace(/^./,c=>c.toUpperCase()))+" · "+esc(when(lu.created_at))}</span>
@@ -441,18 +462,21 @@ async function renderDashboard(soft){
   ${fail?macRow("bad","badc",`Last problem: ${esc(ACT[fail.action]||fail.action)}`,esc((fail.error||"").slice(0,160))):""}
   ${wait.length?macRow("queue","",`${wait.length} job${wait.length===1?"":"s"} waiting`,esc(wait.slice(0,3).map(j=>(ACT[j.action]||j.action)+(j.reel_id?" · "+j.reel_id:"")).join(", "))):macRow("queue","",run?"Nothing else waiting":"Queue is empty",on?"New jobs start as soon as they're asked for.":"Jobs wait until the Mac is back on.")}
   ${m?.disk_gb!=null?macRow("info","",`${Number(m.disk_gb).toFixed(1)} GB free on the Mac`,""):""}
-  ${m?.storage?macRow("info","",`Cloud storage: ${Math.round(m.storage.files_mb)} of ${Math.round(m.storage.budget_mb)} MB used`,"free plan: the Mac clears old videos to stay inside it"):""}</div></section>
+  ${m?.storage?macRow("info","",`Cloud storage: ${Math.round(m.storage.files_mb)} of ${Math.round(m.storage.budget_mb)} MB used`,sOn()?`free plan: the studio PC keeps every video and the cloud the latest ${CLOUD_KEEP}`:"free plan: the Mac clears old videos to stay inside it"):""}</div></section>
+ <section class="card" id="storCard">${storInner()}</section>
  <section class="card"><div class="chead"><h2>Avatar studio</h2>${avPill()}</div>
   <div class="row" style="flex-wrap:nowrap;gap:14px;margin-bottom:16px">${av.photo?`<img src="${pub(av.photo)}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none">`:`<span class="av" style="width:56px;height:56px;font-size:22px">${esc(initials(av.name))}</span>`}
   <span class="stack" style="gap:0"><b style="font-weight:500">${esc(av.name)}${av.subject?" · "+esc(av.subject):""}</b><span class="small muted">HeyGen avatar · face check passes at ${Number(av.face_min||0.9).toFixed(2)}</span></span></div>
   ${avNeeds.length?`<a class="note warn" href="#/avatars" style="text-decoration:none;margin-bottom:12px">${ic("warn",18)}<span>${avNeeds.length} avatar reel${avNeeds.length===1?" needs":"s need"} you: frames to approve or a new take.</span></a>`:""}
   <p class="small muted" style="margin:0 0 16px">${avReels.length||avPend?[avPend?avPend+" sent to the avatar PC":"",...GROUPS.map(g=>[g[1],avReels.filter(r=>grp(r)===g[0]).length]).filter(x=>x[1]).map(x=>x[1]+" "+x[0].toLowerCase())].filter(Boolean).join(", ")+".":"No avatar reels yet. Fill in New avatar reel with the approved script and the HeyGen take; the avatar PC does the rest."}${avOn()?"":" The avatar PC is off: requests wait until it's back on."}</p>
   <div class="row"><a class="btn pri" href="#/avatars/new">New avatar reel</a><a class="btn" href="#/avatars">Open avatar studio</a></div></section>
+ ${pyqCardHTML()}
  <section class="card"><h2 style="margin-bottom:12px">Reels by status</h2><div>${GROUPS.map(([k,l,c])=>{const n=k==="making"?MAKING.reduce((a,s)=>a+(st.counts[s]||0),0)+pendingNew("all").length:(st.counts[k]||0);
   return `<a class="srow" href="#/content?status=${k}"><span class="dot" style="background:var(${c})"></span><span>${l}</span><b>${n}</b></a>`}).join("")}</div></section>
  <section class="card"><h2>Recent activity</h2><div class="feed" id="dashFeed">${feedHTML(dashEvents.slice(0,5))||`<span class="muted">Loading…</span>`}</div><p style="margin:16px 0 0"><a class="lnk" href="#/activity">See all activity</a></p></section>
  </div>`;
- try{dashEvents=await rest("events?select=id,reel_id,at,who,event,note,source&order=id.desc&limit=30",{quiet:true})||[];}catch(e){}
+ const usage=getUsage();try{dashEvents=await rest("events?select=id,reel_id,at,who,event,note,source&order=id.desc&limit=30",{quiet:true})||[];}catch(e){}
+ await usage;if(view.page==="dashboard"&&$("storCard"))$("storCard").innerHTML=storInner();
  if(view.page==="dashboard"&&$("dashFeed"))$("dashFeed").innerHTML=feedHTML(dashEvents.slice(0,5))||`<span class="muted">Nothing yet.</span>`;}
 function feedHTML(evs,full){return evs.map(e=>{const r=st.reels.find(x=>x.id===e.reel_id);
  return `<div class="fi"><span>${esc(when(e.at))}</span><span><a href="#/reel/${encodeURIComponent(e.reel_id)}" style="color:var(--text);font-weight:500;text-decoration:none">${esc(r?tname(r):e.reel_id)}</a> · ${esc(e.event)}${e.note?` <span class="muted">— ${esc(e.note)}</span>`:""}${full?`<span class="xs muted" style="display:block">${esc(e.who||(e.source==="mac"?"the Mac":"someone"))}${e.source==="mac"?"":" · on the page"}</span>`:""}</span></div>`}).join("");}
@@ -466,7 +490,7 @@ function renderContent(){const base=st.reels.filter(matchQ),inKind=base.filter(r
  <div class="filters" role="group" aria-label="Status">${ic("filter",22,"muted")}<a class="fchip${view.status==="all"?" on":""}" href="${h(view.kind,"all")}">All statuses</a>
  ${GROUPS.map(([k,l,c])=>`<a class="fchip${view.status===k?" on":""}" href="${h(view.kind,k)}"${view.status===k?' aria-current="true"':""}><span class="dot" style="background:var(${c})"></span>${l} ${cnt(k)}</a>`).join("")}</div>
  <div class="tbl">${tableHead}${pend.map(pendingRowHTML).join("")}${rows.map(rowHTML).join("")}
- ${rows.length||pend.length?"":`<div class="empty">${view.kind==="avatar"?"No avatar reels here yet. Make one with Create, then Avatar reel.":"No reels here."}</div>`}</div>`;}
+ ${rows.length||pend.length?"":`<div class="empty">${view.kind==="avatar"?"No avatar reels here yet. Make one with Create, then Avatar reel.":view.kind==="pyq"?"No PYQ videos here yet. Upload one with Create, then PYQ video.":"No reels here."}</div>`}</div>`;}
 // ── avatar PC: its jobs and heartbeat, the New avatar reel form, the frames for the go, retakes ──
 const AJ={new:"new reel",go:"render it",change:"change the frames",retake:"new take"};
 const STAGE={take:"checking the take",planning:"planning the edit",frames:"frames ready: needs your go",rendering:"rendering",take_failed:"the take didn't pass its checks",needs_take:"needs a new HeyGen take",delivered:""};
@@ -491,7 +515,7 @@ function retryNew(id){const a=jobArgs[id]||{},d=loadDraft();
  go("#/avatars/new");toast("The form is filled in again: add the HeyGen video and send it");}
 // the take: uploaded from here (50 MB at most, with progress), or a file already in the avatar PC's Avatar Takes folder
 const MAXUP=50*1024*1024;
-function uploadTake(file,onp){return new Promise((res,rej)=>{const id=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2),path=`avatar/${id}.mp4`,x=new XMLHttpRequest();
+function uploadTake(file,onp,folder="avatar"){return new Promise((res,rej)=>{const id=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2),path=`${folder}/${id}.mp4`,x=new XMLHttpRequest();
  x.open("POST",`${C.url}/storage/v1/object/uploads/${path}`);x.setRequestHeader("apikey",C.key);x.setRequestHeader("Authorization","Bearer "+C.key);x.setRequestHeader("Content-Type","video/mp4");x.setRequestHeader("x-upsert","false");
  x.upload.onprogress=e=>{if(e.lengthComputable)onp(e.loaded/e.total);};
  x.onload=()=>{if(x.status>=200&&x.status<300)return res(path);let m="";try{const j=JSON.parse(x.responseText);m=j.message||j.error||"";}catch(e){}rej(new Error(m||("error "+x.status)));};
@@ -624,6 +648,207 @@ function renderAvatars(){const avs=avatarsList(),rs=st.reels.filter(r=>r.kind===
   <span class="xs muted">${rs.filter(r=>(r.extra?.avatar?.teacher||"")===a.id||r.subject===a.name).length} reels</span></div></div>`).join("")}
   <div class="avc dash"><b style="color:var(--text);font-weight:500" class="row">${ic("plus",20)}Add a teacher's avatar</b><span class="small">Make the teacher's avatar and cloned voice in HeyGen, then send a green-screen video of them so their face check can be set up on the avatar PC.</span></div></div></section>`;}
 function createAvatar(){go("#/avatars/new");}
+// ── PYQ videos: the PYQ PC's requests and heartbeat, the New PYQ video form, the gates (docs/GATES.md) ──
+const PJ={new:"check the video",replace:"check the fixed video"};
+const PYQ_GATES=[["The file is whole","it decodes start to end; one picture and one sound track, ending together"],["Picture and sound","1080 × 1920, 30 fps, H.264 and AAC at 48 kHz"],
+ ["Length","20 s to 3 min a part; longer: split it into parts in the PYQ kit"],["Size","48 MB at most (the free plan's 50 MB a file)"],["Loudness","−16 LUFS, give or take 1.5; peaks under −1 dB"],
+ ["No black, no frozen picture, no dead air","black ≤ 0.5 s, frozen ≤ 3 s, silence ≤ 2.5 s (the answer page may hold at the end)"],
+ ["The presenter is the teacher","the face matches the presenter's photo at 0.90 or more"],["The first 3 s move","it opens on the presenter or footage, never a still title"],
+ ["Ends on the answer page","the last part holds the in-house answer page 6.5 s or more"],["AI label","the presenter is a HeyGen avatar, so YouTube's AI label goes on at upload"]];
+const pOpen=()=>st.pjobs.filter(j=>j.status==="queued"||j.status==="running");
+const pjobFor=id=>pOpen().find(j=>j.reel_id===id);
+const lastPJob=id=>st.pjobs.find(j=>j.reel_id===id);
+const pjKey=id=>{const j=pjobFor(id),l=lastPJob(id);return (j?j.id+":"+j.status:"")+"|"+(l?l.id+":"+l.status:"");};
+const pyqOn=()=>st.pw&&Date.now()-new Date(st.pw.seen_at)<120000;
+const pyqPresenters=()=>(opts?.pyq_presenters&&opts.pyq_presenters.length?opts.pyq_presenters:FALLBACK_PYQP);
+const pyqRid=(q,part,parts)=>"pyq-"+String(q||"").toLowerCase()+(Number(parts)>1?"-p"+Number(part):"");
+const pyqName=id=>(pyqPresenters().find(p=>p.id===id)||{}).name||id||"";
+const partTxt=P=>Number(P.parts)>1?`part ${Number(P.part)} of ${Number(P.parts)}`:"";
+function pyqPill(){const w=st.pw,on=pyqOn(),t=on?"The PYQ PC is on"+(w.busy?": "+w.busy:""):`The PYQ PC is off${w?.seen_at?" (last seen "+hhmm(w.seen_at)+")":""}. Videos wait until it's back on.`;
+ return `<span class="pill2" title="${esc(t)}"><span class="dot" style="background:${on?"var(--st-ready)":"var(--st-changes)"}"></span><span class="ell" style="max-width:260px">PYQ PC ${on?(w.busy?"on · "+esc(w.busy):"on · idle"):"off"}</span></span>`;}
+async function getPJobs(){if(noPJobs&&(++pjTry%8))return [];
+ try{const j=await rest("pyq_jobs?select=id,reel_id,action,args,status,error,result,who,created_at,started_at,finished_at&order=id.desc&limit=60",{quiet:true});noPJobs=false;return j||[];}catch(e){noPJobs=true;return [];}}
+async function pyqJob(action,reel_id,args){await rest("pyq_jobs",{method:"POST",body:{action,reel_id:reel_id||null,args,who:me()},prefer:"return=minimal"});}
+const pDismissed=id=>{try{return JSON.parse(store.get("pyq_dismissed")||"[]").includes(id);}catch(e){return false;}};
+function pDismiss(id){let d=[];try{d=JSON.parse(store.get("pyq_dismissed")||"[]");}catch(e){}d.push(id);store.set("pyq_dismissed",JSON.stringify(d.slice(-50)));drawPage(true);}
+// the video: uploaded from here to uploads/pyq/ (50 MB at most; the size gate wants 48 MB or less). Its size, shape and length are read in the browser first
+const GATE_MB=48;
+function probeVideo(f){return new Promise(res=>{let u="";try{u=URL.createObjectURL(f);}catch(e){return res(null);}const v=document.createElement("video");let t=0;
+ const done=x=>{clearTimeout(t);URL.revokeObjectURL(u);v.removeAttribute("src");res(x);};
+ t=setTimeout(()=>done(null),8000);v.preload="metadata";v.muted=true;v.onloadedmetadata=()=>done({duration:v.duration,w:v.videoWidth,h:v.videoHeight});v.onerror=()=>done(null);v.src=u;});}
+function pyqFileHTML(p){const f=TAKES[p];return `<div class="stack" style="gap:10px"><input type="file" id="${p}_file" accept="video/mp4,.mp4" style="display:none" onchange="pyqPicked('${p}',this.files[0]);this.value=''">
+ <label class="drop" id="${p}_drop" for="${p}_file" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();this.classList.remove('over');pyqPicked('${p}',event.dataTransfer.files[0])">
+ <span class="circ">${ic("upload",26)}</span><span class="stack" style="gap:2px;min-width:0"><b style="font-weight:500;overflow-wrap:anywhere" id="${p}_name">${f?esc(f.name):"Choose the finished PYQ video, or drop it here"}</b><span class="hint" id="${p}_info">${f?(f.size/1048576).toFixed(1)+" MB · it uploads when you send":`The MP4 from the PYQ kit: ${GATE_MB} MB and 3 minutes at most.`}</span></span></label>
+ <div class="bar" id="${p}_bar" hidden><i style="width:0%"></i></div><div id="${p}_warn" class="stack" style="gap:8px"></div></div>`;}
+async function pyqPicked(p,f){if(!f)return;if(!(/\.mp4$/i.test(f.name)||f.type==="video/mp4"))return toast("Use the MP4 file the PYQ kit makes",true);
+ if(p==="pr")dirty=true;const w=$(p+"_warn");w.innerHTML="";
+ if(f.size>MAXUP){TAKES[p]=null;$(p+"_name").textContent="Choose the finished PYQ video, or drop it here";$(p+"_info").textContent=`${f.name} is ${Math.round(f.size/1048576)} MB, over the 50 MB the page can send.`;
+  return toast(`Over 50 MB: export it smaller in the PYQ kit (the size gate wants ${GATE_MB} MB or less), or split it into parts`,true);}
+ TAKES[p]=f;UPLOADED[p]=null;$(p+"_name").textContent=f.name;$(p+"_info").textContent=(f.size/1048576).toFixed(1)+" MB · it uploads when you send";
+ const m=await probeVideo(f),warns=[];if(TAKES[p]!==f)return;
+ if(f.size>GATE_MB*1048576)warns.push(`It's ${(f.size/1048576).toFixed(1)} MB: the size gate fails anything over ${GATE_MB} MB. Export it a little smaller.`);
+ if(m){$(p+"_info").textContent=[(f.size/1048576).toFixed(1)+" MB",m.w&&m.h?m.w+" × "+m.h:"",isFinite(m.duration)?Math.round(m.duration)+" s":"","it uploads when you send"].filter(Boolean).join(" · ");
+  if(m.w&&m.h&&(m.w!==1080||m.h!==1920))warns.push(`It's ${m.w} × ${m.h}: the gates need 1080 × 1920 (9:16 portrait).`);
+  if(isFinite(m.duration)&&m.duration>180)warns.push(`It's ${Math.round(m.duration)} s, over 3 minutes. Split it into parts in the PYQ kit and upload each part (part 1 of 2, part 2 of 2).`);
+  else if(isFinite(m.duration)&&m.duration<20)warns.push(`It's ${Math.round(m.duration)} s: a part must be at least 20 s.`);}
+ w.innerHTML=warns.map(t=>`<div class="note warn">${ic("warn",18)}<span>${esc(t)}</span></div>`).join("");}
+async function pyqUpload(p){const f=TAKES[p];if(!f)throw new Error("no video");if(UPLOADED[p]&&UPLOADED[p].f===f)return UPLOADED[p].path;     // already uploaded on an earlier try
+ const bar=$(p+"_bar"),info=$(p+"_info");bar.hidden=false;
+ const path=await uploadTake(f,x=>{bar.firstElementChild.style.width=Math.round(x*100)+"%";info.textContent="Uploading… "+Math.round(x*100)+"%";},"pyq");
+ UPLOADED[p]={f,path};info.textContent="Uploaded";return path;}
+// the New PYQ video form (#/pyq/new); a draft is kept in this browser until it's sent (the video itself isn't kept)
+function pyqDraft(){try{return JSON.parse(store.get("pyqdraft")||"{}")||{};}catch(e){return {};}}
+function pyqSave(){const f=$("pyqf");if(!f)return;const d={presenter:f.querySelector("input[name=presenter]:checked")?.value};
+ ["question_id","title","subject","part","parts","yt_title","caption","hashtags"].forEach(k=>{const e=f.elements[k];if(e)d[k]=e.value;});store.set("pyqdraft",JSON.stringify(d));pyqHint();}
+function pyqHint(){const f=$("pyqf"),o=$("pf_rid");if(!f||!o)return;const q=f.elements.question_id.value.trim(),pt=f.elements.part.value,ps=f.elements.parts.value;
+ if(!q){o.textContent="";return;}const rid=pyqRid(q,pt,ps),ex=st.reels.find(r=>r.id===rid);
+ o.innerHTML=Number(pt)>Number(ps)?`<span class="badtxt">The part can't be after the last part.</span>`:ex?`<span class="badtxt">Already on the dashboard: <a href="#/reel/${encodeURIComponent(rid)}">${esc(tname(ex))}</a>. To send a new video for it, open it and use Upload a fixed video.</span>`:`It becomes the reel <b style="font-weight:500">${esc(rid)}</b>.`;}
+function renderPyqNew(){const ps=pyqPresenters(),d=pyqDraft(),pres=ps.some(p=>p.id===d.presenter)?d.presenter:ps[0].id;
+ const F=(name,label,side,attrs,val,area)=>`<label class="fld"><span class="lab"><span>${label}</span>${side?`<span>${side}</span>`:""}</span>${area?`<textarea name="${name}" ${attrs}>${esc(val||"")}</textarea>`:`<input name="${name}" ${attrs} value="${esc(val||"")}">`}</label>`;
+ const num=(n,v,lab)=>`<select name="${n}" class="sel" aria-label="${lab}">${[1,2,3,4,5,6,7,8,9].map(i=>`<option ${Number(v||1)===i?"selected":""}>${i}</option>`).join("")}</select>`;
+ main.innerHTML=`<div class="phead"><div><h1>New PYQ video</h1><p class="muted">Upload a finished PYQ video from the PYQ kit. The PYQ PC runs its gates: when every gate passes it goes to To review; when one fails, the reel shows why and you upload a fixed video.</p></div>${pyqPill()}</div>
+ <form class="form2" id="pyqf" novalidate onsubmit="event.preventDefault();pyqSend()" oninput="pyqSave()" onchange="pyqSave()">
+ <div class="two">${F("question_id",'Question ID <span class="req">*</span>',"as in the sheet",'maxlength="40" autocomplete="off" spellcheck="false" placeholder="HIS-C6-SA-04"',d.question_id)}
+  <label class="fld"><span class="lab"><span>Subject <span class="req">*</span></span></span><input name="subject" list="pyqsubj" maxlength="40" value="${esc(d.subject||"")}" placeholder="History"></label></div>
+ <datalist id="pyqsubj">${SUBJECTS.map(s=>`<option value="${esc(s)}">`).join("")}</datalist>
+ <span class="hint" id="pf_rid" style="margin-top:-12px"></span>
+ ${F("title",'Hindi title <span class="req">*</span>',"up to 120 characters",'maxlength="120" lang="hi"',d.title)}
+ <fieldset><legend>Presenter <span class="req">*</span></legend><div class="radios">${ps.map(p=>`<label class="tcard"><input type="radio" name="presenter" value="${esc(p.id)}" ${pres===p.id?"checked":""}>${p.photo?`<img class="av" src="${pub(p.photo)}" alt="">`:`<span class="av">${esc(initials(p.name))}</span>`}<span><b style="font-weight:500">${esc(p.name)}</b> <span class="xs muted">face check at ${Number(p.face_min||0.9).toFixed(2)}</span></span></label>`).join("")}</div></fieldset>
+ <div class="stack" style="gap:6px"><div class="row" style="gap:10px"><span style="font-size:13px;font-weight:500">Part</span>${num("part",d.part,"Part")}<span class="small">of</span>${num("parts",d.parts,"Number of parts")}</div>
+  <span class="hint">Over 3 minutes? Split it into parts in the PYQ kit and upload each one (part 1 of 2, then part 2 of 2). Only the last part ends on the answer page.</span></div>
+ <section class="stack" style="gap:10px"><h2 style="margin:0">The video <span class="req">*</span></h2>${pyqFileHTML("pf")}</section>
+ <section class="card stack" style="gap:14px"><h2 style="margin:0">For YouTube <span class="small muted" style="font-weight:400">optional</span></h2><span class="hint" style="margin-top:-6px">Left empty, the title becomes “question ID — Hindi title”. You can edit all three before upload.</span>
+  ${F("yt_title","Title","up to 100 characters",'maxlength="100"',d.yt_title)}${F("caption","Caption","",'rows="3" maxlength="2200"',d.caption,true)}${F("hashtags","Hashtags","separate with spaces or commas",'maxlength="400" placeholder="mpboard pyq history"',d.hashtags)}</section>
+ <details class="card"><summary style="font-size:14px;color:var(--text);font-weight:500">What the gates check</summary><div class="checks" style="margin-top:12px">${PYQ_GATES.map(([b,t])=>`<div class="ck">${ic("ok",22,"okc")}<span class="stack" style="gap:0"><b style="font-weight:500">${b}</b><span class="small muted">${t}</span></span></div>`).join("")}</div>
+  <p class="small muted" style="margin:12px 0 0">A skipped gate is not a pass. The face, file, format, answer-page and AI-label gates can never be waived.</p></details>
+ <div class="row"><button class="btn pri" id="pf_go" type="submit">Send to the PYQ PC</button><a class="btn text" href="#/pyq">Cancel</a><span class="hint">${me()?"Sending as "+esc(me()):`<button type="button" class="lnk" onclick="event.stopPropagation();toggleMenu('nameMenu',$('meBtn'))">Add your name</button> before sending`}</span></div>
+ </form>`;pyqHint();}
+async function pyqSend(){const f=$("pyqf"),v=n=>(f.elements[n]?.value||"").trim();
+ const q=v("question_id"),title=v("title"),subject=v("subject"),presenter=f.querySelector("input[name=presenter]:checked")?.value,part=Number(v("part")||1),parts=Number(v("parts")||1);
+ const miss=[];if(!q)miss.push("the question ID");if(!title)miss.push("the Hindi title");if(!subject)miss.push("the subject");if(!presenter)miss.push("the presenter");if(!TAKES.pf)miss.push("the video");
+ if(miss.length)return toast("Add "+miss.join(", ").replace(/, ([^,]*)$/," and $1")+" first",true);
+ if(!/^[A-Za-z0-9][A-Za-z0-9-]{1,39}$/.test(q))return toast("Give the question ID as it is in the sheet: letters, numbers and dashes, e.g. HIS-C6-SA-04",true);
+ if(part>parts)return toast("The part can't be after the last part",true);
+ const rid=pyqRid(q,part,parts);if(st.reels.some(r=>r.id===rid))return toast("That question (and part) is already on the dashboard: open it and upload a fixed video there",true);
+ if(pOpen().some(j=>j.action==="new"&&String(j.args?.question_id||"").toLowerCase()===q.toLowerCase()&&Number(j.args?.part)===part&&Number(j.args?.parts)===parts))return toast("That question (and part) is already waiting for the PYQ PC",true);
+ if(!me()){setTimeout(()=>toggleMenu("nameMenu",$("meBtn")),0);return toast("Add your name first (top right), so the team knows who sent it",true);}
+ const args={question_id:q,title,subject,presenter,part,parts};["yt_title","caption"].forEach(k=>{if(v(k))args[k]=v(k);});
+ const tags=normTags(v("hashtags"));if(tags.length)args.hashtags=tags;
+ const b=$("pf_go");b.disabled=true;
+ try{args.file=await pyqUpload("pf");}catch(e){b.disabled=false;return toast("The upload didn't finish: "+e.message,true);}
+ try{await pyqJob("new",null,args);}catch(e){b.disabled=false;return;}
+ store.set("pyqdraft","");TAKES.pf=null;UPLOADED.pf=null;
+ toast(pyqOn()?"Sent. The PYQ PC is checking it.":"Sent. It's checked when the PYQ PC is back on.");await refresh();go("#/pyq");}
+function pyqRetry(id){const a=st.pjobs.find(j=>Number(j.id)===id)?.args||{},d=pyqDraft();
+ store.set("pyqdraft",JSON.stringify({...d,question_id:a.question_id||d.question_id,title:a.title||d.title,subject:a.subject||d.subject,presenter:a.presenter||d.presenter,part:a.part||d.part,parts:a.parts||d.parts,yt_title:a.yt_title||d.yt_title,caption:a.caption||d.caption,hashtags:(a.hashtags||[]).join(" ")||d.hashtags}));
+ go("#/pyq/new");toast("The form is filled in again: add the video and send it");}
+// one PYQ reel: its details, the PYQ PC's request, a fixed video (a replace request)
+function pyqSecHTML(r){const P=r.extra?.pyq||{},j=pjobFor(r.id),lj=lastPJob(r.id),fixable=["failed","review","changes"].includes(r.status)&&!j,G=r.extra?.gates;
+ const jobLine=j?`<div class="note info">${ic("clock",18)}<span>${j.status==="running"?"The PYQ PC is on it":"Queued for the PYQ PC"}: ${esc(PJ[j.action]||j.action)}${j.status==="queued"&&!pyqOn()?". It starts when the PYQ PC is back on":""}.</span></div>`:"";
+ const lastFail=lj&&!j&&lj.status==="failed"?`<div class="note bad">${ic("bad",18)}<span>The last request (${esc(PJ[lj.action]||lj.action)}) didn't work: ${esc(lj.error||"no reason given")}</span></div>`:"";
+ const lastRes=lj&&!j&&lj.status==="done"&&lj.result?`<div class="note info">${ic("ok",18,"okc")}<span>${esc(lj.result)}</span></div>`:"";
+ const checking=!j&&MAKING.includes(r.status)&&r.status!=="failed"?`<div class="row">${ic("refresh",20)}<b style="font-weight:500">The PYQ PC is running the gates…</b></div>`:"";
+ const failed=r.status==="failed"?`<div class="note bad">${ic("bad",18)}<span>${esc(r.error||(G?.ok===false?"A gate failed: see Gates below.":"It didn't pass."))}</span></div>`:"";
+ const fix=fixable?`<div class="stack" style="gap:10px">${r.status==="failed"?`<h3 style="margin:8px 0 0">Upload a fixed video</h3>`:""}<span class="hint">Fix it in the PYQ kit${G?.ok===false?" (each failed gate says how)":""}, export it again and upload it here. The PYQ PC runs every gate again on it.</span>
+  ${pyqFileHTML("pr")}<div class="row"><button class="btn pri" id="pr_go" onclick="pyqReplace()">Send the fixed video</button></div></div>`:"";
+ return `<section class="card stack" id="sec-pyq" style="gap:12px"><div class="chead" style="margin:0"><h2>PYQ video</h2>${pyqPill()}</div>
+ <p class="small muted" style="margin:0">${[P.question_id?"Question "+esc(P.question_id):"",esc(P.subject||""),P.presenter?esc(pyqName(P.presenter)):"",partTxt(P),P.uploaded_by?"uploaded by "+esc(P.uploaded_by):"",P.version?"version "+esc(P.version):""].filter(Boolean).join(" · ")}</p>
+ ${P.title?`<p style="margin:0" lang="hi">${esc(P.title)}</p>`:""}${P.message?`<p class="small" style="margin:0">${esc(P.message)}</p>`:""}
+ ${checking}${failed}${jobLine}${lastFail}${lastRes}
+ ${fix&&r.status!=="failed"?`<details><summary>Upload a fixed video</summary><div style="margin-top:12px">${fix}</div></details>`:fix}</section>`;}
+async function pyqReplace(){if(!TAKES.pr)return toast("Add the fixed video",true);
+ if(!me()){setTimeout(()=>toggleMenu("nameMenu",$("meBtn")),0);return toast("Add your name first (top right), so the team knows who sent it",true);}
+ const b=$("pr_go");b.disabled=true;let file;try{file=await pyqUpload("pr");}catch(e){b.disabled=false;return toast("The upload didn't finish: "+e.message,true);}
+ try{await pyqJob("replace",cur,{file});}catch(e){b.disabled=false;return;}
+ TAKES.pr=null;UPLOADED.pr=null;dirty=false;logEvent(cur,"uploaded a fixed PYQ video");
+ toast(pyqOn()?"Sent: the PYQ PC checks the fixed video":"Sent: it's checked when the PYQ PC is back on");await refresh();load(cur,true);}
+// the gates' report, on any reel that has one (extra.gates): every gate with its result, value, pass mark, reason and fix
+const GRES={pass:["ok","okc","passed"],fail:["bad","badc","failed"],skip:["info","muted","skipped"]};
+function gatesHTML(r){const G=r.extra?.gates;if(!G||!Array.isArray(G.gates))return "";
+ const ord={fail:0,skip:1,pass:2},gs=G.gates.slice().sort((a,b)=>(ord[a.result]??3)-(ord[b.result]??3)),skips=gs.filter(g=>g.result==="skip").length,F=G.file||{};
+ const row=g=>{const [i,c,w]=GRES[g.result]||["info","muted",g.result||"?"];
+  return `<div class="ck">${g.waived?ic("warn",22,"warnc"):ic(i,22,c)}<span class="stack" style="gap:2px;min-width:0"><b style="font-weight:500">${esc(g.label||g.name)}${g.value!=null&&g.value!==""?": "+esc(g.value):""} <span class="xs ${g.result==="fail"?"badtxt":"muted"}" style="font-weight:400">${esc(w)}</span></b>
+  ${g.need?`<span class="small muted">needs ${esc(g.need)}</span>`:""}${g.why?`<span class="small muted">${esc(g.why)}</span>`:""}${g.fix?`<span class="small"><b style="font-weight:500">Fix:</b> ${esc(g.fix)}</span>`:""}${g.waived?`<span class="small warnc">Waived: ${esc(g.waived)}</span>`:""}</span></div>`;};
+ return `<section class="card" id="sec-gates"><div class="chead"><h2>Gates <span class="xs muted" style="font-weight:400">${esc(G.flow||"")}</span></h2><span class="cnt"${G.ok===false?' style="color:var(--st-rejected)"':""}>${esc(G.summary||"")}</span></div>
+ ${G.ok===false?`<div class="note bad" style="margin-bottom:8px">${ic("bad",18)}<span>A gate failed, so this video can't be passed for upload${r.kind==="pyq"?": upload a fixed video":""}.</span></div>`:G.ok===true&&skips?`<p class="small muted" style="margin:0 0 8px">Every gate that ran passed. A skip is not a pass: its reason says what was left unchecked.</p>`:""}
+ ${G.synthetic?`<p class="small muted" style="margin:0 0 8px">Marked as AI-made: YouTube's “Altered or synthetic content” label goes on at upload.</p>`:""}
+ <div class="checks">${gs.map(row).join("")}</div>
+ <p class="xs muted" style="margin:12px 0 0">${[G.at?"Checked "+esc(when(G.at)):"",G.machine?"on "+esc(G.machine):"",G.code?"code "+esc(G.code):"",F.name?esc(F.name)+(F.bytes?" · "+(F.bytes/1048576).toFixed(1)+" MB":"")+(F.duration?" · "+Number(F.duration).toFixed(1)+" s":""):"",F.sha256?"sha256 "+esc(String(F.sha256).slice(0,12)):""].filter(Boolean).join(" · ")}</p></section>`;}
+// the PYQ videos page (#/pyq) and its dashboard card
+function pyqPendCard(j){const a=j.args||{};
+ const state=j.status==="failed"?`<span class="badtxt">Didn't go through: ${esc(j.error||"no reason given")}</span>`:j.status==="running"?"The PYQ PC is checking it…":pyqOn()?"Waiting for the PYQ PC":"Waiting: the PYQ PC is off";
+ return `<div class="pcard"><span class="av">${ic("pyq",20)}</span><div class="stack" style="gap:4px;min-width:0"><b style="font-weight:500">${esc(a.question_id||"PYQ video")}${partTxt(a)?" · "+partTxt(a):""}${a.subject?" · "+esc(a.subject):""}</b>
+ ${a.title?`<span class="small muted" lang="hi">${esc(a.title)}</span>`:""}<span class="small">${state}</span><span class="xs muted">sent by ${esc(j.who||"someone")} · ${esc(when(j.created_at))}</span>
+ ${j.status==="failed"?`<div class="row" style="margin-top:4px"><button class="btn sm" onclick="pyqRetry(${Number(j.id)})">Edit and send again</button><button class="btn sm text" onclick="pDismiss(${Number(j.id)})">Dismiss</button></div>`:""}</div></div>`;}
+function renderPyq(){const rs=st.reels.filter(r=>r.kind==="pyq").filter(matchQ),w=st.pw;
+ const pend=st.pjobs.filter(j=>j.action==="new"&&!(j.reel_id&&st.reels.some(r=>r.id===j.reel_id))&&(j.status==="queued"||j.status==="running"||(j.status==="failed"&&!pDismissed(j.id)&&Date.now()-new Date(j.finished_at||j.created_at)<7*864e5)));
+ const groups=[["Gates failed","--st-rejected",rs.filter(r=>r.status==="failed")],["Being checked","--st-making",rs.filter(r=>MAKING.includes(r.status)&&r.status!=="failed")],
+  ...GROUPS.filter(g=>g[0]!=="making").map(([k,l,c])=>[l,c,rs.filter(r=>r.status===k)])];
+ navIds=groups.flatMap(g=>g[2].map(r=>r.id));
+ main.innerHTML=`<div class="phead"><div><h1>PYQ videos</h1><p class="muted">Finished PYQ videos from the PYQ kit. Upload one here: the PYQ PC runs its gates, then it goes to To review, or shows which gate failed and how to fix it.</p></div>
+ <div class="row">${pyqPill()}<a class="btn pri" href="#/pyq/new">${ic("plus",18)}New PYQ video</a></div></div>
+ ${pyqOn()?(w?.note?`<div class="note info" style="margin-bottom:20px">${ic("info",18)}<span>${esc(w.note)}</span></div>`:""):`<div class="note warn" style="margin-bottom:20px">${ic("clock",18)}<span>The PYQ PC is off${w?.seen_at?" (last seen "+esc(hhmm(w.seen_at))+")":""}. Videos wait until it's back on.</span></div>`}
+ ${pend.length?`<section class="stack" style="margin-bottom:28px"><h2>Sent to the PYQ PC</h2><div class="grid" style="gap:16px">${pend.map(pyqPendCard).join("")}</div></section>`:""}
+ <section class="stack" style="margin-bottom:28px"><h2>PYQ reels</h2>${rs.length?groups.map(([l,c,g])=>g.length?`<div><h3 class="row" style="margin:12px 0 4px"><span class="dot" style="background:var(${c})"></span>${l} <span class="muted" style="font-weight:400">${g.length}</span></h3><div class="tbl">${tableHead}${g.map(rowHTML).join("")}</div></div>`:"").join("")
+  :`<div class="card empty">${view.q?"No PYQ videos match.":"No PYQ videos yet. Press New PYQ video to upload one."}</div>`}</section>
+ <section class="card" style="margin-bottom:28px"><h2>How PYQ videos are checked</h2><div class="steps">
+  ${[["Make it in the PYQ kit","The kit's own gates, then the answer page. Over 3 minutes: split it into parts."],["Upload it here",`New PYQ video: question ID, Hindi title, subject, presenter, part, and the MP4 (${GATE_MB} MB at most).`],
+   ["The PYQ PC runs the gates","File, picture and sound, length, size, loudness, black, freeze, silence, the presenter's face, the hook, the answer page, the AI label."],
+   ["Passed: To review","Then pass it and upload it, like every reel. YouTube's AI label goes on by itself."],["Failed: fix it and upload again","Each failed gate says what to fix. Upload the fixed video on the reel."]].map(([b,t],i)=>`<div class="step"><span class="n">${i+1}</span><span><b>${b}</b>${t}</span></div>`).join("")}</div></section>
+ <section class="card"><h2>The gates</h2><div class="checks">${PYQ_GATES.map(([b,t])=>`<div class="ck">${ic("ok",22,"okc")}<span class="stack" style="gap:0"><b style="font-weight:500">${b}</b><span class="small muted">${t}</span></span></div>`).join("")}</div>
+ <p class="small muted" style="margin:12px 0 0">A skipped gate is not a pass. The face, file, format, answer-page and AI-label gates can never be waived.</p></section>`;}
+function pyqCardHTML(){const rs=st.reels.filter(r=>r.kind==="pyq"),bad=rs.filter(r=>r.status==="failed"&&!pjobFor(r.id)),pend=st.pjobs.filter(j=>j.action==="new"&&(j.status==="queued"||j.status==="running")&&!(j.reel_id&&st.reels.some(r=>r.id===j.reel_id))).length;
+ return `<section class="card"><div class="chead"><h2>PYQ videos</h2>${pyqPill()}</div>
+  ${bad.length?`<a class="note bad" href="#/pyq" style="text-decoration:none;margin-bottom:12px">${ic("bad",18)}<span>${bad.length} PYQ video${bad.length===1?"":"s"} failed a gate: upload a fixed video.</span></a>`:""}
+  <p class="small muted" style="margin:0 0 16px">${rs.length||pend?[pend?pend+" sent to the PYQ PC":"",...GROUPS.map(g=>[g[1],rs.filter(r=>grp(r)===g[0]).length]).filter(x=>x[1]).map(x=>x[1]+" "+x[0].toLowerCase())].filter(Boolean).join(", ")+".":"No PYQ videos yet. Upload a finished one from the PYQ kit; the PYQ PC runs its gates."}${pyqOn()?"":" The PYQ PC is off: videos wait until it's back on."}</p>
+  <div class="row"><a class="btn pri" href="#/pyq/new">New PYQ video</a><a class="btn" href="#/pyq">Open PYQ videos</a></div></section>`;}
+function createPyq(){go("#/pyq/new");}
+// ── the studio PC: it keeps every video (D:\ReelsStudio, its own server on the office network); the cloud keeps the latest 10 (docs/STORAGE.md) ──
+const CLOUD_KEEP=10,CLOUD_MB=450;
+const onPC=r=>!!r?.media?.removed;
+const thumbOf=r=>onPC(r)?null:pub(r?.media?.thumb);
+const pcThumb=(css="")=>`<span class="th thpc"${css?` style="${css}"`:""} title="Kept on the studio PC: bring it back on the reel to watch it here">On the PC</span>`;
+const sOn=()=>st.sw&&Date.now()-new Date(st.sw.seen_at)<120000;
+const sOpen=()=>st.sjobs.filter(j=>j.status==="queued"||j.status==="running");
+const sjobFor=id=>sOpen().find(j=>j.reel_id===id);
+const lastSJob=id=>st.sjobs.find(j=>j.reel_id===id);
+const sjKey=id=>{const j=sjobFor(id),l=lastSJob(id);return (j?j.id+":"+j.status:"")+"|"+(l?l.id+":"+l.status:"");};
+const pcURL=id=>{const u=String(st.sw?.url||"").trim();return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u.replace(/\/+$/,"")+"/reel/"+encodeURIComponent(id):"";};
+function pcPill(){const w=st.sw,on=sOn(),t=on?"The studio PC is on: it keeps every video"+(w.busy?" · now: "+w.busy:""):`The studio PC is off${w?.seen_at?" (last seen "+hhmm(w.seen_at)+")":""}. Videos kept on it can't be brought back until it's on.`;
+ return `<span class="pill2" title="${esc(t)}"><span class="dot" style="background:${on?"var(--st-ready)":"var(--st-changes)"}"></span><span class="ell" style="max-width:260px">Studio PC ${on?(w.busy?"on · "+esc(w.busy):"on · idle"):"off"}</span></span>`;}
+async function getSJobs(){if(noSJobs&&(++sjTry%8))return [];
+ try{const j=await rest("storage_jobs?select=id,reel_id,action,status,error,who,created_at,started_at,finished_at&order=id.desc&limit=60",{quiet:true});noSJobs=false;return j||[];}catch(e){noSJobs=true;return [];}}
+// on the reel page, in place of the player
+function keptHTML(r){const m=r.media||{},j=sjobFor(r.id),lj=lastSJob(r.id),u=pcURL(r.id),on=sOn();
+ const why=m.on_pc?"The cloud keeps only the latest "+CLOUD_KEEP+" videos, so this one lives on the studio PC."
+  :r.kind==="avatar"?"The cloud copy was removed to save space; the avatar PC keeps the original.":r.kind==="pyq"?"The cloud copy was removed to save space.":"The cloud copy was removed to save space; it's still on the Mac.";
+ const lfail=!j&&lj&&lj.status==="failed"&&(!m.removed_at||new Date(lj.created_at)>=new Date(m.removed_at));
+ const state=j?`<div class="note info">${ic("clock",18)}<span>${j.status==="running"?"Bringing it back to the dashboard…":on?"Asked: waiting for the studio PC.":"Asked: the studio PC is off, so it's brought back when the PC is on."}${j.who?` <span class="muted">(${esc(j.who)})</span>`:""}</span></div>`
+  :lfail?`<div class="note bad">${ic("bad",18)}<span>It couldn't be brought back: ${esc(lj.error||"no reason given")}</span></div>`:"";
+ return `<div class="kept">${ic("pc",28)}<b style="font-weight:500;font-size:15px">Kept on the studio PC</b>
+ <span class="small muted">${esc(why)}${m.removed_at?" Moved "+esc(when(m.removed_at))+".":""} Bring it back to watch, download or upload it here.</span>${state}
+ <div class="row" style="gap:8px">${j?"":`<button class="btn pri" id="pc_back" onclick="bringBack()">${ic("refresh",18)}${lfail?"Try again":"Bring it back to the dashboard"}</button>`}
+ ${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${ic("ext",18)}Open on the studio PC</a>`:""}</div>
+ ${u?`<span class="xs muted">Open on the studio PC works on the office network only.</span>`:""}</div>`;}
+async function bringBack(){if(!reel||!onPC(reel))return;const id=reel.id,b=$("pc_back");if(b)b.disabled=true;
+ try{await rest("storage_jobs",{method:"POST",body:{reel_id:id,action:"restore",who:me()},prefer:"return=minimal"});}catch(e){if(b)b.disabled=false;return;}
+ logEvent(id,"asked the studio PC to bring it back to the dashboard");
+ toast(sOn()?"Asked: the studio PC brings it back in a minute or two":"Asked: it's brought back when the studio PC is on");await refresh();if(cur===id)load(id,true);}
+// the dashboard's storage card: how much of the free plan the cloud uses, and what the studio PC keeps
+async function getUsage(){if(st.usage&&Date.now()-st.usageAt<60000)return st.usage;
+ try{const u=await rest("rpc/storage_usage",{method:"POST",body:{},quiet:true});st.usage={bytes:Object.values(u?.buckets||{}).reduce((a,x)=>a+(Number(x)||0),0)};st.usageAt=Date.now();}catch(e){}
+ return st.usage;}
+function storInner(){const w=st.sw,on=sOn(),a=w?.archive||{},inCloud=st.reels.filter(r=>r.media?.video&&!onPC(r)).length,kept=st.reels.filter(onPC).length;
+ const mb=st.usage?st.usage.bytes/1e6:st.mac?.storage?Number(st.mac.storage.files_mb):null,open=sOpen().length;
+ const line=[mb!=null?`Cloud: ${Math.round(mb)} of ${CLOUD_MB} MB`:"Cloud: —",`${inCloud} of ${CLOUD_KEEP} videos`,w?.archive?`the studio PC keeps all ${Number(a.reels)||0}${a.gb!=null?` (${Number(a.gb).toFixed(1)} GB)`:""}`:""].filter(Boolean).join(" · ");
+ const sub=!w?"The studio PC isn't set up yet: the Mac clears old videos to stay inside the free plan."
+  :on?`Older videos move to the studio PC by themselves${kept?`: ${kept} reel${kept===1?" is":"s are"} kept there now`:""}. Reels in review, ready to upload or being uploaded always stay in the cloud.`
+  :`The studio PC is off${w.seen_at?" (last seen "+hhmm(w.seen_at)+")":""}: videos kept on it can't be brought back until it's on. After 15 minutes the Mac clears old videos instead.`;
+ const u=String(w?.url||"").trim(),link=/^https?:\/\/[^\s"'<>]+$/i.test(u)?u.replace(/\/+$/,"")+"/":"";
+ return `<div class="chead"><h2>Storage</h2>${pcPill()}</div>
+ <p style="margin:0 0 8px;font-weight:500" id="storLine">${esc(line)}</p><p class="small muted" style="margin:0 0 ${link||open?"12px":"0"}">${esc(sub)}</p>
+ ${open?`<p class="small" style="margin:0 0 12px">${open} video${open===1?"":"s"} being brought back from the studio PC.</p>`:""}
+ ${link?`<div class="row" style="gap:8px"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ic("ext",18)}Open the studio PC's library</a><span class="xs muted">works on the office network only</span></div>`:""}`;}
 // ── uploads + channels ──
 const PL={youtube:"YouTube",instagram:"Instagram"},UPS={queued:"waiting",uploading:"uploading",scheduled:"scheduled",published:"live",failed:"failed",cancelled:"cancelled"};
 const UPC={queued:"--st-changes",uploading:"--st-changes",scheduled:"--st-making",published:"--st-ready",failed:"--st-rejected",cancelled:"--st-posted"};
@@ -633,7 +858,7 @@ async function fn(body){let r;try{r=await fetch(C.url+"/functions/v1/uploads",{m
  catch(e){toast("Can't reach the upload service. Check the internet connection.",true);throw e;}
  const j=await r.json().catch(()=>({}));if(!r.ok){const m=j.error||j.message||("error "+r.status);toast(m,true);throw new Error(m);}return j;}
 function upLine(u,withReel){const a=acctById(u.account_id)||{name:"(an account that was removed)"},moving=u.status==="uploading"||(u.status==="queued"&&u.progress>0),r=withReel&&st.reels.find(x=>x.id===u.reel_id);
- return `<div class="lrow">${withReel?(r&&pub(r.media?.thumb)?`<img src="${pub(r.media.thumb)}" alt="" style="width:36px;height:64px;object-fit:cover;border-radius:4px;flex:none">`:`<span class="th" style="width:36px;height:64px"></span>`):""}
+ return `<div class="lrow">${withReel?(r&&thumbOf(r)?`<img src="${thumbOf(r)}" alt="" style="width:36px;height:64px;object-fit:cover;border-radius:4px;flex:none">`:`<span class="th" style="width:36px;height:64px"></span>`):""}
  <span class="grow">${withReel?`<a href="#/reel/${encodeURIComponent(u.reel_id)}" style="color:var(--text);font-weight:500;text-decoration:none" class="ell">${esc(r?tname(r):u.reel_id)}</a>`:""}
  <span class="${withReel?"small muted":""}">${withReel?"":"<b>"}${esc(a.name)}${withReel?"":"</b>"} · ${PL[u.platform]||esc(u.platform)}${u.publish_at?" · goes public "+esc(when(u.publish_at)):u.privacy&&u.privacy!=="public"?" · "+esc(u.privacy):""}${withReel?" · "+esc(when(u.created_at)):""}</span></span>
  <span class="upill"><span class="dot" style="background:var(${UPC[u.status]||"--st-posted"})"></span>${UPS[u.status]||esc(u.status)}${moving?" "+Math.round((u.progress||0)*100)+"%":""}</span>
@@ -646,10 +871,10 @@ function drawUploads(){const e=$("ups");if(!e||!reel)return;const us=st.uploads.
 async function upAct(action,id){try{await fn({action,id});}catch(e){return;}toast(action==="retry"?"Back in the queue":"Cancelled");refresh();}
 function renderUploads(){const ready=st.reels.filter(r=>r.status==="approved");
  main.innerHTML=`<div class="phead"><h1>Uploads</h1></div>
- <section class="card flush" style="margin-bottom:24px"><h2>Ready to upload <span class="muted" style="font-weight:400">${ready.length}</span></h2>${ready.length?`<div class="list" style="margin-top:8px">${ready.slice(0,showAllReady?ready.length:5).map(r=>{const th=pub(r.media?.thumb),on=upNames(r.id);
+ <section class="card flush" style="margin-bottom:24px"><h2>Ready to upload <span class="muted" style="font-weight:400">${ready.length}</span></h2>${ready.length?`<div class="list" style="margin-top:8px">${ready.slice(0,showAllReady?ready.length:5).map(r=>{const th=thumbOf(r),on=upNames(r.id);
   return `<div class="lrow">${th?`<img src="${th}" alt="" style="width:36px;height:64px;object-fit:cover;border-radius:4px;flex:none">`:`<span class="th" style="width:36px;height:64px"></span>`}
   <span class="grow"><a href="#/reel/${encodeURIComponent(r.id)}" class="ell" style="color:var(--text);font-weight:500;text-decoration:none">${esc(tname(r))}</a><span class="small muted">${esc(subOf(r))}${on?" · on "+esc(on):""}</span></span>
-  <button class="btn sm pri" onclick="uploadReel('${esc(r.id)}')" ${r.media?.video?"":"disabled"}>${ic("upload",18)}Upload</button></div>`}).join("")}</div>${ready.length>5?`<p style="margin:0;padding:12px 24px 20px"><button class="lnk" onclick="showAllReady=!showAllReady;renderUploads()">${showAllReady?"Show fewer":"Show all "+ready.length}</button></p>`:""}`:`<p class="small muted" style="margin:8px 24px 20px">Nothing is waiting. Reels appear here once they're passed for upload.</p>`}</section>
+  ${onPC(r)?`<span class="small muted">Bring it back first</span>`:""}<button class="btn sm pri" onclick="uploadReel('${esc(r.id)}')" ${r.media?.video&&!onPC(r)?"":"disabled"}${onPC(r)?' title="Kept on the studio PC: bring it back first"':""}>${ic("upload",18)}Upload</button></div>`}).join("")}</div>${ready.length>5?`<p style="margin:0;padding:12px 24px 20px"><button class="lnk" onclick="showAllReady=!showAllReady;renderUploads()">${showAllReady?"Show fewer":"Show all "+ready.length}</button></p>`:""}`:`<p class="small muted" style="margin:8px 24px 20px">Nothing is waiting. Reels appear here once they're passed for upload.</p>`}</section>
  <section class="card flush" style="margin-bottom:24px"><h2>Upload history</h2>${st.uploads.length?`<div class="list" style="margin-top:8px">${st.uploads.map(u=>upLine(u,true)).join("")}</div>`:`<p class="small muted" style="margin:8px 24px 20px">Nothing uploaded yet.</p>`}</section>
  <section class="card" id="channels"><h2>Channels</h2><div class="stack" id="alist"></div>
  <p class="small muted" style="margin:16px 0">To connect a channel, sign in with the Google account that owns or manages it. If that account has several channels, Google asks which one: pick the fan page's. Do it once per channel.</p>
@@ -667,7 +892,7 @@ async function connectYT(){const state="yt-"+(crypto.randomUUID?crypto.randomUUI
 async function disconnectAcct(id){const a=acctById(id);if(!confirm(`Disconnect ${a?.name||"this account"}? Nothing can be uploaded to it until it's connected again.`))return;
  try{await fn({action:"disconnect",account_id:id});}catch(e){return;}toast("Disconnected");await refresh();drawAccounts();}
 // ── the Upload window ──
-async function openUpload(){if(!reel)return;await flush();const r=reel,th=pub(r.media?.thumb);
+async function openUpload(){if(!reel)return;if(onPC(reel))return toast("Bring it back first: this video is kept on the studio PC",true);await flush();const r=reel,th=thumbOf(r);
  const taken=new Set(st.uploads.filter(u=>u.reel_id===r.id&&!["failed","cancelled"].includes(u.status)).map(u=>u.account_id));
  const yt=st.accounts.filter(a=>a.platform==="youtube"&&a.status!=="disconnected");
  const desc=((r.caption||"").trim()+"\n\n"+(r.hashtags||[]).map(t=>"#"+t).join(" ")).trim();
@@ -684,9 +909,11 @@ async function openUpload(){if(!reel)return;await flush();const r=reel,th=pub(r.
  <label class="fld" id="u_privw" style="flex:1 1 220px"><span class="lab">Visibility</span><select id="u_priv"><option value="public">Public</option><option value="unlisted">Unlisted (only with the link)</option><option value="private">Private</option></select></label></div>
  <p class="small muted" id="u_note" style="margin:0"></p>
  ${risky?`<div class="note warn">${ic("warn",18)}<span>${esc(r.track.source)}. On YouTube this can bring a copyright claim on the video, or a strike on the channel.</span></div>`:""}
- ${r.kind==="avatar"?`<div class="note info">${ic("info",18)}<span>This reel uses an AI avatar of a real teacher, so it goes up with YouTube's "Altered or synthetic content" label switched on. That's automatic for every avatar reel.</span></div>`:""}
+ ${r.kind==="avatar"?`<div class="note info">${ic("info",18)}<span>This reel uses an AI avatar of a real teacher, so it goes up with YouTube's "Altered or synthetic content" label switched on. That's automatic for every avatar reel.</span></div>`
+  :r.kind==="pyq"||r.extra?.gates?.synthetic?`<div class="note info">${ic("info",18)}<span>${r.kind==="pyq"?"The presenter in this PYQ video is a HeyGen avatar":"This video is marked as AI-made"}, so it goes up with YouTube's "Altered or synthetic content" label switched on. That's automatic${r.kind==="pyq"?" for every PYQ video":""}.</span></div>`:""}
+ ${r.extra?.gates?.ok===false?`<div class="note bad">${ic("bad",18)}<span>A gate failed on this video, so it can't be uploaded. See Gates on the reel.</span></div>`:""}
  </div><div class="dside">${th?`<img src="${th}" alt="" style="width:180px;height:320px;object-fit:cover;border-radius:12px">`:""}<span class="xs muted">${esc(r.id)}${r.duration?" · "+Math.round(r.duration)+" s":""}</span></div></div></div>
- <div class="dfoot"><button class="btn text" onclick="upd.close()">Cancel</button><button class="btn pri" id="u_go" onclick="doUpload()">${ic("upload",18)}Upload</button></div>`;
+ <div class="dfoot"><button class="btn text" onclick="upd.close()">Cancel</button><button class="btn pri" id="u_go" onclick="doUpload()" ${r.extra?.gates?.ok===false?"disabled":""}>${ic("upload",18)}Upload</button></div>`;
  $("u_title").oninput=e=>$("u_tc").textContent=e.target.value.length+"/100";setWhen(upAt);$("upd").showModal();}
 function setWhen(at){upAt=at;$("u_now").setAttribute("aria-checked",String(!at));$("u_later").setAttribute("aria-checked",String(at));
  $("u_atw").style.display=at?"":"none";$("u_privw").style.display=at?"none":"";
@@ -732,36 +959,37 @@ async function load(id,quiet){cur=id;let rows,evs;
  catch(e){if(!quiet)main.innerHTML=`<div class="empty">Couldn't load that reel. <a href="${esc(lastList)}">Back to the reels</a></div>`;return;}
  if(cur!==id)return;
  if(!rows.length){reel=null;drawSide();main.innerHTML=`<div class="empty">That reel is gone. <a href="${esc(lastList)}">Back to the reels</a></div>`;return;}
- reel={...rows[0],history:evs,_job:jobFor(id),_ajk:ajKey(id)};dirty=false;drawSide();drawDetail(quiet);
- if(afterLoad==="upload"){afterLoad=null;if(reel.media?.video&&["approved","posted"].includes(reel.status))openUpload();}}
+ reel={...rows[0],history:evs,_job:jobFor(id),_ajk:ajKey(id),_pjk:pjKey(id),_sjk:sjKey(id)};dirty=false;drawSide();drawDetail(quiet);
+ if(afterLoad==="upload"){afterLoad=null;if(reel.media?.video&&!onPC(reel)&&["approved","posted"].includes(reel.status))openUpload();}}
 function chipsHTML(dis){return (reel.hashtags||[]).map((t,i)=>`<span class="chip${dis?" ro":""}">#${esc(t)}${dis?"":`<button title="remove" aria-label="Remove #${esc(t)}" onclick="rmTag(${i})">×</button>`}</span>`).join("")+(dis?"":`<input id="tagin" aria-label="Add a hashtag" placeholder="Add a hashtag, Enter" onkeydown="tagKey(event)">`);}
 const ROLE=r=>({hero:"drop",peak_drop:"drop",teacher:"teacher",teacher_end:"teacher",any_teacher:"teacher",tease:"teacher",crowd:"crowd",peak:"crowd",build:"build",aura:"outro"}[r]||"other");
-function drawDetail(){const r=reel;if(!r){return;}const av=r.kind==="avatar",A=r.extra?.avatar||{};
+function drawDetail(){const r=reel;if(!r){return;}const av=r.kind==="avatar",A=r.extra?.avatar||{},pq=r.kind==="pyq",el=ELSEWHERE.includes(r.kind),G=r.extra?.gates;
+ const gBlock=G?.ok===false||(pq&&G?.ok!==true),gWhy=G?.ok===false?"A gate failed: see Gates":"The gates haven't passed yet";
  const total=(r.timeline||[]).reduce((a,c)=>Math.max(a,c.at+c.dur),0)||1;
  const tl=(r.timeline||[]).map(c=>`<button class="seg r-${ROLE(c.role)}" style="width:${(c.dur/total*100).toFixed(2)}%" title="${esc(c.role)}${c.who?" · "+esc(c.who):""} · ${c.dur.toFixed(1)} s · ${esc(c.note)}" aria-label="Play from this ${esc(c.role)} shot" onclick="seek(${Number(c.at)||0})">${c.who?esc(c.who.split(" ")[0]):""}</button>`).join("");
  const dropx=r.drop_at&&r.timeline?.length?(r.drop_at/total*100).toFixed(2):null;
  const tracks=(opts?.tracks||[]).map(t=>`<option value="${esc(t.id)}" ${r.track&&t.id===r.track.id?"selected":""}>${esc(t.name)} · ${Number(t.bpm||0).toFixed(0)} BPM · hype ${t.hype}${t.drop===null?" · no drop":""}</option>`).join("");
  const risky=r.track&&/Epidemic|released song/i.test(r.track.source||"");
- const job=r._job,aj=av?ajobFor(r.id):null,busy=["rendering","planned"].includes(r.status)||!!job||!!aj;
- const ready=r.status==="approved",done=["posted","rejected"].includes(r.status),m=r.media||{},s=stInfo(r);
- const vid=pub(m.preview||m.video),dl=m.video?pub(m.video)+"?download="+encodeURIComponent(fileName(r.title||r.id)):null;
+ const job=r._job,aj=av?ajobFor(r.id):null,pj=pq?pjobFor(r.id):null,busy=["rendering","planned"].includes(r.status)||!!job||!!aj||!!pj;
+ const ready=r.status==="approved",done=["posted","rejected"].includes(r.status),m=r.media||{},s=stInfo(r),pc=onPC(r),back=pc?` title="Kept on the studio PC: bring it back first"`:"";
+ const vid=pc?null:pub(m.preview||m.video),dl=m.video&&!pc?pub(m.video)+"?download="+encodeURIComponent(fileName(r.title||r.id)):null;
  const waitMsg=job?(job.status==="running"?`The Mac is on it: ${esc(ACT[job.action])}…`:`Waiting for the Mac: ${esc(ACT[job.action])}.${macOn()?"":" It starts when the Mac is back on."}`):"";
- const noVid=m.removed?(av?"The cloud copy was removed to save space; the avatar PC keeps the original.":"The cloud copy was removed to save space; it's still on the Mac."):busy?"Being made… this takes a few minutes.":driveWait(r)?"Waiting for Google Drive. It renders by itself when Drive's limit lifts.":esc(r.error||"Not rendered yet.");
+ const noVid=m.removed?(av?"The cloud copy was removed to save space; the avatar PC keeps the original.":pq?"The cloud copy was removed to save space; the PYQ kit keeps the original.":"The cloud copy was removed to save space; it's still on the Mac."):busy?(pq?"The PYQ PC is running the gates; the video shows here when they pass.":"Being made… this takes a few minutes."):driveWait(r)?"Waiting for Google Drive. It renders by itself when Drive's limit lifts.":esc(r.error||"Not rendered yet.");
  let heads="";
- if(av&&MAKING.includes(r.status))heads=`<button class="btn text bad" onclick="decide('reject')">Reject</button>`;
- else if(!done&&!ready)heads=`<button class="btn text bad" onclick="decide('reject')" ${busy?"disabled":""}>Reject</button><button class="btn" onclick="decide('changes')" ${busy?"disabled":""}>Ask for changes</button><button class="btn pri" onclick="decide('approve')" ${busy||!m.video?"disabled":""}>Pass for upload</button>`;
- else if(ready)heads=`<button class="btn text" onclick="decide('reopen')">Back to review</button><button class="btn" onclick="decide('posted')">Mark as posted</button><button class="btn pri" onclick="openUpload()" ${m.video?"":"disabled"}>${ic("upload",18)}Upload</button>`;
- else heads=`<button class="btn text" onclick="decide('reopen')">Back to review</button>${r.status==="posted"&&m.video?`<button class="btn pri" onclick="openUpload()">${ic("upload",18)}Upload to more accounts</button>`:""}`;
+ if((av||pq)&&MAKING.includes(r.status))heads=`<button class="btn text bad" onclick="decide('reject')">Reject</button>`;
+ else if(!done&&!ready)heads=`<button class="btn text bad" onclick="decide('reject')" ${busy?"disabled":""}>Reject</button><button class="btn" onclick="decide('changes')" ${busy?"disabled":""}>Ask for changes</button><button class="btn pri" onclick="decide('approve')" ${busy||!m.video||gBlock||pc?"disabled":""}${gBlock?` title="${esc(gWhy)}"`:back}>Pass for upload</button>`;
+ else if(ready)heads=`<button class="btn text" onclick="decide('reopen')">Back to review</button><button class="btn" onclick="decide('posted')">Mark as posted</button><button class="btn pri" onclick="openUpload()" ${m.video&&G?.ok!==false&&!pc?"":"disabled"}${back}>${ic("upload",18)}${pc?"Upload: bring it back first":"Upload"}</button>`;
+ else heads=`<button class="btn text" onclick="decide('reopen')">Back to review</button>${r.status==="posted"&&m.video?`<button class="btn pri" onclick="openUpload()" ${pc?"disabled":""}${back}>${ic("upload",18)}${pc?"Upload: bring it back first":"Upload to more accounts"}</button>`:""}`;
  const fmtChecks=(A.checks||[]).map(c=>`<div class="ck">${ic(c.ok===false?"bad":"ok",22,c.ok===false?"badc":"okc")}<span class="stack" style="gap:0"><b style="font-weight:500">${esc(c.label||c.name)}${c.value!=null&&c.value!==""?": "+esc(c.value):""}</b>${c.need?`<span class="small muted">needs ${esc(c.need)}</span>`:""}${c.note?`<span class="small muted">${esc(c.note)}</span>`:""}</span></div>`).join("");
  main.innerHTML=`<div class="phead"><div class="row"><h1>Reel details</h1><span class="row cnt" style="gap:8px"><span class="dot" style="background:${s.color}"></span>${esc(ready?"Ready to upload":s.label)}${s.note?` · <span class="${s.bad?"badtxt":""}">${esc(s.note)}</span>`:""}</span></div><div class="row">${heads}</div></div>
  <div class="rgrid"><div class="rleft">
  ${av?avatarStageHTML(r):""}
  ${waitMsg?`<div class="note info">${ic("clock",18)}<span>${waitMsg}</span></div>`:""}
  ${r.status==="changes"&&r.note?`<div class="note warn">${ic("warn",18)}<span>Changes asked: ${esc(r.note)}</span></div>`:""}
- ${r.status==="failed"&&r.error&&!av?(driveWait(r)?`<div class="note info">${ic("clock",18)}<span>${esc(r.error)}</span></div>`:`<div class="note bad">${ic("bad",18)}<span>${esc(r.error)}</span></div>`):""}
+ ${r.status==="failed"&&r.error&&!el?(driveWait(r)?`<div class="note info">${ic("clock",18)}<span>${esc(r.error)}</span></div>`:`<div class="note bad">${ic("bad",18)}<span>${esc(r.error)}</span></div>`):""}
  ${r.status==="posted"&&r.posted_url&&!st.uploads.some(u=>u.reel_id===r.id)?`<div class="note info">${ic("ok",18,"okc")}<span>Posted: <a href="${esc(r.posted_url)}" target="_blank" rel="noopener">${esc(r.posted_url)}</a></span></div>`:""}
- <label class="fld ost"><span class="lab"><span>On-screen text</span><span>${av?"burned into the video by the avatar PC":"burned into the video · a change needs a re-render"}</span></span><input id="f_on_screen_text" value="${esc(r.on_screen_text)}" maxlength="120" ${done?"disabled":""}></label>
- ${!av&&r.needs_render&&!job?`<div class="note warn">${ic("warn",18)}<span style="flex:1">The on-screen text changed.</span><button class="btn sm pri" onclick="act('render')">Re-render now</button></div>`:""}
+ ${pq?"":`<label class="fld ost"><span class="lab"><span>On-screen text</span><span>${av?"burned into the video by the avatar PC":"burned into the video · a change needs a re-render"}</span></span><input id="f_on_screen_text" value="${esc(r.on_screen_text)}" maxlength="120" ${done?"disabled":""}></label>`}
+ ${!el&&r.needs_render&&!job?`<div class="note warn">${ic("warn",18)}<span style="flex:1">The on-screen text changed.</span><button class="btn sm pri" onclick="act('render')">Re-render now</button></div>`:""}
  ${av&&!MAKING.includes(r.status)&&r.status!=="changes"?`<div class="note info">${ic("info",18)}<span>To change the video, Ask for changes with a note: the avatar PC applies it and the frames come back here for your go.</span></div>`:""}
  <label class="fld"><span class="lab"><span>Title (required)</span><span id="c_title">${(r.title||"").length}/100</span></span><input id="f_title" value="${esc(r.title)}" maxlength="100" ${done?"disabled":""}></label>
  <label class="fld"><span class="lab">Description (the caption)</span><textarea id="f_caption" rows="4" maxlength="2200" ${done?"disabled":""}>${esc(r.caption)}</textarea></label>
@@ -774,7 +1002,7 @@ function drawDetail(){const r=reel;if(!r){return;}const av=r.kind==="avatar",A=r
   ${A.brief?`<p class="small" style="margin:0 0 12px"><span class="muted">What it's for:</span> ${esc(A.brief)}</p>`:""}
   ${fmtChecks?`<div class="checks">${fmtChecks}</div>`:`<p class="small muted">No check results were sent with this reel.</p>`}
   ${A.script?`<details style="margin-top:14px"><summary>Script</summary><div class="script">${esc(A.script)}</div></details>`:""}</section>`
- :`<section class="card" id="sec-music"><h2 style="margin-bottom:12px">Music <span class="xs muted" style="font-weight:400">the drop moves with the track</span></h2>
+ :pq?pyqSecHTML(r):`<section class="card" id="sec-music"><h2 style="margin-bottom:12px">Music <span class="xs muted" style="font-weight:400">the drop moves with the track</span></h2>
   <div class="row"><select id="trk" class="sel" style="flex:1 1 240px" aria-label="Track" ${busy||done?"disabled":""}>${tracks}</select>
   <button class="btn" onclick="preview()" title="hear the drop">${ic("play",16)}Hear the drop</button><button class="btn" onclick="setMusic()" ${busy||done?"disabled":""}>Use this track</button></div>
   ${r.track?.source?`<div class="note ${risky?"warn":"info"}" style="margin-top:12px">${ic(risky?"warn":"music",18)}<span>${esc(r.track.source)}</span></div>`:""}</section>
@@ -783,11 +1011,12 @@ function drawDetail(){const r=reel;if(!r){return;}const av=r.kind==="avatar",A=r
   <div class="legend" style="margin-top:10px"><span><i class="r-drop"></i>drop shot</span><span><i class="r-teacher"></i>teacher</span><span><i class="r-crowd"></i>crowd</span><span><i class="r-build"></i>build-up</span><span><i class="r-outro"></i>outro</span></div>`:`<p class="small muted">No shot timeline yet.</p>`}
   ${!done?`<div class="row" style="margin-top:14px"><button class="btn" onclick="act('replan')" ${busy?"disabled":""} title="same music, other clips">${ic("refresh",18)}Other shots</button><button class="btn" onclick="act('words')" ${busy?"disabled":""}>${ic("edit",18)}Rewrite the words (Claude)</button><button class="btn" onclick="act('render')" ${busy?"disabled":""}>Re-render</button></div>`:""}
   <details style="margin-top:14px"><summary>Shots (${(r.shots||[]).length}) and where they come from</summary><div class="shots">${(r.shots||[]).map(c=>`<div><b>${esc(c.role)}</b> ${c.who?"· "+esc(c.who):""} · ${c.beats} beats · ${esc(c.clip)} @ ${c.start}s</div>`).join("")}</div></details></section>`}
- ${done||(av&&MAKING.includes(r.status))?"":`<label class="fld"><span class="lab">${ready?"The post link (for Mark as posted)":"Note (needed for Ask for changes)"}</span><textarea id="note" rows="2" maxlength="2000" placeholder="${ready?"https://…":"What should change?"}"></textarea></label>`}
+ ${gatesHTML(r)}
+ ${done||((av||pq)&&MAKING.includes(r.status))?"":`<label class="fld"><span class="lab">${ready?"The post link (for Mark as posted)":"Note (needed for Ask for changes)"}</span><textarea id="note" rows="2" maxlength="2000" placeholder="${ready?"https://…":"What should change?"}"></textarea></label>`}
  </div>
- <aside class="rright"><div class="vcard"><div class="vbox">${vid?`<video id="v" controls playsinline preload="metadata" poster="${pub(m.thumb)||""}" src="${vid}"></video>`:`<div class="noimg">${noVid}</div>`}</div>
+ <aside class="rright"><div class="vcard">${pc?keptHTML(r):`<div class="vbox">${vid?`<video id="v" controls playsinline preload="metadata" poster="${pub(m.thumb)||""}" src="${vid}"></video>`:`<div class="noimg">${noVid}</div>`}</div>`}
   <div class="vinfo"><span class="kv"><span>Reel</span><span>${esc(r.id)}</span></span><span class="kv"><span>Length and loudness</span><span>${r.duration?r.duration.toFixed(1)+" s":"—"}${r.loudness!=null?" · "+r.loudness+" LUFS":""}</span></span>
-  ${r.subject?`<span class="kv"><span>${av?"Teacher":"Who"}</span><span>${esc(r.subject)}</span></span>`:""}
+  ${r.subject?`<span class="kv"><span>${av?"Teacher":pq?"Subject":"Who"}</span><span>${esc(r.subject)}</span></span>`:""}
   <div class="row" style="gap:8px"><button class="btn sm" onclick="copy('title')">${ic("copy",16)}Copy title</button><button class="btn sm" onclick="copy('caption')">${ic("copy",16)}Copy caption + hashtags</button>${dl?`<a class="btn sm" href="${dl}">${ic("download",16)}Download</a>`:""}</div></div></div>
   <div id="ups"></div>
   <section class="card" id="sec-history"><h2>History</h2><div class="hist">${(r.history||[]).slice().reverse().map(h=>`<div class="fi"><span>${esc(when(h.at))}</span><span>${esc(h.event)}${h.note?` <span class="muted">— ${esc(h.note)}</span>`:""}${h.who?`<span class="xs muted" style="display:block">${esc(h.who)}</span>`:""}</span></div>`).join("")||`<span class="muted small">Nothing yet.</span>`}</div></section>
@@ -797,7 +1026,7 @@ function drawDetail(){const r=reel;if(!r){return;}const av=r.kind==="avatar",A=r
 const normTags=v=>[...new Set((Array.isArray(v)?v:String(v).split(/[\s,]+/)).map(x=>String(x).toLowerCase().replace(/^#+/,"").replace(/[^\p{L}\p{N}_]/gu,"")).filter(Boolean))].slice(0,30);
 async function save(fields){const f={};for(const [k,v] of Object.entries(fields))f[k]=k==="hashtags"?normTags(v):String(v).trim();
  const changed=Object.keys(f).filter(k=>JSON.stringify(f[k])!==JSON.stringify(reel[k]??(k==="hashtags"?[]:"")));if(!changed.length){dirty=false;return;}
- if(changed.includes("on_screen_text")&&reel.media?.video&&reel.kind!=="avatar")f.needs_render=true;   // avatar reels: the avatar PC re-renders, never the Mac
+ if(changed.includes("on_screen_text")&&reel.media?.video&&!ELSEWHERE.includes(reel.kind))f.needs_render=true;   // avatar and PYQ reels: made off the Mac, never re-rendered by it
  const rows=await rest(`reels?id=eq.${encodeURIComponent(cur)}`,{method:"PATCH",body:f,prefer:"return=representation"});
  reel={...reel,...rows[0]};dirty=false;logEvent(cur,"edited "+changed.join(", "));
  if(f.on_screen_text!==undefined)drawDetail();toast("Saved");refresh();}
@@ -807,7 +1036,9 @@ function tagKey(e){if(e.key==="Enter"||e.key===","||e.key===" "){e.preventDefaul
 function rmTag(i){save({hashtags:reel.hashtags.filter((_,k)=>k!==i)}).then(()=>{$("chips").innerHTML=chipsHTML();$("c_tags").textContent=reel.hashtags.length;});}
 async function flush(){if(!reel)return;for(const k of ["on_screen_text","title","caption","page","post_at"]){const e=$("f_"+k);if(e&&!e.disabled&&e.value.trim()!==(reel[k]||""))await save({[k]:e.value});}}
 async function decide(d){await flush();const note=($("note")?.value||"").trim(),r=reel;
- if(d==="approve"){if(!r.media?.video)return toast("Render it first",true);if(r.needs_render&&r.kind!=="avatar")return toast("The on-screen text changed: re-render first, then pass it",true);
+ if(d==="approve"){if(!r.media?.video)return toast("Render it first",true);if(onPC(r))return toast("Bring it back first: this video is kept on the studio PC",true);if(r.needs_render&&!ELSEWHERE.includes(r.kind))return toast("The on-screen text changed: re-render first, then pass it",true);
+  if(r.extra?.gates?.ok===false)return toast("A gate failed on this video, so it can't be passed"+(r.kind==="pyq"?": upload a fixed video":""),true);
+  if(r.kind==="pyq"&&r.extra?.gates?.ok!==true)return toast("The gates haven't passed on this PYQ video yet",true);
   const miss=["title","caption"].filter(k=>!(r[k]||"").trim()).concat((r.hashtags||[]).length?[]:["hashtags"]);if(miss.length)return toast("Fill in "+miss.join(", ")+" first",true);}
  if(d==="changes"&&!note){$("note").focus();toast("Write what to change in the note box",true);return;}
  if(d==="reject"&&!confirm("Reject this reel?"))return;
@@ -818,6 +1049,7 @@ async function decide(d){await flush();const note=($("note")?.value||"").trim(),
 async function queueJob(action,reel_id,args={}){await rest("jobs",{method:"POST",body:{action,reel_id,args,who:me()},prefer:"return=minimal"});
  if(reel_id)logEvent(reel_id,"asked the Mac: "+ACT[action]);}
 async function act(a){if(reel?.kind==="avatar")return toast("The avatar PC re-renders avatar reels: Ask for changes with a note",true);
+ if(reel?.kind==="pyq")return toast("PYQ videos are made in the PYQ kit: upload a fixed video on the reel",true);
  await flush();await queueJob(a,cur);toast(({render:"Re-render",replan:"Other shots",words:"Rewrite the words"}[a])+(macOn()?": the Mac is on it":": queued, starts when the Mac is on"));await refresh();load(cur);}
 async function setMusic(){const id=$("trk").value;if(reel.track&&id===reel.track.id){toast("That's already the track");return;}await flush();
  await queueJob("music",cur,{track:id});toast("New music: the Mac re-renders it with the drop on the drop shot");await refresh();load(cur);}

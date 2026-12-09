@@ -153,7 +153,7 @@ def _nvidia_cuda() -> str | None:
         out = subprocess.run([exe], capture_output=True, text=True, timeout=20).stdout
     except Exception:
         return None
-    m = re.search(r"CUDA Version:\s*([\d.]+)", out)
+    m = re.search(r"CUDA (?:UMD )?Version:\s*([\d.]+)", out)    # newer drivers say "CUDA UMD Version"
     return m.group(1) if m else None
 
 

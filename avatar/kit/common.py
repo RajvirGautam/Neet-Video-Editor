@@ -65,6 +65,19 @@ def settings() -> dict:
     return read_json(SETTINGS, {}) or {}
 
 
+def face_python() -> str | None:
+    """The Python that runs the face check: "face_python" in the settings, else the face checker's own
+    environment (.venv-face, made by setup-face.bat / setup-face.sh), found the same way the gates find it.
+    torch and facenet-pytorch never go in .venv: they pin numpy < 2 and Pillow < 10.3, which breaks the rest."""
+    if settings().get("face_python"):
+        return settings()["face_python"]
+    try:
+        from gates.checks import face_python as find
+        return find()
+    except Exception:                              # noqa: BLE001
+        return None
+
+
 def reel_dir(slug: str, must_exist: bool = True) -> Path:
     if not SLUG.match(slug or ""):
         raise KitError(f"'{slug}' isn't a usable name: small letters, digits and dashes, 3-59 characters "

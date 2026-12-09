@@ -35,6 +35,9 @@
   "llm_parallel": 3,
   "claude_cli": "claude",
 
+  "face_python": "",
+  "_face_python_note": "A Python with torch + facenet-pytorch for the face gate (python -m gates). Empty: the repo's .venv-face (setup-face.bat), never .venv: those packages pin numpy < 2 and Pillow < 10.3.",
+
   "cut_sample_fps": 3,
   "face_min_ratio": 0.8,
 

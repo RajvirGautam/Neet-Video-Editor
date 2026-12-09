@@ -47,6 +47,9 @@ PRUNE_AFTER = {"rejected": timedelta(days=1), "posted": timedelta(days=3)}    # 
 # Storage is the tight limit (1 GB of files; the database is ~15 MB of its 500 MB). The worker keeps the
 # files under this budget, well inside both, and says so on the dashboard when it can't (see prune()).
 STORAGE_BUDGET_MB = 450
+# The studio PC keeps every video and the cloud's latest 10 (docs/STORAGE.md). While its heartbeat (meta
+# storage_worker) is this fresh, prune() stands down; when the PC is off, it takes over again.
+PC_FRESH = timedelta(minutes=15)
 
 
 # ── talking to Supabase ──────────────────────────────────────────────────────
@@ -165,6 +168,8 @@ def _row(r: dict, text: bool = False, owned: bool = False) -> dict:
            "shots": [{"role": c.get("role"), "who": c.get("who"), "beats": c.get("beats"),
                       "clip": c.get("path") or c.get("clip_id"), "start": c.get("start"), "note": c.get("note")}
                      for c in p.get("clips", [])]}
+    if isinstance(r.get("gates"), dict):            # the marketing gates' report (docs/GATES.md), Mac kinds only
+        row["extra"] = {"gates": r["gates"]}
     if text:
         row.update({k: r.get(k) or ([] if k == "hashtags" else "") for k in TEXT_FIELDS})
     if owned or r["status"] in MAC_STATUSES:
@@ -225,10 +230,19 @@ def push_media(rid: str, cur: dict | None = None) -> bool:
     v, t = MONTAGE / rid / "video.mp4", MONTAGE / rid / "thumb.jpg"
     if not v.exists():
         return False
+    try:                                            # a render that failed its gates never goes up (docs/GATES.md)
+        g = reels.get(rid).get("gates")
+    except StepError:
+        g = None
+    if isinstance(g, dict) and g.get("ok") is False:
+        log(f"cloud: {rid}: not uploading its video: it failed its gates ({g.get('summary', '')})")
+        return False
     cur = cur if cur is not None else (_remote(rid) or {})
-    if (cur.get("media") or {}).get("removed"):
+    m = cur.get("media") or {}
+    if m.get("removed") and not m.get("on_pc"):
         return False                                # pruned on purpose (posted / rejected long ago)
-    ver = int(v.stat().st_mtime)
+    ver = int(v.stat().st_mtime)                    # kept on the studio PC: the same version stays there (v below);
+                                                    # a new render goes up as usual (docs/STORAGE.md)
     if (cur.get("media") or {}).get("v") == ver:
         return False
     base = f"{rid}/{ver}"
@@ -244,7 +258,7 @@ def push_media(rid: str, cur: dict | None = None) -> bool:
     media = {"v": ver, "video": base + ".mp4", "preview": base + "-720.mp4",
              "thumb": base + ".jpg" if t.exists() else None, "bytes": size}
     rest("PATCH", f"reels?id=eq.{_q(rid)}", {"media": media}, "return=minimal")
-    old = [p for p in listing(rid + "/") if not p.startswith(base)]
+    old = [p for p in listing_all(rid + "/") if not p.startswith(base)]   # with a copy the PC brought back (back-<n>/)
     remove(old)
     log(f"cloud: {rid}: video up ({size / 1e6:.0f} MB){f', {len(old)} old file(s) removed' if old else ''}")
     return True
@@ -336,6 +350,32 @@ def _avatars() -> list[dict]:
     return out
 
 
+def _pyq_presenters() -> list[dict]:
+    """The PYQ presenters the pyq gates know (config/gates/presenters/*.json), for the page's PYQ form.
+    Kept apart from avatar/characters/ (docs/GATES.md), so they never show in the Avatar studio."""
+    out = []
+    for f in sorted((config.REPO / "config" / "gates" / "presenters").glob("*.json")):
+        try:
+            pr = json.loads(f.read_text(encoding="utf-8"))
+            pid = pr.get("id") or f.stem
+            photo = ""
+            ref = f.with_name(pr.get("face_reference", ""))
+            if pr.get("face_reference") and ref.is_file():
+                from PIL import Image
+                im = Image.open(ref).convert("RGB")
+                side = min(im.size)
+                im = im.crop(((im.width - side) // 2, 0, (im.width + side) // 2, side)).resize((240, 240))
+                tmp = config.DATA / "cloud" / f"pyq_{pid}.jpg"
+                tmp.parent.mkdir(parents=True, exist_ok=True)
+                im.save(tmp, quality=88)
+                photo = f"_pyq/{pid}.jpg"
+                upload(photo, tmp, "image/jpeg")
+            out.append({"id": pid, "name": pr.get("display", pid), "face_min": pr.get("face_min", 0.9), "photo": photo})
+        except Exception as e:                          # a presenter card is a nicety; never stop the options for it
+            log(f"cloud: PYQ presenter {f.stem}: {e}")
+    return out
+
+
 def publish_options() -> None:
     tracks = []
     for t in music.tracks():
@@ -347,7 +387,7 @@ def publish_options() -> None:
     people = [p for p in reels.people_with_clips() if p.get("role") != "topper"]
     rows = [{"key": "tracks", "value": tracks}, {"key": "people", "value": people},
             {"key": "kinds", "value": reels.KINDS}, {"key": "pages", "value": _pages()},
-            {"key": "avatars", "value": _avatars()}]
+            {"key": "avatars", "value": _avatars()}, {"key": "pyq_presenters", "value": _pyq_presenters()}]
     rest("POST", "meta?on_conflict=key", [x | {"updated_at": now_iso()} for x in rows],
          "resolution=merge-duplicates,return=minimal")
     log(f"cloud: options up ({len(tracks)} tracks, {len(people)} teachers)")
@@ -541,17 +581,34 @@ def _drop(row: dict, why: str, keep_preview: bool = False, mark_removed: bool = 
         rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {**m, "preview": None}}, "return=minimal")
         log(f"cloud: {row['id']}: removed its 720p preview ({why})")
         return 4_000_000
-    remove(listing_all(row["id"] + "/"))            # avatar reels keep versions and frames in folders
+    remove(listing_all(row["id"] + "/"))            # avatar and PYQ reels keep versions (and frames) in folders
     # a reel that will be rendered again gets an empty media (its next render uploads); a finished one is marked
     rest("PATCH", f"reels?id=eq.{_q(row['id'])}", {"media": {"removed": True, "was": m} if mark_removed else {}},
          "return=minimal")
-    keeps = "whoever made it keeps it" if row.get("kind") == "avatar" else "the Mac keeps it"
+    keeps = {"avatar": "whoever made it keeps it", "pyq": "whoever uploaded it keeps the original"}.get(
+        row.get("kind"), "the Mac keeps it")
     log(f"cloud: {row['id']}: removed its cloud video ({why}; {keeps})")
     return int(m.get("bytes") or 25_000_000)
 
 
+def _pc_keeps_storage() -> bool | None:
+    """Is the studio PC keeping the cloud's storage (its heartbeat fresh)? None when the cloud can't say."""
+    try:
+        got = rest("GET", "meta?key=eq.storage_worker&select=value") or []
+    except StepError:
+        return None
+    seen = ((got[0] if got else {}).get("value") or {}).get("seen_at")
+    try:
+        return bool(seen) and datetime.now(timezone.utc) - datetime.fromisoformat(seen.replace("Z", "+00:00")) < PC_FRESH
+    except ValueError:
+        return False
+
+
 def prune() -> None:
     """Keep the cloud's files inside the free plan.
+
+    While the studio PC is on, it does this (it keeps every video and the cloud's latest 10, docs/STORAGE.md),
+    so prune only reports the storage use. When the PC is off, as follows.
 
     Always: the videos of reels rejected a day ago or posted 3 days ago (once their uploads are done).
     Over the budget (STORAGE_BUDGET_MB, or cloud_storage_budget_mb in the settings), in this order until
@@ -561,6 +618,25 @@ def prune() -> None:
       3. posted reels, oldest first; 4. rejected reels.
     Still over: the dashboard's Mac bar says so and asks the team to upload or reject ready reels. The
     reels waiting for review or upload are never touched: the team needs them."""
+    pc = _pc_keeps_storage()
+    if pc is None:                                  # can't tell: drop nothing this time (the PC may be on)
+        return
+    if pc != STATUS.get("pc_storage", False):
+        log("cloud: storage is kept by the studio PC; prune stands down" if pc else
+            "cloud: the studio PC is off; prune keeps the cloud's storage again")
+        STATUS["pc_storage"] = pc
+    if pc:
+        budget = float(config.settings().get("cloud_storage_budget_mb") or STORAGE_BUDGET_MB)
+        try:
+            use = storage_usage()
+        except StepError as e:
+            log(f"cloud: storage use unknown ({e})")
+            return
+        STATUS["storage"] = {"files_mb": use["files_mb"], "budget_mb": budget, "db_mb": use["db_mb"], "by": "studio PC"}
+        STATUS["storage_note"] = "" if use["files_mb"] <= budget else (
+            f"Cloud storage is nearly full ({use['files_mb']:.0f} of {budget:.0f} MB): the studio PC moves older videos "
+            f"off; if it stays full, upload or reject some reels in Ready to upload.")
+        return
     now = datetime.now(timezone.utc)
     try:                                            # uploads still waiting read the cloud copy: keep it
         busy = {u["reel_id"] for u in rest("GET", "uploads?select=reel_id&status=in.(queued,uploading)") or []}
@@ -622,6 +698,8 @@ def recover(also_failed: bool = False) -> None:
             open_jobs.add(r["id"])
             log(f"cloud: {r['id']}: Drive's limit has lifted for its clips; render queued")
     for r in reels.all_reels():
+        if r.get("status") == "failed" and (r.get("gates") or {}).get("ok") is False:
+            continue                                  # it failed its gates: the team changes it, a re-render won't fix it
         if r.get("status") in stuck and not r.get("hold") and not reels.rendering_elsewhere(r["id"]) and r["id"] not in open_jobs:
             try:
                 rest("POST", "jobs", {"reel_id": r["id"], "action": "render", "args": {}, "who": "Mac"}, "return=minimal")

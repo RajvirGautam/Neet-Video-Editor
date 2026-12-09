@@ -1,0 +1,35 @@
+{
+ "_comment": [
+  "The marketing flow: every reel that reaches the Reels Studio dashboard from this repo.",
+  "  kind avatar    the avatar kit's NEETGPT reels (a teacher's HeyGen avatar)",
+  "  kind fan_edit  fan edits from the Kota library (fp reels)",
+  "  kind mahol     event-atmosphere reels (fp reels / fp montage)",
+  "  kind moment    reels cut from a teacher's lecture moment (fp render)",
+  "Gates run in this order and every one runs, so the report lists every problem at once.",
+  "Pass marks match what the renderers aim for: -14 LUFS with true peak -1.5 dBTP (montage.py, render/engine.py,",
+  "avatar/kit/render.py), 1080x1920 30 fps H.264/AAC, under the dashboard's 50 MB a file.",
+  "A gate with \"kinds\" runs only for those kinds and SKIPs (with its reason) for the rest.",
+  "\"waivable\": true lets a person accept a failure with a reason (recorded on the dashboard). Never the face,",
+  "integrity, format or AI label. See docs/GATES.md."
+ ],
+ "flow": "marketing",
+ "gates": [
+  {"gate": "machine", "raqm": true, "min_free_gb": 2},
+  {"gate": "integrity", "av_drift_s": 0.3, "faststart": true},
+  {"gate": "format", "width": 1080, "height": 1920, "fps": 30, "vcodec": "h264", "pix_fmt": ["yuv420p", "yuvj420p"],
+   "acodec": "aac", "sample_rates": [44100, 48000]},
+  {"gate": "length", "by_kind": {"avatar": [15, 60], "default": [8, 180]}, "waivable": true,
+   "why_max": "YouTube Shorts and Instagram Reels take 3 minutes at most",
+   "why_avatar": "the brand guide asks for 15-45 s; up to 60 s passes"},
+  {"gate": "size", "max_mb": 48, "why": "the dashboard stores 50 MB a file on Supabase's free plan"},
+  {"gate": "loudness", "target": -14, "tolerance": 1.5, "max_peak": -1.0},
+  {"gate": "black", "max_s": 0.5},
+  {"gate": "freeze", "max_s": 3.0, "tail_s": {"avatar": 4.0, "default": 1.0}, "waivable": true},
+  {"gate": "silence", "max_s": 2.5, "noise_db": -50, "tail_s": {"avatar": 4.0, "default": 1.0}, "waivable": true},
+  {"gate": "face", "kinds": ["avatar"], "min": 0.90,
+   "skip_why": "fan-page reels show several people; names are checked against faces by eye on the faces sheet (fp reels check)"},
+  {"gate": "producer", "kinds": ["avatar", "moment"],
+   "skip_why": "fan edits and mahol reels have no machine checks of their own beyond these gates"},
+  {"gate": "ai_label", "kinds": ["avatar"], "skip_why": "real footage, not an AI avatar"}
+ ]
+}

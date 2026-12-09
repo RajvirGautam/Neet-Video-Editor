@@ -11,7 +11,7 @@
                levelled to its measured loudness and ducked under the voice, SFX on cues,
                normalised to -14 LUFS / -1.5 dBTP with pass 1's numbers), hardware encoder
                where the machine has one, at low priority
-            5. thumbnail, then the nine checks (fanpages/checks.py), then the record
+            5. thumbnail, then the ten checks (fanpages/checks.py; the tenth runs the gates), then the record
 
 DATA/renders/<render id>/
   plan.json  record.json  video.mp4  thumb.jpg  graph.txt (the exact ffmpeg filtergraph)

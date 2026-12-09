@@ -1,0 +1,18 @@
+{
+ "_comment": [
+  "A PYQ presenter: who the pyq flow's face gate matches the finished video against.",
+  "Kept apart from avatar/characters/ on purpose: every file there shows in the dashboard's Avatar studio.",
+  "",
+  "THE REFERENCE (ritesh_reference.jpg) is the PYQ kit's own (manim-video-solution-generator,",
+  "assets/character/ritesh_reference.jpeg, matched by veo_kit/face_gate.py with face_min 0.90).",
+  "Its calibration there, on HIS-C2-SA-06 (which shipped with three different men in it): his own",
+  "HeyGen frames score a median 0.94, the two generated strangers 0.86, and one impostor frame reached",
+  "0.901, which is why the decision is the MEDIAN over frames, never one frame. Gaurav Sir scores",
+  "0.11-0.46 against it (avatar/kit/face.py), so a reel with the wrong presenter fails outright."
+ ],
+ "id": "ritesh",
+ "display": "Ritesh Sir",
+ "face_reference": "ritesh_reference.jpg",
+ "face_min": 0.9,
+ "source": "PYQ kit (MP Board PYQ reels), HeyGen avatar"
+}

@@ -1,8 +1,8 @@
-"""Step 8 · checks — nine gates; a reel that fails one is held and never reaches review.
+"""Step 8 · checks — ten checks; a reel that fails one is held and never reaches review.
 
-Each gate returns pass, fail (the video is held, with the reason) or wait (the check could
+Each check returns pass, fail (the video is held, with the reason) or wait (the check could
 not run — no channel list, a track with no licence info — and says why). Only a reel whose
-nine gates all pass goes on to review.
+ten checks all pass goes on to review.
 
   speech     the teacher's voice is there and the moment's words are in it
   face       the vertical frame keeps the speaking teacher in shot (≥ face_min_ratio of samples)
@@ -14,6 +14,9 @@ nine gates all pass goes on to review.
   rotation   not the same template as this page's previous post
   music      the track is licensed for every platform the page posts to
   lineage    the record names its moment, template, track and hook
+  gates      the marketing gates (docs/GATES.md, kind "moment") on the finished file: it decodes cleanly with
+             its index at the front, the format, no black or frozen stretch, no dead air, and the nine checks
+             above (a check that waits is left to wait, not counted as failed); the report is rec["gates"]
 """
 from __future__ import annotations
 
@@ -157,6 +160,19 @@ def run(rec: dict, t: dict, faces: list) -> dict:
     need = {k: rec.get(k) for k in ("moment_id", "template", "hook", "source_id", "s", "e")}
     gate("lineage", all(v not in (None, "") for v in need.values()) and "track" in rec,
          "moment, template, track and hook recorded" if all(need.values()) else f"missing: {[k for k, v in need.items() if not v]}")
+
+    # gates: the marketing gates on the finished file, with the nine checks above as the maker's own
+    nine = [{"name": k, "label": k, "ok": v["result"] == "pass", "value": v["why"]}
+            for k, v in G.items() if v["result"] != "wait"]
+    texts = [rec.get("hook") or ""] + [w["w"] for w in tr["words"] if rec["s"] <= w["s"] < rec["e"]]
+    try:
+        import gates
+        rep = gates.compact(gates.run_flow("marketing", rdir / rec["file"], kind="moment", quiet=True,
+                                           producer_checks=nine, drawn_here=gates.needs_shaping(*texts)))
+        rec["gates"] = rep
+        gate("gates", rep["ok"], rep["summary"] if rep["ok"] else gates.failures_text(rep))
+    except Exception as e:                       # noqa: BLE001  a gate engine that breaks never passes
+        gate("gates", False, f"the gates couldn't run: {type(e).__name__}: {e}"[:400])
 
     failed = [k for k, v in G.items() if v["result"] == "fail"]
     waiting = [k for k, v in G.items() if v["result"] == "wait"]

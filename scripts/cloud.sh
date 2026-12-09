@@ -9,10 +9,14 @@
 #   scripts/cloud.sh deploy         put cloud/web on Cloudflare Pages and print the link
 #   scripts/cloud.sh keepalive      the Cloudflare Worker that pings Supabase twice a day (so the free project never pauses)
 #   scripts/cloud.sh functions      the upload service (supabase/functions/uploads) and its Google secrets,
-#                                   and the avatar kit's delivery (supabase/functions/avatar) with its token
+#                                   the avatar kit's delivery (supabase/functions/avatar) with its token,
+#                                   the PYQ PC's gates service (supabase/functions/pyq) with its own token,
+#                                   and the studio PC's storage service (supabase/functions/storage) with its own token
 #   scripts/cloud.sh kit-settings   what a teammate puts in avatar/settings.local.json (holds the token)
+#   scripts/cloud.sh pc-settings    what the studio PC puts in studio_pc/settings.local.json (holds its two tokens;
+#                                   pyq-settings is the same)
 #   scripts/cloud.sh release        update everything the team uses from here: the schema, the functions, the
-#                                   page (with its version) and the Mac worker; the avatar PC pulls pushed code itself
+#                                   page (with its version) and the Mac worker; the avatar and PYQ PCs pull pushed code
 #   scripts/cloud.sh start|stop     the Mac's worker (restarted if it crashes; survives sleep)
 #   scripts/cloud.sh reload         load new code after the current job (restart cuts a job off)
 #   scripts/cloud.sh status|log|url
@@ -171,19 +175,51 @@ PYX
   supabase secrets set --remote="$ref" --env-file "$env2" --yes >/dev/null; rm -f "$env2"
   echo "secrets set (avatar delivery token, storage key)"
   supabase functions deploy avatar --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
+  # the PYQ PC's gates service (supabase/functions/pyq; docs/GATES.md). Its own token, made once and kept in
+  # config/settings.local.json as pyq_token, so it can touch PYQ videos only; `scripts/cloud.sh pyq-settings`
+  # prints what the PYQ PC needs.
+  local env3=$(mktemp); chmod 600 "$env3"
+  python3 -I - config/settings.local.json > "$env3" <<'PYX'
+import json, secrets, sys
+p = sys.argv[1]; s = json.load(open(p))
+if not s.get("pyq_token"):
+    s["pyq_token"] = secrets.token_urlsafe(32)
+    json.dump(s, open(p, "w"), indent=2)
+print(f"PYQ_TOKEN={s['pyq_token']}\nSTORAGE_KEY={s['cloud_secret_key']}")
+PYX
+  supabase secrets set --remote="$ref" --env-file "$env3" --yes >/dev/null; rm -f "$env3"
+  echo "secrets set (PYQ token)"
+  supabase functions deploy pyq --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
+  # the studio PC's storage service (supabase/functions/storage; docs/STORAGE.md): it keeps every video and the
+  # cloud's latest 10. Its own token, made once and kept in config/settings.local.json as storage_token, so it
+  # can move reels' files between the cloud and the PC and nothing else; `scripts/cloud.sh pc-settings` prints
+  # what the studio PC needs.
+  local env4=$(mktemp); chmod 600 "$env4"
+  python3 -I - config/settings.local.json > "$env4" <<'PYX'
+import json, secrets, sys
+p = sys.argv[1]; s = json.load(open(p))
+if not s.get("storage_token"):
+    s["storage_token"] = secrets.token_urlsafe(32)
+    json.dump(s, open(p, "w"), indent=2)
+print(f"STORAGE_TOKEN={s['storage_token']}\nSTORAGE_KEY={s['cloud_secret_key']}")
+PYX
+  supabase secrets set --remote="$ref" --env-file "$env4" --yes >/dev/null; rm -f "$env4"
+  echo "secrets set (storage token)"
+  supabase functions deploy storage --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
 }
 
 release() {   # everything the team uses, updated from this Mac in one go
   local branch=$(git rev-parse --abbrev-ref HEAD) ahead=0
   git fetch -q origin "$branch" 2>/dev/null && ahead=$(git rev-list --count "origin/$branch..HEAD" 2>/dev/null || echo 0)
-  [[ $ahead -gt 0 ]] && echo "note: $ahead commit(s) here aren't pushed: push them, or the avatar PC won't get them"
-  [[ -n $(git status --porcelain -- cloud supabase avatar fanpages scripts | grep -v -E 'config.js|version.js') ]] && \
+  [[ $ahead -gt 0 ]] && echo "note: $ahead commit(s) here aren't pushed: push them, or the avatar and PYQ PCs won't get them"
+  [[ -n $(git status --porcelain -- cloud supabase avatar fanpages gates pyq studio_pc config/gates scripts | grep -v -E 'config.js|version.js') ]] && \
     echo "note: changes not committed yet go out with this release (the page is marked +)"
   schema
   deploy_functions
   deploy
   touch "$RUN/reload"; echo "Mac worker: reloads with the new code after its current job"
   echo "avatar PC: takes pushed code by itself within 10 minutes of being idle"
+  echo "studio PC (PYQ checks + storage): takes pushed code by itself when idle"
 }
 
 kit_settings() {   # what a teammate puts in avatar/settings.local.json to deliver avatar reels (holds the token: send it privately)
@@ -196,6 +232,21 @@ if not s.get("avatar_token"):
 print(json.dumps({"studio_url": f"https://{sys.argv[2]}.supabase.co/functions/v1/avatar",
                   "delivery_token": s["avatar_token"], "your_name": "<their name>",
                   "brand_dir": "<where their NEET Assets folder is>"}, indent=1))
+PYX
+}
+
+pc_settings() {   # what the studio PC puts in studio_pc/settings.local.json: PYQ checks and storage (holds its tokens: send them privately)
+  local ref=$(setting cloud_ref 2>/dev/null); ref=${ref:-qdubmzmkrlfgmkfumjji}
+  python3 -I - config/settings.local.json "$ref" <<'PYX'
+import json, sys
+s = json.load(open(sys.argv[1]))
+missing = [k for k in ("pyq_token", "storage_token") if not s.get(k)]
+if missing:
+    sys.exit(f"no {' or '.join(missing)} yet: run scripts/cloud.sh functions first")
+print(json.dumps({"cloud_url": (s.get("cloud_url") or f"https://{sys.argv[2]}.supabase.co").rstrip("/"),
+                  "pyq_token": s["pyq_token"], "storage_token": s["storage_token"], "your_name": "Studio PC",
+                  "storage_root": "D:/ReelsStudio", "cloud_keep_videos": 10, "cloud_budget_mb": 450,
+                  "server_port": 8770, "auto_update": True}, indent=1))
 PYX
 }
 
@@ -233,6 +284,7 @@ case "${1:-status}" in
   keepalive) keepalive ;;
   functions) deploy_functions ;;
   kit-settings) kit_settings ;;
+  pc-settings|pyq-settings) pc_settings ;;
   release) release ;;
   start)  start ;;
   stop)   stop ;;
@@ -244,5 +296,5 @@ case "${1:-status}" in
     echo "page:   $(setting cloud_page_url)"
     echo "worker: $([[ -n $(worker_pid) ]] && echo running || echo stopped)"
     [[ -n $(setting cloud_secret_key) ]] && ./fp cloud status 2>/dev/null | head -30 || true ;;
-  *) sed -n 2,14p "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n 2,20p "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

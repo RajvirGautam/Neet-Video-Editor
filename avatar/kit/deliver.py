@@ -7,9 +7,10 @@ avatar/settings.local.json (not in git) holds:
     "delivery_token": "<from the person who runs the studio>"
     "your_name":      "<shown on the dashboard as who made it>"
 
-Steps: the checks must pass (or be waived with a reason) → `start` returns upload addresses for this
-version → the MP4, the 720p preview and the thumbnail are uploaded → `finish` puts the reel in To review
-with its title, caption, hashtags, script and check results. Sending the same slug again (after Ask for
+Steps: the checks must pass (or be waived with a reason) → the gates (docs/GATES.md) must have passed on
+these exact bytes, or they run now → `start` returns upload addresses for this version → the MP4, the 720p
+preview and the thumbnail are uploaded → `finish` puts the reel in To review with its title, caption,
+hashtags, script, check results and the gates' report (extra.gates). Sending the same slug again (after Ask for
 changes) makes a new version of the same reel; the dashboard keeps one row per reel.
 """
 from __future__ import annotations
@@ -63,6 +64,8 @@ def deliver(rdir: Path, slug: str, waive: dict[str, str]) -> dict:
     cj = read_json(rdir / "checks.json") or {}
     if not cj.get("final"):
         raise KitError(f"run `av check {slug}` first")
+    if waive.get("face"):
+        raise KitError("the face check is never waived: a reel under 0.90 is the wrong avatar or a HeyGen glitch")
     failed = [c for c in cj["final"] if not c["ok"] and c["name"] not in waive]
     if failed:
         raise KitError("these checks failed: " + "; ".join(f"{c['label']} {c['value']} (needs {c['need']})" for c in failed)
@@ -80,6 +83,17 @@ def deliver(rdir: Path, slug: str, waive: dict[str, str]) -> dict:
     for k, (f, _) in files.items():
         if not f.exists():
             raise KitError(f"{f} is missing: run `av render {slug}` again")
+    # the gates: a passing report for THESE bytes (a re-render or a waiver given now means they run again)
+    import gates
+    from .checks import run_gates
+    rep = None if waive else gates.verify(files["video"][0], "marketing")
+    if rep is None:
+        log("deliver: running the gates…")
+        run_gates(rdir, slug, waive)
+    try:
+        rep = gates.verify_or_raise(files["video"][0], "marketing")
+    except gates.GateError as e:
+        raise KitError(f"not delivered: {e}") from None
     rid = f"avatar-{slug}"
     st = call({"action": "start", "id": rid, "sizes": {k: f.stat().st_size for k, (f, _) in files.items()}})
     for k, (f, ctype) in files.items():
@@ -99,7 +113,8 @@ def deliver(rdir: Path, slug: str, waive: dict[str, str]) -> dict:
                 "extra": {"avatar": {"teacher": ch["id"], "format": meta.get("format", "other"), "made_by": who,
                                      "approved_by": meta.get("approved_by", ""), "script": script[:6000], "version": st["v"],
                                      "brief": meta.get("brief", ""), "stage": "delivered", "message": "",
-                                     "checks": checks}}})
+                                     "checks": checks},
+                          "gates": gates.compact(rep)}})
     res["link"] = f"{STUDIO_PAGE}/#/reel/{rid}"
     return res
 

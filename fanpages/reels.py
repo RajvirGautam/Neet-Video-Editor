@@ -662,13 +662,32 @@ def _render(rid: str, who: str = "") -> dict:
             r = get(rid)
             r.update({"status": "failed", "error": str(e)[-600:]})
             return save(r, "render failed", who, str(e)[-300:])
+    rep = _gates(r["kind"], rec["file"], p)
     r = get(rid)
     r.pop("error", None)
-    r.update({"status": "approved" if prev == "approved" and r.get("keep_approved") else "review",
-              "video": rec["file"], "duration": rec["duration"], "rendered": now_iso(),
-              "timeline": rec["timeline"], "loudness": rec["measured_out"].get("lufs")})
+    r.update({"video": rec["file"], "duration": rec["duration"], "rendered": now_iso(),
+              "timeline": rec["timeline"], "loudness": rec["measured_out"].get("lufs"), "gates": rep})
+    if not rep["ok"]:                                  # never reaches review, and its video isn't uploaded
+        import gates
+        r.update({"status": "failed", "error": gates.failures_text(rep)[:600]})
+        r.pop("keep_approved", None)
+        return save(r, f"rendered ({rec['duration']:.1f} s), but it failed its gates", who, rep["summary"])
+    r["status"] = "approved" if prev == "approved" and r.get("keep_approved") else "review"
     r.pop("keep_approved", None)
-    return save(r, f"rendered ({rec['duration']:.1f} s)", who)
+    return save(r, f"rendered ({rec['duration']:.1f} s) · gates: {rep['summary']}", who)
+
+
+def _gates(kind: str, video: str, p: dict) -> dict:
+    """The marketing gates on a finished fan edit or mahol reel (docs/GATES.md). Returns the report for the
+    dashboard (extra.gates); a gate engine that breaks counts as a failure, never as a pass."""
+    import gates
+    try:
+        return gates.compact(gates.run_flow("marketing", video, kind=kind, quiet=True,
+                                            drawn_here=gates.needs_shaping((p.get("label") or {}).get("text", ""))))
+    except Exception as e:                             # noqa: BLE001
+        return {"v": 1, "flow": "marketing", "kind": kind, "ok": False, "summary": "the gates couldn't run",
+                "gates": [{"name": "machine", "result": "fail", "label": "This machine",
+                           "why": f"the gates couldn't run: {type(e).__name__}: {e}"[:400]}]}
 
 
 def decide(rid: str, decision: str, who: str = "", note: str = "", url: str = "") -> dict:

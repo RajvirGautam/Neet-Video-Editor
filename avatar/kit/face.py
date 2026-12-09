@@ -95,8 +95,8 @@ def scores(video, ref_path, times, below: float = 0.0, python: str | None = None
         return score_local(str(video), str(ref_path), list(times), below)
     except ImportError:
         if not python:
-            raise RuntimeError("the face check needs torch and facenet-pytorch: run "
-                               "`pip install -r avatar/requirements.txt`, or set \"face_python\" in "
+            raise RuntimeError("the face check needs torch and facenet-pytorch: run setup-face.bat (Windows) or "
+                               "./setup-face.sh (their own .venv-face), or set \"face_python\" in "
                                "avatar/settings.local.json to a Python that has them")
     r = subprocess.run([python, __file__, str(video), str(ref_path), ",".join(f"{t:.2f}" for t in times), str(below)],
                        capture_output=True, text=True)

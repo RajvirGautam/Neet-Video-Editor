@@ -42,6 +42,8 @@ models/
 
 # ── Python / tooling ──
 .venv/
+# the face checker's own environment (setup-face.bat / setup-face.sh)
+.venv-face/
 __pycache__/
 *.pyc
 .DS_Store
@@ -80,3 +82,7 @@ supabase/.temp/
 avatar/work/
 avatar/brand/
 avatar/settings.local.json
+
+# ── The studio PC's service: its settings (two tokens) and its scratch space stay local ──
+studio_pc/settings.local.json
+studio_pc/_work/

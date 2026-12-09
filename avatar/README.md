@@ -51,9 +51,10 @@ your session.
    Claude Code once: open PowerShell, run `claude`, follow the sign-in, and quit. The worker uses that
    sign-in to call Claude Code by itself.
 2. **Get the code.** Clone this repo and check out the `pc-kota-plan` branch. Double-click `setup.bat`:
-   it installs Python packages, ffmpeg, whisper.cpp and its model, about 550 MB. Then in PowerShell, in
-   the repo:
-   `.venv\Scripts\pip install -r avatar\requirements.txt` (the face check, about 1 GB).
+   it installs Python packages, ffmpeg, whisper.cpp and its model, about 550 MB. Then double-click
+   `setup-face.bat` (the face check, about 1 GB). It puts torch and facenet-pytorch in their own
+   environment, `.venv-face`; never install `avatar\requirements.txt` into `.venv` (it pins numpy and
+   Pillow to old versions and breaks the rest).
 3. **The brand kit.** Copy the **NEET Assets** folder from the team Drive to `avatar\brand\`. It holds
    the logos, phone frame, app screens and recordings, fonts, licensed music and sound effects, and its
    own rules in `NEETGPT_Asset_Pack\CLAUDE.md`.
@@ -61,8 +62,9 @@ your session.
    including the delivery token. Save them on the avatar PC as `avatar\settings.local.json`, and set
    `your_name` to "Avatar PC". The token can only add avatar reels to the dashboard, nothing else. Still,
    keep it off chats and out of git.
-5. **Check it.** In PowerShell, in the repo: `.venv\Scripts\python -m avatar.kit doctor`. Fix any line
-   marked FIX.
+5. **Check it.** In PowerShell, in the repo: `.venv\Scripts\python -m avatar.kit doctor`, then
+   `.venv\Scripts\python -m gates doctor` (can this PC run every gate a reel must pass, docs/GATES.md).
+   Fix any line marked FIX.
 6. **Start the worker for good.** Double-click `avatar\windows\install-worker.bat`. It starts now and at
    every login, in a minimised window, and keeps the PC from sleeping while it runs.
    - Its log is `avatar\work\_worker.log`.
@@ -70,7 +72,8 @@ your session.
 
 **Updates come from the studio Mac.** Nobody needs to touch the avatar PC after setup.
 - Code pushed to `pc-kota-plan` is pulled by the worker by itself, within about 10 minutes of it being
-  idle. It then restarts on the new code and reinstalls Python packages if a requirements file changed.
+  idle. It then restarts on the new code and reinstalls Python packages if a requirements file changed
+  (`avatar/requirements.txt` into `.venv-face`). It also restarts when another worker on the PC pulled first.
   The clone's GitHub sign-in (Git Credential Manager) must stay saved.
 - The dashboard, the functions and the database are updated from the Mac with `scripts/cloud.sh release`.
 - If someone edits tracked files on the PC, it stops taking updates and says so on the dashboard.

@@ -15,6 +15,8 @@
   show REF                a moment (by id) or where a source's transcript is
   preview ID...           cut quick 720p previews of moments into data/previews/
   report                  rebuild data/moments.json and data/review.html
+  gates check|verify|flows|doctor ...
+                          the gates every finished video must pass (python -m gates; docs/GATES.md)
 
 Making and posting (see fanpages/cli_make.py):
   assets scan|list|check · templates · cut · render · sample · queue build|show|render
@@ -363,6 +365,10 @@ def main(argv=None) -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+    args = sys.argv[1:] if argv is None else list(argv)
+    if args[:1] == ["gates"]:                         # fp gates … is python -m gates … (its own options)
+        from gates.__main__ import main as gates_main
+        sys.exit(gates_main(args[1:]))
     p = argparse.ArgumentParser(prog="python -m fanpages", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -396,6 +402,7 @@ def main(argv=None) -> None:
     pv = sub.add_parser("preview")
     pv.add_argument("ids", nargs="+")
     sub.add_parser("report")
+    sub.add_parser("gates", help="the gates (python -m gates): check, verify, flows, doctor")
     from . import cli_make
     cli_make.add(sub)
     a = p.parse_args(argv)

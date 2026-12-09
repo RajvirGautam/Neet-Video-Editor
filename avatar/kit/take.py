@@ -18,7 +18,7 @@ import numpy as np
 from . import face as F
 from . import key as K
 from . import words as WD
-from .common import KitError, character, ffprobe, log, read_json, settings, write_json
+from .common import KitError, character, face_python, ffprobe, log, read_json, write_json
 from .render import grab
 
 FACE_TIMES = (0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90)
@@ -54,7 +54,7 @@ def ingest(rdir: Path, src: Path) -> dict:
     log(f"green screen: {screen['border_green'] * 100:.0f}% of the border is clean green (needs {GREEN_MIN * 100:.0f}%)")
 
     log(f"face: checking {len(times)} frames against {ch['display']}'s reference…")
-    res = F.scores(dst, ch["face_reference_path"], times, python=settings().get("face_python"))
+    res = F.scores(dst, ch["face_reference_path"], times, python=face_python())
     fv = F.verdict(res, float(ch.get("face_min", 0.9)))
     boxes = [r["box"] for r in res.get("rows", []) if r.get("box") and r.get("score") is not None]
     if not boxes:

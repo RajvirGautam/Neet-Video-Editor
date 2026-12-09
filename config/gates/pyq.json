@@ -1,0 +1,29 @@
+{
+ "_comment": [
+  "The pyq flow: finished PYQ videos made with the PYQ kit (manim-video-solution-generator) and uploaded on the",
+  "dashboard. Pass marks are the PYQ kit's own standard (lab/kit_test/STANDARD.md there): 1080x1920, 30 fps,",
+  "H.264, AAC 48 kHz, -16 LUFS with peaks at or under -1, opens on moving footage, ends on the answer page",
+  "held 7 s, presenter Ritesh Sir (face 0.90 median). A video over 3 minutes is split into parts in the PYQ kit",
+  "(the team's call, 9 Dec 2026); each part is gated on its own and only the last part ends on the answer page.",
+  "See docs/GATES.md."
+ ],
+ "flow": "pyq",
+ "gates": [
+  {"gate": "machine", "raqm": false, "min_free_gb": 2},
+  {"gate": "integrity", "av_drift_s": 0.3, "faststart": true},
+  {"gate": "format", "width": 1080, "height": 1920, "fps": 30, "vcodec": "h264", "pix_fmt": ["yuv420p", "yuvj420p"],
+   "acodec": "aac", "sample_rates": [48000]},
+  {"gate": "length", "by_kind": {"default": [20, 180]},
+   "why_max": "YouTube Shorts take 3 minutes at most: split it into parts in the PYQ kit (only the last part ends on the answer page)"},
+  {"gate": "size", "max_mb": 48, "why": "the dashboard stores 50 MB a file on Supabase's free plan: export the part at a lower bitrate in the PYQ kit"},
+  {"gate": "loudness", "target": -16, "tolerance": 1.5, "max_peak": -1.0},
+  {"gate": "black", "max_s": 0.5},
+  {"gate": "freeze", "max_s": 10.0, "tail_s": {"last": 45.0, "default": 1.0},
+   "_why": "The answer page comes up at the narrator's cue and stays to the end (STANDARD.md 7-8), so the last part may end on a still page for 7 s plus the cue; and a full-frame page can be held mid-video while he talks (PHY Wheatstone). A stuck render freezes for longer than 10 s."},
+  {"gate": "silence", "max_s": 2.5, "noise_db": -50, "tail_s": {"last": 8.0, "default": 1.0}},
+  {"gate": "hook", "first_s": 3.0, "max_still_s": 1.5},
+  {"gate": "answer_page", "min_hold_s": 6.5, "min_bright": 0.45, "max_saturation": 0.30},
+  {"gate": "face", "min": 0.90, "samples": 15, "other_below": 0.50, "min_frames": 4},
+  {"gate": "ai_label", "skip_why": ""}
+ ]
+}

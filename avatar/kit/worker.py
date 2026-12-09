@@ -9,7 +9,8 @@ Change, a new take) is a row in avatar_jobs; this worker takes them one at a tim
               with the reasons, or → the editor plans it (Claude Code, headless) → the review frames are posted
               → stage 'frames': the team presses Go or writes a change
     change  → the editor applies the note → new frames → 'frames' again
-    go      → render → the final checks → delivered into To review
+    go      → render → the final checks and the gates (docs/GATES.md) → delivered into To review, or back to
+              the frames with every reason
     retake  → a new HeyGen take (and maybe a newly approved script) → the take's checks again → …
     review  → a reel the team sends back from To review ("Ask for changes") is picked up every minute: the note
               is applied and the frames come back for a Go. A note that changes the words → 'needs_take'.
@@ -22,6 +23,9 @@ here"). Whenever it is idle, every 10 minutes, the worker fetches its branch; pu
 (fast-forward only), the Python packages are reinstalled if a requirements file changed, and the worker
 exits with code 3 so avatar/windows/worker.bat starts it again on the new code. A PC with local edits to
 tracked files is never pulled over; the heartbeat says so. "auto_update": false in the settings turns it off.
+It also restarts when the code changed under it (another worker on this PC sharing the copy pulled first).
+avatar/requirements.txt (torch, facenet-pytorch) goes into the face checker's own environment (.venv-face),
+never into .venv: they pin numpy < 2 and Pillow < 10.3, which would break the rest.
 """
 from __future__ import annotations
 
@@ -49,6 +53,7 @@ INBOX = AV / "inbox"
 STATE = WORK / "_worker.json"
 LOGF = WORK / "_worker.log"
 NOW = {"busy": "", "note": ""}
+STARTED_ON = {"head": ""}                          # the commit this worker's code came from
 
 
 def wlog(msg: str) -> None:
@@ -85,11 +90,67 @@ def version() -> str:
         return ""
 
 
+def head() -> str:
+    try:
+        return git("rev-parse", "HEAD")
+    except Exception:                              # noqa: BLE001
+        return ""
+
+
+def install_requirements(changed: list[str], say=None) -> None:
+    """Reinstall the packages of every requirements file in `changed` into the environment it belongs to:
+    avatar/requirements.txt into the face checker's (.venv-face), the others into this Python. Two workers
+    sharing this copy never run pip at the same time (a lock file in .git)."""
+    say = say or wlog
+    reqs = [f for f in changed if f.endswith("requirements.txt")]
+    if not reqs:
+        return
+    lock = None
+    try:
+        lock = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "pip-install.lock"
+        if lock.exists() and time.time() - lock.stat().st_mtime > 1800:
+            lock.unlink(missing_ok=True)               # left by a worker that was killed mid-install
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        say("update: another worker is installing packages; leaving it to that one")
+        return
+    except (KitError, OSError):
+        lock = None
+    try:
+        for f in reqs:
+            if f == "avatar/requirements.txt":
+                from .common import face_python
+                py = face_python()
+                if not py:
+                    say("update: avatar/requirements.txt changed, but this PC has no face checker environment: "
+                        "run setup-face.bat")
+                    continue
+            else:
+                py = sys.executable
+            r = subprocess.run([py, "-m", "pip", "install", "-q", "-r", str(AV.parent / f)],
+                               capture_output=True, text=True)
+            say(f"update: packages from {f} into {Path(py).parents[1].name}: "
+                f"{'ok' if r.returncode == 0 else r.stderr.strip()[-300:]}")
+    finally:
+        if lock is not None:
+            lock.unlink(missing_ok=True)
+
+
 def self_update() -> bool:
-    """Pull code pushed from the studio Mac. True when the worker must restart to run it."""
+    """Pull code pushed from the studio Mac. True when the worker must restart to run new code: after its own
+    pull, or when the copy's HEAD moved since it started (another worker sharing this copy pulled)."""
     from .common import settings
     if settings().get("auto_update") is False:
         return False
+    now = head()
+    if STARTED_ON["head"] and now and now != STARTED_ON["head"]:
+        try:
+            changed = git("diff", "--name-only", STARTED_ON["head"], now).splitlines()
+        except KitError:
+            changed = []
+        wlog(f"update: the code moved to {version()} under this worker ({len(changed)} file(s) changed)")
+        install_requirements(changed)
+        return True
     try:
         branch = git("rev-parse", "--abbrev-ref", "HEAD")
         git("fetch", "-q", "origin", branch)
@@ -107,12 +168,8 @@ def self_update() -> bool:
         return False
     NOW["note"] = ""
     wlog(f"update: now on {version()} ({len(changed)} file(s) changed)")
-    reqs = [f for f in changed if f.endswith("requirements.txt")]
-    for f in reqs:
-        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(AV.parent / f)],
-                           capture_output=True, text=True)
-        wlog(f"update: packages from {f}: {'ok' if r.returncode == 0 else r.stderr.strip()[-300:]}")
-    return any(f.startswith(("avatar/", "fanpages/", ".claude/")) or f in reqs for f in changed)
+    install_requirements(changed)
+    return head() != STARTED_ON["head"]
 
 
 def heartbeat() -> None:
@@ -264,13 +321,25 @@ def do_go(job: dict, _url) -> str:
     R.render(d, read_json(d / "plan.json"), slug)
     NOW["busy"] = f"{rid}: final checks"
     bad = [c for c in C.final(d, slug) if not c["ok"]]
-    if bad:
-        msg = ("The finished reel failed a check: " + "; ".join(f"{c['label']} {c['value']} (needs {c['need']})" for c in bad)
-               + ". Write a change, or press Go to try again.")
-        reel(rid, status="planned", avatar={"stage": "frames", "message": msg})
+    NOW["busy"] = f"{rid}: the gates"              # every gate runs, so the team hears every problem at once
+    import gates
+    rep = C.run_gates(d, slug)
+    wlog(f"{rid}: gates: {rep['summary']}")
+    gbad = [g for g in rep["gates"] if g["result"] == "fail" and g["name"] != "producer"]   # producer = the checks above
+    if bad or gbad:
+        parts = []
+        if bad:
+            parts.append("The finished reel failed a check: "
+                         + "; ".join(f"{c['label']} {c['value']} (needs {c['need']})" for c in bad) + ".")
+        if gbad:
+            parts.append("It failed its gates: " + "; ".join(
+                gates.describe(g) + (f": {g['why']}" if g.get("why") and g.get("value") else "")
+                + (f" ({g['fix']})" if g.get("fix") else "") for g in gbad) + ".")
+        msg = " ".join(parts) + " Write a change, or press Go to try again."
+        reel(rid, status="planned", avatar={"stage": "frames", "message": msg[:600]}, gates=gates.compact(rep))
         raise KitError(msg)
     NOW["busy"] = f"{rid}: sending it to To review"
-    D.deliver(d, slug, {})
+    D.deliver(d, slug, {})                         # sends only with the passing report for these exact bytes
     return "Delivered: it's in To review."
 
 
@@ -318,6 +387,7 @@ def review_changes(state: dict) -> None:
 
 
 def run(poll: float = 5.0) -> None:
+    STARTED_ON["head"] = head()
     stay_awake()
     WORK.mkdir(parents=True, exist_ok=True)
     INBOX.mkdir(parents=True, exist_ok=True)

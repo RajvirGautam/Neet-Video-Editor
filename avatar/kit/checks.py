@@ -14,6 +14,11 @@ Each check prints its number and its pass mark. A failed check stops delivery; t
   captions  captions run through the voice
   end       it ends on the NEETGPT Batch logo (the brand pack: end every video on the logo)
   text      no emoji in the on-screen text (the brand pack's motion guide)
+
+Then the GATES (docs/GATES.md, flow `marketing`, kind `avatar`) measure the finished file itself: it decodes
+cleanly with its index at the front, no black or frozen stretch, no dead air, the face (sampled where the
+plan puts him on screen), these checks all passed or waived, and the AI label. `av deliver` sends a reel
+only with a passing gates report for its exact bytes; the face, format and AI label are never waived.
 """
 from __future__ import annotations
 
@@ -22,7 +27,7 @@ import subprocess
 from pathlib import Path
 
 from . import face as F
-from .common import KitError, character, ffprobe, read_json, resolve, settings, write_json
+from .common import KitError, character, face_python, ffprobe, read_json, resolve, write_json
 from .plan import EMOJI
 
 
@@ -53,7 +58,7 @@ def final(rdir: Path, slug: str) -> list[dict]:
     card = [b for b in plan["beats"] if b["layout"] == "card"]
     mid = lambda b: round(b["from"] + (b["to"] - b["from"]) * 0.5, 2)  # noqa: E731
     rows = []
-    py = settings().get("face_python")
+    py = face_python()
     if full:
         rows += F.scores(video, ch["face_reference_path"], [mid(b) for b in full][:7], 0.0, py).get("rows", [])
     if card:
@@ -87,8 +92,7 @@ def final(rdir: Path, slug: str) -> list[dict]:
     logo = resolve((plan.get("end") or {}).get("logo", ""), rdir) if (plan.get("end") or {}).get("logo") else None
     out.append({"name": "end", "label": "Ends on the logo", "value": "yes" if last["layout"] == "end" and logo and logo.exists() else "no",
                 "need": "yes", "ok": last["layout"] == "end" and bool(logo and logo.exists())})
-    texts = [(plan.get("title") or {}).get("text", ""), (plan.get("end") or {}).get("cta", ""), (plan.get("end") or {}).get("offer", "")]
-    texts += [w["w"] for c in caps for w in c["words"]]
+    texts = drawn_texts(plan)
     emo = [t for t in texts if t and EMOJI.search(t)]
     out.append({"name": "text", "label": "No emoji on screen", "value": "none" if not emo else ", ".join(emo[:3]),
                 "need": "none", "ok": not emo})
@@ -96,3 +100,47 @@ def final(rdir: Path, slug: str) -> list[dict]:
     cj["final"] = out
     write_json(rdir / "checks.json", cj)
     return out
+
+
+def drawn_texts(plan: dict) -> list[str]:
+    """Every piece of text the render draws: the hook, the end card's lines and the captions."""
+    texts = [(plan.get("title") or {}).get("text", ""), (plan.get("end") or {}).get("cta", ""),
+             (plan.get("end") or {}).get("offer", "")]
+    return texts + [w["w"] for c in plan.get("captions") or [] for w in c["words"]]
+
+
+def presenter_times(plan: dict, most: int = 16) -> list[list[float]]:
+    """Where the plan puts the teacher on screen, for the face gate: [[t, below], ...]. In a "full" beat he fills
+    the frame (any face counts); in a "card" beat he stands under the card (only a face below half height).
+    Two samples in a beat of 2 s or more, one in a shorter one; at most `most`, spread over the reel."""
+    pts = []
+    for b in plan.get("beats") or []:
+        below = {"full": 0.0, "card": 0.5}.get(b.get("layout"))
+        if below is None:
+            continue
+        span = float(b["to"]) - float(b["from"])
+        for f in ((0.3, 0.7) if span >= 2.0 else (0.5,)):
+            pts.append([round(float(b["from"]) + span * f, 2), below])
+    if len(pts) > most:
+        pts = [pts[i * len(pts) // most] for i in range(most)]
+    return pts
+
+
+def run_gates(rdir: Path, slug: str, waive: dict[str, str] | None = None, quiet: bool = False) -> dict:
+    """The marketing gates on the finished reel (docs/GATES.md). Writes out/<slug>.mp4.gates.json and returns the
+    report; `waive` holds the reasons the person gave (`av deliver --waive`): a waived check counts for the
+    producer gate, and a gate of the same name is waived only if the flow allows it (never the face)."""
+    import gates
+    plan = read_json(rdir / "plan.json")
+    meta = read_json(rdir / "meta.json") or {}
+    take = read_json(rdir / "take.json") or {}
+    video = rdir / "out" / f"{slug}.mp4"
+    final_checks = (read_json(rdir / "checks.json", {}) or {}).get("final")
+    if not plan or not final_checks:
+        raise KitError(f"run `av check {slug}` first")
+    waive = {k: v for k, v in (waive or {}).items() if str(v).strip()}
+    producer = [{**c, **({"waived": waive[c["name"]]} if not c["ok"] and c["name"] in waive else {})}
+                for c in final_checks]
+    return gates.run_flow("marketing", video, kind="avatar", teacher=meta.get("teacher") or take.get("teacher"),
+                          presenter_times=presenter_times(plan), producer_checks=producer,
+                          drawn_here=gates.needs_shaping(*drawn_texts(plan)), waive=waive, quiet=quiet)

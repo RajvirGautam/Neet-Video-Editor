@@ -36,7 +36,7 @@ create table if not exists public.reels (
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   edited_at      timestamptz,                      -- last change made on the page (the Mac pulls these)
-  extra          jsonb not null default '{}'       -- {avatar: {teacher, format, made_by, script, version, checks}}
+  extra          jsonb not null default '{}'       -- {avatar: {…}, pyq: {…}, gates: the gates' report (docs/GATES.md)}
 );
 -- avatar reels (avatar/, delivered through supabase/functions/avatar) keep their maker, script and checks here
 alter table public.reels add column if not exists extra jsonb not null default '{}';
@@ -62,11 +62,12 @@ create table if not exists public.events (
   who      text not null default '' check (length(who) <= 40),
   event    text not null check (length(event) <= 200),
   note     text not null default '' check (length(note) <= 2000),
-  source   text not null default 'page' check (source in ('page','mac','kit'))
+  source   text not null default 'page' check (source in ('page','mac','kit','pc'))
 );
--- 'kit': the avatar kit's deliveries (supabase/functions/avatar)
+-- 'kit': the avatar kit's and the PYQ PC's deliveries (supabase/functions/avatar, pyq);
+-- 'pc': the studio PC moving a video off the cloud or bringing it back (supabase/functions/storage)
 alter table public.events drop constraint if exists events_source_check;
-alter table public.events add constraint events_source_check check (source in ('page','mac','kit'));
+alter table public.events add constraint events_source_check check (source in ('page','mac','kit','pc'));
 create index if not exists events_reel on public.events (reel_id, at);
 
 create table if not exists public.meta (
@@ -101,6 +102,10 @@ begin
       raise exception 'Only the Mac sets "%".', new.status;
     end if;
     if new.status = 'approved' then
+      -- moved to the studio PC (docs/STORAGE.md): YouTube reads the cloud copy, so it has to come back first
+      if new.media->>'removed' = 'true' and new.media->>'on_pc' = 'true' then
+        raise exception 'This video is kept on the studio PC: bring it back to the dashboard first.';
+      end if;
       if coalesce(new.media->>'video', '') = '' then
         raise exception 'Render it first.';
       end if;
@@ -109,6 +114,14 @@ begin
       end if;
       if btrim(new.title) = '' or btrim(new.caption) = '' or cardinality(new.hashtags) = 0 then
         raise exception 'Fill in the title, caption and hashtags first.';
+      end if;
+      -- the gates (docs/GATES.md): a video that failed them never goes out, and a PYQ video goes out
+      -- only with a passing report (its gates are the only check it gets here)
+      if new.extra->'gates'->>'ok' = 'false' then
+        raise exception 'It failed its gates: fix it and send it again.';
+      end if;
+      if new.kind = 'pyq' and coalesce(new.extra->'gates'->>'ok', '') <> 'true' then
+        raise exception 'It hasn''t passed its gates yet.';
       end if;
     end if;
     if new.status = 'changes' and btrim(new.note) = '' then
@@ -151,6 +164,9 @@ begin
     end if;
     if exists (select 1 from public.reels where id = new.reel_id and kind = 'avatar') then
       raise exception 'Avatar reels are remade by whoever made them: Ask for changes with a note.';
+    end if;
+    if exists (select 1 from public.reels where id = new.reel_id and kind = 'pyq') then
+      raise exception 'PYQ videos are fixed in the PYQ kit: upload a fixed video.';
     end if;
   end if;
   return new;
@@ -208,6 +224,10 @@ create policy "page uploads music" on storage.objects for insert to anon, authen
 drop policy if exists "page uploads avatar takes" on storage.objects;
 create policy "page uploads avatar takes" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'uploads' and (storage.foldername(name))[1] = 'avatar');
+-- the finished PYQ videos the team uploads (the PYQ PC fetches them, gates them, then deletes them)
+drop policy if exists "page uploads pyq videos" on storage.objects;
+create policy "page uploads pyq videos" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'uploads' and (storage.foldername(name))[1] = 'pyq');
 
 -- ── avatar reels made on the avatar PC (avatar/kit/worker.py) ────────────────
 -- The team asks on the page (New avatar reel, Go, Change, a new take); the avatar PC's worker takes the
@@ -301,6 +321,166 @@ drop policy if exists avatar_jobs_read on public.avatar_jobs;
 create policy avatar_jobs_read on public.avatar_jobs for select to anon, authenticated using (true);
 drop policy if exists avatar_jobs_queue on public.avatar_jobs;
 create policy avatar_jobs_queue on public.avatar_jobs for insert to anon, authenticated with check (status = 'queued');
+
+-- ── PYQ videos, checked on the PYQ PC (pyq/worker.py; docs/GATES.md) ──────────
+-- The team uploads a finished PYQ video on the page (Create → PYQ video); the PYQ PC's worker takes the
+-- request through supabase/functions/pyq with its own token (never the database keys), runs the pyq gates,
+-- and puts the video into To review, or marks the reel failed with every gate's result.
+--   new      args {question_id, title (Hindi), subject, presenter, part, parts, file ('pyq/<uuid>.mp4' in
+--                  uploads), yt_title?, caption?, hashtags?}: a part's first upload
+--   replace  args {file}: a fixed video for a PYQ reel that failed its gates, or that the team sent back
+-- A video over 3 minutes is split into parts in the PYQ kit; each part is its own request and its own reel.
+create table if not exists public.pyq_jobs (
+  id          bigint generated always as identity primary key,
+  reel_id     text,
+  action      text not null check (action in ('new','replace')),
+  args        jsonb not null default '{}' check (pg_column_size(args) < 8000),
+  who         text not null default '' check (length(who) <= 40),
+  status      text not null default 'queued' check (status in ('queued','running','done','failed')),
+  error       text not null default '',
+  result      text not null default '',
+  created_at  timestamptz not null default now(),
+  started_at  timestamptz,
+  finished_at timestamptz
+);
+create index if not exists pyq_jobs_open on public.pyq_jobs (status, id);
+
+create or replace function public.pyq_jobs_guard() returns trigger language plpgsql
+set search_path = '' as $$
+declare r record; rid text;
+begin
+  if public.is_mac() then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    raise exception 'Only the PYQ PC updates its requests.';
+  end if;
+  new.status := 'queued'; new.error := ''; new.result := '';
+  new.started_at := null; new.finished_at := null; new.created_at := now();
+  if (select count(*) from public.pyq_jobs where status in ('queued', 'running')) >= 10 then
+    raise exception 'The PYQ PC already has 10 videos waiting; try again when some are done.';
+  end if;
+  if coalesce(new.args->>'file', '') = '' then
+    raise exception 'Add the PYQ video.';
+  end if;
+  if new.args->>'file' !~ '^pyq/[A-Za-z0-9._-]+\.mp4$' then
+    raise exception 'That video isn''t one the page uploaded.';
+  end if;
+  if new.action = 'new' then
+    new.reel_id := null;
+    if coalesce(new.args->>'question_id', '') !~ '^[A-Za-z0-9][A-Za-z0-9-]{1,39}$' then
+      raise exception 'Give the question ID as it is in the sheet, e.g. HIS-C6-SA-04.';
+    end if;
+    if length(btrim(coalesce(new.args->>'title', ''))) not between 1 and 120 then
+      raise exception 'Give the video''s Hindi title (up to 120 characters).';
+    end if;
+    if btrim(coalesce(new.args->>'subject', '')) = '' then raise exception 'Pick the subject.'; end if;
+    if btrim(coalesce(new.args->>'presenter', '')) = '' then raise exception 'Pick the presenter.'; end if;
+    if coalesce(new.args->>'part', '') !~ '^[1-9]$' or coalesce(new.args->>'parts', '') !~ '^[1-9]$' then
+      raise exception 'Part and parts are whole numbers from 1 to 9.';
+    end if;
+    if (new.args->>'part')::int > (new.args->>'parts')::int then
+      raise exception 'The part can''t be after the last part.';
+    end if;
+    -- the reel this part becomes (docs/GATES.md): pyq-<question id> or pyq-<question id>-p<N>
+    rid := 'pyq-' || lower(new.args->>'question_id')
+           || case when (new.args->>'parts')::int > 1 then '-p' || (new.args->>'part') else '' end;
+    if rid !~ '^pyq-[a-z0-9][a-z0-9-]{2,70}$' then
+      raise exception 'That question ID is too short.';
+    end if;
+    if exists (select 1 from public.reels where id = rid) then
+      raise exception 'That question (and part) is already on the dashboard: open it and upload a fixed video there.';
+    end if;
+    if exists (select 1 from public.pyq_jobs where action = 'new' and status in ('queued', 'running')
+               and lower(args->>'question_id') = lower(new.args->>'question_id')
+               and args->>'part' = new.args->>'part' and args->>'parts' = new.args->>'parts') then
+      raise exception 'That question (and part) is already waiting for the PYQ PC.';
+    end if;
+    return new;
+  end if;
+  -- replace: a fixed video for an existing PYQ reel
+  select id, kind, status into r from public.reels where id = new.reel_id;
+  if not found or r.kind <> 'pyq' then
+    raise exception 'That isn''t a PYQ video.';
+  end if;
+  if r.status not in ('failed', 'review', 'changes') then
+    raise exception 'Only a PYQ video that failed its gates, is in review, or was sent back can get a fixed video.';
+  end if;
+  if exists (select 1 from public.pyq_jobs where reel_id = new.reel_id and status in ('queued', 'running')) then
+    raise exception 'The PYQ PC is already working on this video.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists pyq_jobs_guard on public.pyq_jobs;
+create trigger pyq_jobs_guard before insert or update on public.pyq_jobs
+  for each row execute function public.pyq_jobs_guard();
+alter table public.pyq_jobs enable row level security;
+grant select, insert on public.pyq_jobs to anon, authenticated;
+grant all on public.pyq_jobs to service_role;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+drop policy if exists pyq_jobs_read on public.pyq_jobs;
+create policy pyq_jobs_read on public.pyq_jobs for select to anon, authenticated using (true);
+drop policy if exists pyq_jobs_queue on public.pyq_jobs;
+create policy pyq_jobs_queue on public.pyq_jobs for insert to anon, authenticated with check (status = 'queued');
+
+-- ── the studio PC keeps every video; the cloud keeps the latest 10 (docs/STORAGE.md) ──────────
+-- The studio PC (studio_pc/) mirrors every video into its archive and takes the older ones out of the cloud
+-- through supabase/functions/storage with its own token (never the database keys); such a reel keeps its row
+-- with media.removed = true and media.on_pc = true. The page asks for one back here:
+--   restore   bring the reel's video back from the studio PC to the dashboard
+create table if not exists public.storage_jobs (
+  id          bigint generated always as identity primary key,
+  reel_id     text not null references public.reels(id) on delete cascade,
+  action      text not null default 'restore' check (action in ('restore')),
+  who         text not null default '' check (length(who) <= 40),
+  status      text not null default 'queued' check (status in ('queued','running','done','failed')),
+  error       text not null default '',
+  created_at  timestamptz not null default now(),
+  started_at  timestamptz,
+  finished_at timestamptz
+);
+create index if not exists storage_jobs_open on public.storage_jobs (status, id);
+
+create or replace function public.storage_jobs_guard() returns trigger language plpgsql
+set search_path = '' as $$
+declare r record;
+begin
+  if public.is_mac() then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    raise exception 'Only the studio PC updates its requests.';
+  end if;
+  new.status := 'queued'; new.error := '';
+  new.started_at := null; new.finished_at := null; new.created_at := now();
+  if (select count(*) from public.storage_jobs where status in ('queued', 'running')) >= 10 then
+    raise exception 'The studio PC already has 10 videos to bring back; try again when some are done.';
+  end if;
+  select id, media into r from public.reels where id = new.reel_id;
+  if not found then
+    raise exception 'That reel is gone.';
+  end if;
+  if coalesce(r.media->>'removed', '') <> 'true' then
+    raise exception 'Its video is already on the dashboard.';
+  end if;
+  if exists (select 1 from public.storage_jobs where reel_id = new.reel_id and status in ('queued', 'running')) then
+    raise exception 'The studio PC is already bringing this one back.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists storage_jobs_guard on public.storage_jobs;
+create trigger storage_jobs_guard before insert or update on public.storage_jobs
+  for each row execute function public.storage_jobs_guard();
+alter table public.storage_jobs enable row level security;
+grant select, insert on public.storage_jobs to anon, authenticated;
+grant all on public.storage_jobs to service_role;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+drop policy if exists storage_jobs_read on public.storage_jobs;
+create policy storage_jobs_read on public.storage_jobs for select to anon, authenticated using (true);
+drop policy if exists storage_jobs_queue on public.storage_jobs;
+create policy storage_jobs_queue on public.storage_jobs for insert to anon, authenticated with check (status = 'queued');
 
 -- ── uploads to YouTube (Instagram later) ─────────────────────────────────────
 -- The page lists the connected accounts and the uploads, read-only. Everything else goes through
@@ -398,7 +578,8 @@ select cron.schedule('uploads-tick', '* * * * *', $cron$
                    or (status = 'scheduled' and publish_at <= now()))
 $cron$);
 
--- ── how much of the free plan is used (the Mac's prune() keeps files under its budget; the page shows it)
+-- ── how much of the free plan is used (the studio PC keeps files under the budget, or the Mac's prune() while
+--    the PC is off; the page shows it)
 create or replace function public.storage_usage() returns jsonb language sql stable security definer
 set search_path = '' as $$
   select jsonb_build_object(
