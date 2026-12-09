@@ -659,7 +659,7 @@ def run(poll: float = 5.0) -> None:
             time.sleep(30)
     threading.Thread(target=beat, daemon=True).start()
 
-    last_prune = last_recover = time.time()
+    last_prune, last_recover = 0.0, time.time()    # prune at start, then every 10 minutes (the free plan's storage)
     while True:
         if RELOAD.exists():                          # scripts/cloud.sh reload: new code, between jobs
             RELOAD.unlink()
@@ -672,7 +672,7 @@ def run(poll: float = 5.0) -> None:
                 if job:
                     run_one(job)
                     continue
-            if time.time() - last_prune > 3600:
+            if time.time() - last_prune > 600:
                 prune()
                 last_prune = time.time()
             if time.time() - last_recover > 600:     # after a sleep or a network drop
