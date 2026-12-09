@@ -6,14 +6,25 @@ fan-page factory and the render Mac. You don't need it, and you never touch the 
 
 ## What this is
 
-A teacher's HeyGen avatar speaks a script the team wrote. The kit turns that take into a marketing reel
-in the NEETGPT look, checks it, and delivers it to the Reels Studio dashboard into **To review**
+A teacher's HeyGen avatar speaks a script the team wrote. The kit turns that take into a marketing reel in
+the NEETGPT look, checks it, and delivers it to the Reels Studio dashboard into **To review**
 (https://arivihan-reels-studio-cn9.pages.dev). There the team passes it and uploads it to YouTube.
 
-The people running it are not technical. They write the script, make the HeyGen take, look at a sheet of
-frames and say go. You do everything else: the commands, the plan, every fix. Never ask them to edit a
-file or run a command. The order of work is the `avatar-reel` skill (`.claude/skills/avatar-reel/`).
-How it is set up on a computer is in `avatar/README.md`.
+**The team never talks to you.** It works only on the dashboard (Avatar studio → New avatar reel, then Go
+or Change on the frames). The **avatar PC** (Windows) runs `avatar.kit worker` all the time
+(`avatar/kit/worker.py`, started at login by `avatar/windows/install-worker.bat`). The worker takes each
+request from the dashboard, checks the take, and calls you **headless** (`claude -p`, `avatar/kit/editor.py`)
+for the judgment:
+- picking the cutaways and the highlighted words;
+- writing the hook and the YouTube words where the team left them empty;
+- applying a change note.
+
+It then posts the frames back to the reel's page, renders on Go, and delivers.
+
+When you run headless, you may only edit files inside `avatar/work/<slug>/` and run `avatar/av`. Nobody
+reads your reasoning: your last one or two sentences are shown to the team, so make them plain. A
+developer may also open you by hand on a machine to fix something; the order of work is then the
+`avatar-reel` skill (`.claude/skills/avatar-reel/`). Setup is in `avatar/README.md`.
 
 ## Read first, every time
 
@@ -92,7 +103,9 @@ avatar reel as real footage, and never put the avatar into real event footage as
 
 | Path | What |
 |---|---|
-| `avatar/kit/` | the tools: `take.py` (checks the take), `words.py` (word clock + script match), `face.py` (the face check), `key.py` (green-screen cut-out), `plan.py` (drafts the edit), `render.py` (draws it), `checks.py`, `deliver.py`, `footage.py` |
+| `avatar/kit/` | the tools: `worker.py` (the avatar PC's always-on worker), `editor.py` (headless Claude Code, with its prompts), `take.py` (checks the take), `words.py` (word clock + script match), `face.py` (the face check), `key.py` (green-screen cut-out), `plan.py` (drafts the edit), `render.py` (draws it), `checks.py`, `deliver.py`, `footage.py` |
 | `avatar/characters/` | one profile per teacher with a face reference and its pass mark |
 | `avatar/work/<slug>/` | one reel: `meta.json`, `script.txt`, `take.mp4`, `words.json`, `plan.json`, `checks.json`, `out/` |
-| `supabase/functions/avatar/` | the dashboard's side of `av deliver` (start, finish, status) |
+| `supabase/functions/avatar/` | the dashboard's side: delivery (start, finish, status) and the worker's requests (claim, job, reel, frames, heartbeat, changes) |
+| `avatar/windows/` | `install-worker.bat` (start at login), `worker.bat` (the restart loop), `uninstall-worker.bat` |
+| `avatar/inbox/` | HeyGen takes over 50 MB, dropped on the avatar PC and named in the request |

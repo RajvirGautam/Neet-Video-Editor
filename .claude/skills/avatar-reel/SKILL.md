@@ -5,6 +5,11 @@ description: Make an Arivihan avatar reel with the avatar kit (avatar/): a teach
 
 # Making an avatar reel
 
+**Normally nobody runs this by hand.** The team asks on the dashboard (Avatar studio → New avatar reel), and
+the avatar PC's worker (`avatar/kit/worker.py`) runs these steps, calling Claude Code headless for the
+judgment (`avatar/kit/editor.py`). Use this skill when a developer has to make or fix an avatar reel by hand,
+for example when the worker reports a failure it can't get past.
+
 Read `avatar/CLAUDE.md` first, then the brand pack's `CLAUDE.md`, `PRODUCTS.md` and `MOTION_GUIDE.md`
 (`avatar/av doctor` shows where the brand kit is). The person is usually not technical: you run every
 command, and you never ask them to edit a file. Commands below are `avatar/av`; on Windows they are

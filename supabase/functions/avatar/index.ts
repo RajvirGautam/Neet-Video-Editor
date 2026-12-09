@@ -55,6 +55,14 @@ Deno.serve(async (req) => {
       case "start": return reply(await start(b));
       case "finish": return reply(await finish(b));
       case "status": return reply(await status(b));
+      // the avatar PC's worker (avatar/kit/worker.py)
+      case "reset": return reply(await resetJobs());
+      case "claim": return reply(await claim());
+      case "job": return reply(await jobUpdate(b));
+      case "reel": return reply(await reelUpdate(b));
+      case "frames": return reply(await frames(b));
+      case "heartbeat": return reply(await heartbeat(b));
+      case "changes": return reply(await changes());
       default: throw new Fail("Unknown action.");
     }
   } catch (e) {
@@ -171,5 +179,140 @@ async function status(b: Any) {
     ? await sql`select id, status, note, title, posted_url, updated_at from public.reels where id = ${checkId(b.id)}`
     : await sql`select id, status, note, title, posted_url, updated_at from public.reels
                 where kind = 'avatar' order by updated_at desc limit 50`;
+  return { reels: rows };
+}
+
+// ── the avatar PC's worker ───────────────────────────────────────────────────
+// The team asks on the page (table avatar_jobs, guarded in cloud/schema.sql); the worker takes the
+// requests here, so the PC holds only the delivery token.
+//   reset      the worker starting up: anything it left running goes back in the queue
+//   claim      the next queued request, marked running; a 'new'/'retake' upload comes with a download address
+//   job        {id, status: running|done|failed, error?, result?, reel_id?}; a finished request's upload is deleted
+//   reel       {id, fields}: make or update the avatar reel while it is being made (planned/rendering/failed,
+//              the error, the words if still empty, and extra.avatar merged: stage, message, frames, checks…)
+//   frames     {id, v, names}: upload addresses for the review frames (avatar-<slug>/frames/v<N>/<name>)
+//   heartbeat  {busy, note, disk_gb}: meta 'avatar_worker', which the page shows as "Avatar PC on"
+//   changes    avatar reels the team sent back from review ("changes", with the note)
+
+async function resetJobs() {
+  const r = await sql`update public.avatar_jobs set status = 'queued', started_at = null
+                      where status = 'running' returning id`;
+  return { requeued: r.length };
+}
+
+async function signDownload(bucket: string, path: string) {
+  const r = await storage("POST", `/object/sign/${bucket}/${path}`, { expiresIn: 3600 });
+  if (!r.ok) throw new Fail(`The upload ${path} can't be read (${r.status}): ${(await r.text()).slice(0, 160)}`, 404);
+  return `${BASE}/storage/v1${(await r.json()).signedURL}`;
+}
+
+async function claim() {
+  const rows = await sql`
+    update public.avatar_jobs set status = 'running', started_at = now()
+    where id = (select id from public.avatar_jobs where status = 'queued' order by id limit 1 for update skip locked)
+    returning *`;
+  const job = rows[0] as Any | undefined;
+  if (!job) return { job: null };
+  let take_url: string | null = null;
+  if (job.args?.file) {
+    try {
+      take_url = await signDownload("uploads", String(job.args.file));
+    } catch (e) {
+      await sql`update public.avatar_jobs set status = 'failed', finished_at = now(),
+                error = ${"The uploaded video is gone; upload it again."} where id = ${job.id}`;
+      throw e;
+    }
+  }
+  return { job, take_url };
+}
+
+async function jobUpdate(b: Any) {
+  const id = Number(b.id);
+  const st = String(b.status ?? "");
+  if (!["running", "done", "failed"].includes(st)) throw new Fail("Which status?");
+  const rid = b.reel_id ? checkId(b.reel_id) : null;
+  const rows = await sql`
+    update public.avatar_jobs set status = ${st}, error = ${text(b.error, 1500)}, result = ${text(b.result, 600)},
+      reel_id = coalesce(${rid}, reel_id), finished_at = ${st === "running" ? null : new Date().toISOString()}
+    where id = ${id} returning args`;
+  if (!rows.length) throw new Fail("No such request.", 404);
+  const file = rows[0].args?.file;
+  if (st !== "running" && file) await storage("DELETE", `/object/uploads`, { prefixes: [String(file)] }).catch(() => {});
+  return { ok: true };
+}
+
+async function reelUpdate(b: Any) {
+  const id = checkId(b.id);
+  const f = b.fields ?? {};
+  const cur = await current(id);
+  if (cur && cur.kind !== "avatar") throw new Fail("That id belongs to a reel that isn't an avatar reel.", 409);
+  if (f.status !== undefined && !["planned", "rendering", "failed"].includes(f.status)) throw new Fail("The worker sets only planned, rendering or failed.");
+  if (cur && f.status && !["planned", "rendering", "failed", "changes"].includes(cur.status)) {
+    throw new Fail(`It's in ${cur.status}; the worker doesn't take it back from there.`, 409);
+  }
+  const patch = f.avatar && typeof f.avatar === "object" ? f.avatar : {};
+  if (JSON.stringify(patch).length > 20000) throw new Fail("Too much to store.");
+  const tags = Array.isArray(f.hashtags) ? f.hashtags.map((t: unknown) => String(t).toLowerCase().replace(/^#+/, "")
+    .replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean).slice(0, 30) : null;
+  if (!cur) {
+    await sql`insert into public.reels ${sql({
+      id, kind: "avatar", subject: text(f.subject, 60), status: f.status ?? "planned", error: text(f.error, 600),
+      title: text(f.title, 200), caption: text(f.caption, 2200), hashtags: tags ?? [], on_screen_text: text(f.on_screen_text, 120),
+      extra: sql.json({ avatar: patch }),
+    }, "id", "kind", "subject", "status", "error", "title", "caption", "hashtags", "on_screen_text", "extra")}`;
+  } else {
+    await sql`
+      update public.reels set
+        status = coalesce(${f.status ?? null}, status),
+        error = case when ${f.error !== undefined} then ${text(f.error, 600)} else error end,
+        subject = case when ${f.subject !== undefined} then ${text(f.subject, 60)} else subject end,
+        title = case when btrim(title) = '' and ${f.title !== undefined} then ${text(f.title, 200)} else title end,
+        caption = case when btrim(caption) = '' and ${f.caption !== undefined} then ${text(f.caption, 2200)} else caption end,
+        hashtags = case when cardinality(hashtags) = 0 and ${tags !== null} then ${tags ?? []}::text[] else hashtags end,
+        on_screen_text = case when ${f.on_screen_text !== undefined} then ${text(f.on_screen_text, 120)} else on_screen_text end,
+        note = case when ${f.status === "planned"} and status = 'changes' then '' else note end,
+        extra = jsonb_set(coalesce(extra, '{}'::jsonb), '{avatar}', coalesce(extra->'avatar', '{}'::jsonb) || ${sql.json(patch)})
+      where id = ${id}`;
+  }
+  if (b.event) {
+    await sql`insert into public.events (reel_id, who, event, source)
+              values (${id}, ${text(b.who, 40)}, ${text(b.event, 200)}, 'kit')`;
+  }
+  return { ok: true };
+}
+
+async function frames(b: Any) {
+  const id = checkId(b.id);
+  const v = Number(b.v);
+  if (!(v >= 1)) throw new Fail("Which version of the frames?");
+  const names: string[] = Array.isArray(b.names) ? b.names.map(String) : [];
+  if (!names.length || names.length > 40 || names.some((n) => !/^[a-z0-9_.-]{1,60}\.jpg$/.test(n))) throw new Fail("Frame names: up to 40 .jpg files.");
+  const cur = await current(id);
+  if (!cur || cur.kind !== "avatar") throw new Fail("No such avatar reel.", 404);
+  const uploads: Record<string, string> = {};
+  for (const n of names) {
+    const r = await storage("POST", `/object/upload/sign/${BUCKET}/${id}/frames/v${v}/${n}`, {}, { "x-upsert": "true" });
+    if (!r.ok) throw new Fail(`Storage wouldn't give an upload address (${r.status})`, 502);
+    uploads[n] = `${BASE}/storage/v1${(await r.json()).url}`;
+  }
+  if (v > 1) {                                  // the older frames: nothing points at them any more
+    const old = await storage("POST", `/object/list/${BUCKET}`, { prefix: `${id}/frames/v${v - 1}/`, limit: 100 });
+    const files = old.ok ? ((await old.json()) as Any[]).map((o) => `${id}/frames/v${v - 1}/${o.name}`) : [];
+    if (files.length) await storage("DELETE", `/object/${BUCKET}`, { prefixes: files }).catch(() => {});
+  }
+  return { base: `${id}/frames/v${v}/`, uploads };
+}
+
+async function heartbeat(b: Any) {
+  const value = { seen_at: new Date().toISOString(), busy: text(b.busy, 160), note: text(b.note, 300),
+                  disk_gb: Number(b.disk_gb) || null, claude: !!b.claude };
+  await sql`insert into public.meta (key, value, updated_at) values ('avatar_worker', ${sql.json(value)}, now())
+            on conflict (key) do update set value = excluded.value, updated_at = now()`;
+  return { ok: true };
+}
+
+async function changes() {
+  const rows = await sql`select id, note, updated_at, extra->'avatar'->>'stage' as stage from public.reels
+                         where kind = 'avatar' and status = 'changes' order by updated_at`;
   return { reels: rows };
 }

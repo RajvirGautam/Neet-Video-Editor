@@ -1,115 +1,104 @@
-# The avatar kit: reels where a teacher's AI avatar speaks
+# Avatar reels: a teacher's AI avatar speaks
 
 A teacher's HeyGen avatar says a script the team wrote. This kit turns that HeyGen video into a finished
 marketing reel in the NEETGPT look:
 - the teacher cut out over the brand's dark-teal background;
 - the app's real screens in a phone;
-- Kota footage and brand scenes as cutaways;
+- brand scenes and Kota footage as cutaways;
 - captions with one teal word;
 - the NEETGPT Batch logo at the end.
 
-It checks the reel, then sends it to the Reels Studio dashboard, into **To review**. From there it is
-passed and uploaded like every other reel.
+**The team only uses the Reels Studio dashboard** (https://arivihan-reels-studio-cn9.pages.dev). The work
+happens on the **avatar PC**: a Windows PC where this kit runs all the time. It calls Claude Code by
+itself for the decisions that need judgment. Nobody on the team opens VS Code or Claude Code.
 
-You don't need to know how it works. Open Claude Code **in this repo's main folder** and say what you
-want, for example:
+## How a reel is made (the team)
 
-> "I want a Gaurav Sir avatar reel about short notes. Here's the approved script."
-
-Claude follows the `avatar-reel` skill. It tells you when to make the HeyGen video, shows you a sheet of
-frames to approve, and sends the reel to the dashboard.
-
-## How a reel is made
-
-1. **You write the script** and someone approves it. The kit never writes or changes the script.
-2. **You make the take in HeyGen.** Use the teacher's avatar, paste the script, and set:
+1. **Write the script** and get it approved. The kit never writes or changes the script.
+2. **Make the take in HeyGen.** Use the teacher's avatar and their cloned voice, paste the script, and
+   set:
    - background: plain green;
    - size: 9:16 portrait, 1080 × 1920;
    - captions: off.
 
    Then download the MP4.
-3. **Claude checks the take:**
+3. **On the dashboard, click Avatar studio → New avatar reel** and fill it in:
+   - the teacher, the format, the approved script and who approved it, and what the reel is for;
+   - the HeyGen video, uploaded there (50 MB or less), or put in the avatar PC's **avatar\inbox** folder
+     with its file name given in the form.
+4. **The avatar PC checks the take:**
    - the face must be the teacher's at 0.90 or better;
    - the green screen must be clean;
    - the take must say the approved script.
 
-   If a check fails, it stops and tells you why.
-4. **Claude plans the edit and shows you the frames.** You say what to change, or "go".
-5. **Claude renders the reel, checks it again, and delivers it** to the dashboard.
-6. **On the dashboard** the team watches it, then passes it or asks for changes. A note comes back to
-   Claude (`av status`), which fixes the reel and sends version 2.
+   If a check fails, the reel says why and asks for a new take.
+5. **The avatar PC plans the edit and posts the frames on the reel's page.** Press **Go** or write a
+   change.
+6. **After Go, it renders, checks and delivers the reel into To review.** From there it works like every
+   reel: pass it, then upload it. YouTube gets the "altered or synthetic content" label automatically.
+7. **"Ask for changes" after review works too.** The avatar PC applies the note and posts new frames for
+   a Go. A change to the words needs a newly approved script and a new HeyGen take; the reel asks for
+   both.
 
-## Setup, once per computer
+The dashboard shows **Avatar PC on/off**. When it's off, requests wait until it's back.
 
-You need git access to this repo, about 5 GB free, and Claude Code.
+## Setting up the avatar PC (once, Windows)
 
-**Mac**
-```bash
-git clone https://github.com/RajvirGautam/Neet-Video-Editor.git && cd Neet-Video-Editor
-git checkout pc-kota-plan
-./setup.sh                                       # Python, ffmpeg, whisper.cpp and its model (~550 MB)
-.venv/bin/pip install -r avatar/requirements.txt # the face check (torch, about 1 GB)
-```
+You need git access to this repo, about 10 GB free, and to stay signed in to Windows: the worker runs in
+your session.
 
-**Windows**
-1. Clone the repo, then check out the `pc-kota-plan` branch.
-2. Double-click `setup.bat`.
-3. In PowerShell, run `.venv\Scripts\pip install -r avatar\requirements.txt`.
-4. Use `avatar\av.cmd` wherever this page says `avatar/av`.
+1. **Install** Git for Windows, Python 3.12 and Claude Code (the Windows installer), then sign in to
+   Claude Code once: open PowerShell, run `claude`, follow the sign-in, and quit. The worker uses that
+   sign-in to call Claude Code by itself.
+2. **Get the code.** Clone this repo and check out the `pc-kota-plan` branch. Double-click `setup.bat`:
+   it installs Python packages, ffmpeg, whisper.cpp and its model, about 550 MB. Then in PowerShell, in
+   the repo:
+   `.venv\Scripts\pip install -r avatar\requirements.txt` (the face check, about 1 GB).
+3. **The brand kit.** Copy the **NEET Assets** folder from the team Drive to `avatar\brand\`. It holds
+   the logos, phone frame, app screens and recordings, fonts, licensed music and sound effects, and its
+   own rules in `NEETGPT_Asset_Pack\CLAUDE.md`.
+4. **The settings.** On the studio Mac, run `scripts/cloud.sh kit-settings`. It prints the settings,
+   including the delivery token. Save them on the avatar PC as `avatar\settings.local.json`, and set
+   `your_name` to "Avatar PC". The token can only add avatar reels to the dashboard, nothing else. Still,
+   keep it off chats and out of git.
+5. **Check it.** In PowerShell, in the repo: `.venv\Scripts\python -m avatar.kit doctor`. Fix any line
+   marked FIX.
+6. **Start the worker for good.** Double-click `avatar\windows\install-worker.bat`. It starts now and at
+   every login, in a minimised window, and keeps the PC from sleeping while it runs.
+   - Its log is `avatar\work\_worker.log`.
+   - To stop it starting at login, run `avatar\windows\uninstall-worker.bat`.
 
-**Then, on either:**
-1. **The brand kit.** Download the **NEET Assets** folder from the team Drive. Put it at
-   `avatar/brand/`, or anywhere you like and name that place as `brand_dir` below. It holds:
-   - the NEETGPT asset pack: logos, the phone frame, app screens and recordings, fonts, and its own
-     rules in `NEETGPT_Asset_Pack/CLAUDE.md`;
-   - the licensed music and the sound effects.
-2. **Your settings.** Create `avatar/settings.local.json`. It is never committed. Ask whoever runs the
-   studio for the contents: they run `scripts/cloud.sh kit-settings`, which prints them.
-   ```json
-   {
-    "studio_url": "https://….supabase.co/functions/v1/avatar",
-    "delivery_token": "…",
-    "your_name": "Vedansh",
-    "brand_dir": "C:/Users/you/Downloads/NEET Assets"
-   }
-   ```
-   The delivery token can only add avatar reels to the dashboard, nothing else. Still, keep it to
-   yourself: don't paste it in chats or commit it.
-3. Run `avatar/av doctor` and fix any line marked FIX.
+After a code update (`git pull`), close the worker's window. It starts again within 15 seconds with the
+new code.
 
-**Two optional settings:**
-- `"face_python"` points the face check at another Python that has torch, instead of installing it in
-  this repo's environment.
-- `"whisper_python"` uses a Python with `openai-whisper` when whisper.cpp isn't installed.
+## Settings (`avatar\settings.local.json`, never committed)
 
-## Commands (Claude runs these; listed for reference)
+| Key | What |
+|---|---|
+| `studio_url`, `delivery_token` | where to deliver, and the token (from `scripts/cloud.sh kit-settings`) |
+| `your_name` | shown on the dashboard as who made the reel ("Avatar PC") |
+| `brand_dir` | where the NEET Assets folder is, if not `avatar\brand\` |
+| `claude_cmd` | the Claude Code command, if `claude` isn't found on PATH |
+| `no_claude` | `true` to plan with the kit's own rules only (a written change can't be applied then) |
+| `face_python`, `whisper_python` | a different Python for the face check or speech-to-text (only on a machine missing them) |
+
+## Commands (for whoever maintains the PC; the team never needs them)
+
+`.venv\Scripts\python -m avatar.kit <command>` on Windows, `avatar/av <command>` on a Mac:
 
 | Command | What it does |
 |---|---|
-| `avatar/av doctor` | is this computer ready? |
-| `avatar/av new <name> --teacher gaurav --format message` | starts a reel in `avatar/work/<name>/` |
-| `avatar/av take <name> <heygen.mp4>` | takes the HeyGen video in: face, green screen and script checks |
-| `avatar/av words <name>` | every word of the script with the second he says it |
-| `avatar/av plan <name>` | drafts the edit (`plan.json`) |
-| `avatar/av preview <name>` | the review frames and `out/sheet.jpg` |
-| `avatar/av render <name>` | the finished reel in `out/` |
-| `avatar/av check <name>` | the final checks |
-| `avatar/av deliver <name>` | sends it to the dashboard, into To review |
-| `avatar/av status [<name>]` | what the dashboard says (passed, changes asked and the note) |
-| `avatar/av footage gaurav` | Kota clips of the teacher, for cutaways |
-
-Formats: `message` (Sir ka message), `app` (an app feature), `toppers`, `trick` (a physics trick or a
-NEET trap), `news`, `other`.
+| `doctor` | is this computer ready? |
+| `worker` | the always-on worker (`install-worker.bat` runs it) |
+| `new / take / words / plan / preview / render / check / deliver / status / footage` | the steps by hand, for a fix: see `avatar/CLAUDE.md` |
 
 ## Adding a teacher
 
 A teacher can be used once two things exist: their HeyGen avatar, and a profile in
-`avatar/characters/<id>.json` with a face reference. Gaurav Sir's is the example.
-1. Get a green-screen video of the teacher: the recording their HeyGen avatar was made from is best.
-2. Ask Claude to set up that teacher's face check "like Gaurav Sir's". It:
-   - picks the cleanest frontal frame as the reference;
-   - calibrates the 0.90 pass mark against other faculty;
-   - writes the profile.
+`avatar/characters/<id>.json` with a face reference. Gaurav Sir's is the example. Get a green-screen video
+of the teacher, ideally the recording their HeyGen avatar was made from. Then ask Claude Code, on a
+developer machine, to set up that teacher's face check "like Gaurav Sir's": it picks the reference frame,
+calibrates the 0.90 pass mark against other faculty, and writes the profile.
 
 **Ritu Ma'am:** the brand pack says her consent for public use of her AI voice and avatar is still
 pending. Ask Anant before making her an avatar reel.

@@ -98,6 +98,7 @@ def deliver(rdir: Path, slug: str, waive: dict[str, str]) -> dict:
                 "duration": round(ffprobe(files["video"][0])["duration"], 2), "loudness": round(lufs, 1), "who": who,
                 "extra": {"avatar": {"teacher": ch["id"], "format": meta.get("format", "other"), "made_by": who,
                                      "approved_by": meta.get("approved_by", ""), "script": script[:6000], "version": st["v"],
+                                     "brief": meta.get("brief", ""), "stage": "delivered", "message": "",
                                      "checks": checks}}})
     res["link"] = f"{STUDIO_PAGE}/#/reel/{rid}"
     return res

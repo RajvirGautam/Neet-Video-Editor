@@ -193,8 +193,15 @@ Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
   - pass a reel without a video, title, caption and hashtags;
   - add or delete reels;
   - queue more than one job per reel, or more than 20 in all.
-- **Avatar reels** arrive from the team's machines, not from this Mac (8 Dec 2026, the user's decision:
-  the team makes them with its own Claude Code). The kit in `avatar/` calls the Edge Function
+- **Avatar reels** are made on the **avatar PC** (a team Windows PC), never on this Mac. Since 9 Dec 2026
+  (the user's decision) the team uses only the dashboard: Avatar studio → New avatar reel (script, the
+  HeyGen take uploaded to bucket `uploads/avatar/`), then Go or Change on the frames. Each request is a row
+  in `avatar_jobs` (guarded by `avatar_jobs_guard`); the PC's worker (`avatar/kit/worker.py`, started at
+  login by `avatar/windows/install-worker.bat`) takes them, calls Claude Code headless for the judgment
+  (`avatar/kit/editor.py`), posts the review frames to `avatar-<slug>/frames/v<N>/`, moves
+  `extra.avatar.stage` (take → take_failed | planning → frames → rendering → delivered; needs_take when a
+  note changes the words), and picks up reels sent back from review (status `changes`) by itself. Its
+  heartbeat is meta `avatar_worker` ("Avatar PC on"). The worker, like the kit, calls the Edge Function
   `supabase/functions/avatar` with a **delivery token** (secret `AVATAR_TOKEN`, kept here as `avatar_token`
   in `config/settings.local.json`); the token can add and update avatar reels and nothing else, so no
   team machine holds the project's keys. `scripts/cloud.sh functions` deploys it and sets the token;

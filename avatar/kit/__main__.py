@@ -11,6 +11,7 @@
     av deliver <slug> [--waive name="why"]      send it to the dashboard, into To review
     av status [<slug>]                          what the dashboard says (passed, changes asked: the note)
     av footage <teacher>                        Kota clips of the teacher, for cutaways
+    av worker                                   the avatar PC: takes the team's requests from the dashboard
 """
 from __future__ import annotations
 
@@ -200,6 +201,12 @@ def cmd_footage(a) -> int:
     return 0
 
 
+def cmd_worker(a) -> int:
+    from .worker import run
+    run()
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="av", description="The avatar-reel kit. Start with: av doctor")
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -216,6 +223,7 @@ def main(argv=None) -> int:
     p = sp.add_parser("deliver"); p.add_argument("slug"); p.add_argument("--waive", action="append"); p.set_defaults(f=cmd_deliver)
     p = sp.add_parser("status"); p.add_argument("slug", nargs="?"); p.set_defaults(f=cmd_status)
     p = sp.add_parser("footage"); p.add_argument("teacher"); p.add_argument("-n", type=int, default=15); p.set_defaults(f=cmd_footage)
+    sp.add_parser("worker", help="the avatar PC's worker: takes the team's requests from the dashboard").set_defaults(f=cmd_worker)
     a = ap.parse_args(argv)
     try:
         return a.f(a)

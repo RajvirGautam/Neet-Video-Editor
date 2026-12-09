@@ -197,13 +197,110 @@ create policy meta_read on public.meta for select to anon, authenticated using (
 -- uploads: music the team adds on the page; the Mac fetches, analyses and deletes it.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('reels', 'reels', true, 52428800, array['video/mp4', 'image/jpeg', 'audio/mpeg']),
-       ('uploads', 'uploads', false, 52428800, array['audio/*'])
+       ('uploads', 'uploads', false, 52428800, array['audio/*', 'video/mp4'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
                                allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "page uploads music" on storage.objects;
 create policy "page uploads music" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'uploads' and (storage.foldername(name))[1] = 'music');
+-- the HeyGen takes the team uploads with a New avatar reel (the avatar PC fetches them, then deletes them)
+drop policy if exists "page uploads avatar takes" on storage.objects;
+create policy "page uploads avatar takes" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'uploads' and (storage.foldername(name))[1] = 'avatar');
+
+-- ── avatar reels made on the avatar PC (avatar/kit/worker.py) ────────────────
+-- The team asks on the page (New avatar reel, Go, Change, a new take); the avatar PC's worker takes the
+-- requests through supabase/functions/avatar with its delivery token, never the database keys.
+--   new     args {teacher, format, script, approved_by, brief, on_screen_title, title, caption, hashtags,
+--                 cta, offer, file ('avatar/<uuid>.mp4' in uploads) | inbox (a file in the PC's avatar/inbox)}
+--   go      approve the frames: render and deliver            change  args {note}: change the frames
+--   retake  args {file | inbox, script?, approved_by?}: a new HeyGen take (and maybe a new approved script)
+create table if not exists public.avatar_jobs (
+  id          bigint generated always as identity primary key,
+  reel_id     text,
+  action      text not null check (action in ('new','go','change','retake')),
+  args        jsonb not null default '{}' check (pg_column_size(args) < 16000),
+  who         text not null default '' check (length(who) <= 40),
+  status      text not null default 'queued' check (status in ('queued','running','done','failed')),
+  error       text not null default '',
+  result      text not null default '',
+  created_at  timestamptz not null default now(),
+  started_at  timestamptz,
+  finished_at timestamptz
+);
+create index if not exists avatar_jobs_open on public.avatar_jobs (status, id);
+
+create or replace function public.avatar_jobs_guard() returns trigger language plpgsql
+set search_path = '' as $$
+declare r record;
+begin
+  if public.is_mac() then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    raise exception 'Only the avatar PC updates its requests.';
+  end if;
+  new.status := 'queued'; new.error := ''; new.result := '';
+  new.started_at := null; new.finished_at := null; new.created_at := now();
+  if (select count(*) from public.avatar_jobs where status in ('queued', 'running')) >= 10 then
+    raise exception 'The avatar PC already has 10 requests waiting; try again when some are done.';
+  end if;
+  if coalesce(new.args->>'file', '') <> '' and new.args->>'file' !~ '^avatar/[A-Za-z0-9._-]+\.mp4$' then
+    raise exception 'That video isn''t one the page uploaded.';
+  end if;
+  if coalesce(new.args->>'inbox', '') <> '' and new.args->>'inbox' !~ '^[^/\\:*?"<>|]{1,120}$' then
+    raise exception 'Give just the video''s file name, as it is in the avatar PC''s inbox.';
+  end if;
+  if new.action = 'new' then
+    new.reel_id := null;
+    if btrim(coalesce(new.args->>'teacher', '')) = '' then raise exception 'Pick the teacher.'; end if;
+    if btrim(coalesce(new.args->>'script', '')) = '' then raise exception 'Paste the approved script.'; end if;
+    if length(new.args->>'script') > 6000 then raise exception 'That script is too long for one reel.'; end if;
+    if btrim(coalesce(new.args->>'approved_by', '')) = '' then raise exception 'Say who approved the script.'; end if;
+    if coalesce(new.args->>'file', '') = '' and coalesce(new.args->>'inbox', '') = '' then
+      raise exception 'Add the HeyGen video.';
+    end if;
+    return new;
+  end if;
+  select id, kind, status, extra into r from public.reels where id = new.reel_id;
+  if not found or r.kind <> 'avatar' then
+    raise exception 'That isn''t an avatar reel.';
+  end if;
+  if exists (select 1 from public.avatar_jobs where reel_id = new.reel_id and status in ('queued', 'running')) then
+    raise exception 'The avatar PC is already working on this reel.';
+  end if;
+  if new.action in ('go', 'change') and not (r.status = 'planned' and r.extra->'avatar'->>'stage' = 'frames') then
+    raise exception 'That reel isn''t waiting for this.';
+  end if;
+  if new.action = 'change' and btrim(coalesce(new.args->>'note', '')) = '' then
+    raise exception 'Say what to change.';
+  end if;
+  if new.action = 'retake' then
+    if not (r.status = 'failed' and r.extra->'avatar'->>'stage' in ('take_failed', 'needs_take')) then
+      raise exception 'That reel isn''t waiting for a new take.';
+    end if;
+    if coalesce(new.args->>'file', '') = '' and coalesce(new.args->>'inbox', '') = '' then
+      raise exception 'Add the HeyGen video.';
+    end if;
+    if btrim(coalesce(new.args->>'script', '')) <> '' and btrim(coalesce(new.args->>'approved_by', '')) = '' then
+      raise exception 'Say who approved the new script.';
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists avatar_jobs_guard on public.avatar_jobs;
+create trigger avatar_jobs_guard before insert or update on public.avatar_jobs
+  for each row execute function public.avatar_jobs_guard();
+alter table public.avatar_jobs enable row level security;
+grant select, insert on public.avatar_jobs to anon, authenticated;
+grant all on public.avatar_jobs to service_role;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+drop policy if exists avatar_jobs_read on public.avatar_jobs;
+create policy avatar_jobs_read on public.avatar_jobs for select to anon, authenticated using (true);
+drop policy if exists avatar_jobs_queue on public.avatar_jobs;
+create policy avatar_jobs_queue on public.avatar_jobs for insert to anon, authenticated with check (status = 'queued');
 
 -- ── uploads to YouTube (Instagram later) ─────────────────────────────────────
 -- The page lists the connected accounts and the uploads, read-only. Everything else goes through
