@@ -318,12 +318,16 @@ def do_go(job: dict, _url) -> str:
     d, slug = _local(rid)
     NOW["busy"] = f"{rid}: rendering"
     reel(rid, status="rendering", avatar={"stage": "rendering", "message": "Rendering, about 5 minutes…"}, event="rendering")
-    R.render(d, read_json(d / "plan.json"), slug)
+    plan = read_json(d / "plan.json")
+    R.render(d, plan, slug)
+    # the team's own call, from its change note: no logo at the end (plan end.no_logo holds their words). The brand
+    # rule is to end on the logo, so it goes through as a recorded waiver of that one check, never anything else.
+    waive = {"end": str((plan.get("end") or {}).get("no_logo"))[:300]} if (plan.get("end") or {}).get("no_logo") else {}
     NOW["busy"] = f"{rid}: final checks"
-    bad = [c for c in C.final(d, slug) if not c["ok"]]
+    bad = [c for c in C.final(d, slug) if not c["ok"] and c["name"] not in waive]
     NOW["busy"] = f"{rid}: the gates"              # every gate runs, so the team hears every problem at once
     import gates
-    rep = C.run_gates(d, slug)
+    rep = C.run_gates(d, slug, waive)
     wlog(f"{rid}: gates: {rep['summary']}")
     gbad = [g for g in rep["gates"] if g["result"] == "fail" and g["name"] != "producer"]   # producer = the checks above
     if bad or gbad:
@@ -339,7 +343,7 @@ def do_go(job: dict, _url) -> str:
         reel(rid, status="planned", avatar={"stage": "frames", "message": msg[:600]}, gates=gates.compact(rep))
         raise KitError(msg)
     NOW["busy"] = f"{rid}: sending it to To review"
-    D.deliver(d, slug, {})                         # sends only with the passing report for these exact bytes
+    D.deliver(d, slug, waive)                      # sends only with the passing report for these exact bytes
     return "Delivered: it's in To review."
 
 

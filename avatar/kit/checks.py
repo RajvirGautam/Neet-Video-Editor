@@ -14,6 +14,10 @@ Each check prints its number and its pass mark. A failed check stops delivery; t
   captions  captions run through the voice
   end       it ends on the NEETGPT Batch logo (the brand pack: end every video on the logo)
   text      no emoji in the on-screen text (the brand pack's motion guide)
+  letters   every letter on screen draws: no empty boxes (Hindi words are drawn in the Hindi font)
+  layout    (explainer) nothing covers anything: no card over a caption, another card or him; nothing cut off
+  smooth    (explainer) no hard jump between two frames: transitions are dissolves and eased moves
+  sources   (explainer) every picture or clip from the internet has its source and what it shows recorded
 
 Then the GATES (docs/GATES.md, flow `marketing`, kind `avatar`) measure the finished file itself: it decodes
 cleanly with its index at the front, no black or frozen stretch, no dead air, the face (sampled where the
@@ -27,7 +31,7 @@ import subprocess
 from pathlib import Path
 
 from . import face as F
-from .common import KitError, character, face_python, ffprobe, read_json, resolve, write_json
+from .common import KitError, character, face_python, ffprobe, missing_letters, read_json, resolve, write_json
 from .plan import EMOJI
 
 
@@ -96,9 +100,54 @@ def final(rdir: Path, slug: str) -> list[dict]:
     emo = [t for t in texts if t and EMOJI.search(t)]
     out.append({"name": "text", "label": "No emoji on screen", "value": "none" if not emo else ", ".join(emo[:3]),
                 "need": "none", "ok": not emo})
+    boxes = sorted({c for t in texts for w in (t or "").split() for c in missing_letters(w)})
+    out.append({"name": "letters", "label": "Every letter draws", "value": "yes" if not boxes else
+                "empty boxes for " + " ".join(boxes[:12]), "need": "no empty boxes", "ok": not boxes})
+    if plan.get("look") == "explainer":
+        out += explainer_checks(rdir, plan, video)
     cj = read_json(rdir / "checks.json", {}) or {}
     cj["final"] = out
     write_json(rdir / "checks.json", cj)
+    return out
+
+
+def jumps(video: Path) -> list[tuple[float, float]]:
+    """(time, size) of the biggest frame-to-frame changes: the mean difference of two neighbouring frames,
+    0-255, measured small and grey."""
+    import numpy as np
+    w, h = 90, 160
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    prev, n, out = None, 0, []
+    while True:
+        b = p.stdout.read(w * h)
+        if len(b) < w * h:
+            break
+        f = np.frombuffer(b, np.uint8).astype(np.int16)
+        if prev is not None:
+            out.append((round(n / 30, 2), float(np.abs(f - prev).mean())))
+        prev, n = f, n + 1
+    p.wait()
+    return out
+
+
+SMOOTH_MAX = 22.0          # a hard cut between two different pictures is 30-60; the softest dissolve step is under 6
+
+
+def explainer_checks(rdir: Path, plan: dict, video: Path) -> list[dict]:
+    from .explainer import Composer
+    from .media_web import unverified
+    out = []
+    probs = Composer(rdir, plan, False).problems()
+    out.append({"name": "layout", "label": "Nothing covers anything", "value": "clear" if not probs else
+                "; ".join(f"{p['t']:.1f}s {p['a']} over {p['b']}" for p in probs[:3]), "need": "clear", "ok": not probs})
+    js = jumps(video)
+    big = max(js, key=lambda x: x[1]) if js else (0, 0)
+    out.append({"name": "smooth", "label": "Smooth transitions", "value": f"largest jump {big[1]:.1f} at {big[0]:.1f}s",
+                "need": f"under {SMOOTH_MAX:.0f}", "ok": big[1] < SMOOTH_MAX})
+    bad = unverified(rdir, plan)
+    out.append({"name": "sources", "label": "Internet pictures checked", "value": "all recorded" if not bad else
+                "not checked: " + ", ".join(bad[:3]), "need": "source and what it shows", "ok": not bad})
     return out
 
 
@@ -106,6 +155,10 @@ def drawn_texts(plan: dict) -> list[str]:
     """Every piece of text the render draws: the hook, the end card's lines and the captions."""
     texts = [(plan.get("title") or {}).get("text", ""), (plan.get("end") or {}).get("cta", ""),
              (plan.get("end") or {}).get("offer", "")]
+    if plan.get("look") == "explainer":                 # the explainer's cards draw text too
+        from .explainer import card_texts
+        texts += [x for c in plan.get("cards") or [] for x in card_texts(c)]
+        texts.append((plan.get("topic") or {}).get("text") or "")
     return texts + [w["w"] for c in plan.get("captions") or [] for w in c["words"]]
 
 

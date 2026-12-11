@@ -6,6 +6,8 @@
     av words <slug>                             every script word with the second he says it
     av plan <slug> [--force]                    draft plan.json (then edit it)
     av preview <slug>                           stills of every beat + out/sheet.jpg, for the review
+    av media <slug> <url> --name N --shows "…"  a picture or clip from the internet, checked and recorded
+    av media <slug> --verify N --shows "…"      record what a fetched file shows, after looking at it
     av render <slug>                            the finished reel in out/
     av check <slug>                             the checks and the gates (docs/GATES.md) on the finished reel
     av deliver <slug> [--waive name="why"]      send it to the dashboard, into To review
@@ -119,10 +121,19 @@ def cmd_words(a) -> int:
 
 
 def cmd_plan(a) -> int:
-    from .plan import draft
     d = reel_dir(a.slug)
     if (d / "plan.json").exists() and not a.force:
         raise KitError("plan.json exists (it may hold your edits); use --force to draft it again from scratch")
+    if a.look == "explainer":                     # the default since 11 Dec 2026 (avatar/EXPLAINER_STYLE.md)
+        from .explainer import draft as xdraft
+        p = xdraft(d)
+        write_json(d / "plan.json", p)
+        print(f"explainer draft: theme {p['theme']}, {len(p['scenes'])} scenes, {len(p['captions'])} caption lines, "
+              f"{p['duration']:.1f} s with the end card")
+        print(f"next: add the cards and the PiP moves to {d / 'plan.json'} (avatar/kit/explainer.py lists the card kinds), "
+              f"then av preview {a.slug}")
+        return 0
+    from .plan import draft
     p = draft(d)
     write_json(d / "plan.json", p)
     for b in p["beats"]:
@@ -139,6 +150,33 @@ def cmd_preview(a) -> int:
     d = reel_dir(a.slug)
     shots = stills(d, read_json(d / "plan.json"))
     print(f"{len(shots)} stills in {d / 'out' / 'frames'}; the sheet: {d / 'out' / 'sheet.jpg'}")
+    probs = read_json(d / "out" / "layout.json", []) or []
+    if probs:
+        print(f"{len(probs)} layout problem(s) left (av check fails on them):")
+        for p in probs:
+            print(f"  {p['t']:5.1f}s  {p['a']} {'runs off' if p['kind'] == 'edge' else 'overlaps'} {p['b']}")
+    elif (read_json(d / "plan.json") or {}).get("look") == "explainer":
+        print("layout: nothing overlaps")
+    return 0
+
+
+def cmd_media(a) -> int:
+    from .media_web import fetch, verify
+    d = reel_dir(a.slug)
+    if a.verify:
+        if not a.shows:
+            raise KitError('--verify wants --shows "what the picture shows, and that it matches the script"')
+        e = verify(d, a.verify, a.shows)
+        print(f"recorded: {e['file']} shows “{e['shows']}”")
+        return 0
+    if not a.url or not a.name:
+        raise KitError("av media <slug> <url> --name <short-name> [--shows …] [--page <where it was found>] [--licence …]")
+    e = fetch(d, a.url, a.name, a.shows or "", a.page or "", a.licence or "", a.start, a.seconds)
+    print(f"saved {e['file']} ({e['kind']}" + (f", {e['size'][0]}x{e['size'][1]}" if e.get("size") else f", {e.get('seconds')} s") + ")")
+    look = [e["file"]] if e["kind"] == "image" else e.get("stills", [])
+    print("LOOK at it before you use it: " + ", ".join(str(d / x) for x in look))
+    if not e.get("shows"):
+        print(f'then: av media {a.slug} --verify {e["name"]} --shows "what it shows, matching the script"')
     return 0
 
 
@@ -216,8 +254,13 @@ def main(argv=None) -> int:
     p.add_argument("--force", action="store_true"); p.set_defaults(f=cmd_new)
     p = sp.add_parser("take"); p.add_argument("slug"); p.add_argument("file"); p.set_defaults(f=cmd_take)
     p = sp.add_parser("words"); p.add_argument("slug"); p.set_defaults(f=cmd_words)
-    p = sp.add_parser("plan"); p.add_argument("slug"); p.add_argument("--force", action="store_true"); p.set_defaults(f=cmd_plan)
+    p = sp.add_parser("plan"); p.add_argument("slug"); p.add_argument("--force", action="store_true")
+    p.add_argument("--look", choices=["explainer", "classic"], default="explainer"); p.set_defaults(f=cmd_plan)
     p = sp.add_parser("preview"); p.add_argument("slug"); p.set_defaults(f=cmd_preview)
+    p = sp.add_parser("media"); p.add_argument("slug"); p.add_argument("url", nargs="?"); p.add_argument("--name")
+    p.add_argument("--shows"); p.add_argument("--page"); p.add_argument("--licence"); p.add_argument("--verify")
+    p.add_argument("--start", type=float, default=0.0); p.add_argument("--seconds", type=float, default=8.0)
+    p.set_defaults(f=cmd_media)
     p = sp.add_parser("render"); p.add_argument("slug"); p.set_defaults(f=cmd_render)
     p = sp.add_parser("check"); p.add_argument("slug"); p.set_defaults(f=cmd_check)
     p = sp.add_parser("deliver"); p.add_argument("slug"); p.add_argument("--waive", action="append"); p.set_defaults(f=cmd_deliver)

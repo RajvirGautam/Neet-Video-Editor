@@ -1,0 +1,30 @@
+{
+ "_comment": [
+  "Prince Sir's avatar profile: who the face check matches him against, and how his HeyGen take is made.",
+  "",
+  "THE REFERENCE (prince_reference.jpg) is one frame of his first HeyGen take (10 Dec 2026, 'Naye system ki",
+  "testing ka video', 17.7 s, green screen, 1920x1080): 14.45 s in, cropped to head and shoulders, facing the",
+  "camera, eyes open. Picked by measurement: every 0.25 s of the take was embedded; of the eight most typical",
+  "frames, this one had clear eyes and scored highest on the frames 2 s or more away from it.",
+  "",
+  "THE PASS MARK was measured at 0.90 on the median of the frames, the same as Gaurav Sir's and Ritesh Sir's:",
+  "  his take, frames 7+ s from the reference      median 0.920, low 0.850               passes",
+  "  his take, any 9 frames 2+ s from it           71% of samples >= 0.90, lowest 0.852  usually passes",
+  "  his 9 brand-pack photos (other camera)        0.755-0.800                           below",
+  "  Gaurav Sir (photos, avatar reference)         0.52-0.61                             fails",
+  "  Mohit Sir, Suryabhan Sir, other faculty       0.45 or less; Ritesh Sir 0.18          fails",
+  "His HeyGen avatar is very expressive: the first reel (prince-pipeline-test) scored 0.895 at the gates,",
+  "so the user set HIS mark to 0.85 (face_min_decision). The gates never go under their floor (0.80),",
+  "and every other teacher stays at 0.90. Re-calibrate with his HeyGen source recording or more takes."
+ ],
+ "display": "Prince Sir",
+ "subject": "Chemistry",
+ "footage_name": "Prince Sir",
+ "face_reference": "prince_reference.jpg",
+ "face_min": 0.85,
+ "face_min_decision": "0.85, the user's call on 10 Dec 2026, after his first take's reel scored 0.895 at the gates (0.90 then). His HeyGen avatar moves its face a lot: his own frames 0.85-0.92, the nearest other teacher 0.61 (Gaurav Sir). Re-calibrate when his HeyGen source recording or more takes arrive.",
+ "heygen": {
+  "avatar": "Prince Sir's avatar in the Arivihan HeyGen account",
+  "settings": "background: plain green · size: 9:16 portrait, 1080 x 1920 · captions: off · his own cloned voice"
+ }
+}

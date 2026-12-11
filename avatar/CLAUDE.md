@@ -33,6 +33,9 @@ The brand pack has its own rules. Read them before you plan anything:
 - `PRODUCTS.md`: what each product does and which recording shows it;
 - `MOTION_GUIDE.md`: the look.
 
+- **`avatar/EXPLAINER_STYLE.md`**: the look every avatar reel should reach (the user's reference study,
+  11 Dec 2026): the structure, layout, themes, motion, sound, and how to explain a topic.
+
 `av doctor` prints where `{brand}` is. Where the brand pack and this file disagree on a fact, the brand
 pack wins. If a fact there has a date that has passed, ask the person, never guess.
 
@@ -40,8 +43,11 @@ pack wins. If a fact there has a date that has passed, ask the person, never gue
 
 **The script is the team's.** You never write it, shorten it, translate it or "improve" it.
 - It goes into `script.txt` exactly as given.
-- The captions spell the script as typed. Whisper only tells the kit *when* each word is said; it hears
+- The captions show the script's own words. Whisper only tells the kit *when* each word is said; it hears
   Hindi badly (Devanagari one moment, Urdu script the next), so its words never reach the screen.
+- **On screen everything is Hinglish in Roman letters, Poppins Bold** (the user's call, 11 Dec 2026). A script typed
+  in Devanagari is spelled the way students type (`kit/hinglish.py`: समझते → samajhte, कॉन्सेप्ट → concept). Only the
+  spelling changes, never a word, its order or its time.
 - If the person asks you to write a script, say the team writes and approves scripts, and offer to
   check theirs against the brand rules instead.
 
@@ -104,6 +110,9 @@ avatar reel as real footage, and never put the avatar into real event footage as
 | Path | What |
 |---|---|
 | `avatar/kit/` | the tools: `worker.py` (the avatar PC's always-on worker), `editor.py` (headless Claude Code, with its prompts), `take.py` (checks the take), `words.py` (word clock + script match), `face.py` (the face check), `key.py` (green-screen cut-out), `plan.py` (drafts the edit), `render.py` (draws it), `checks.py`, `deliver.py`, `footage.py` |
+| `avatar/kit/explainer.py` | the explainer look (the default since 11 Dec 2026): themes, scenes, cards, clips, PiP, push-ins, the topic chip and top captions, all drawn as HTML by the PC's Chrome; `fit()` moves whatever overlaps and `problems()` is the layout check; `av plan` drafts it, `--look classic` gives the old look |
+| `avatar/kit/hinglish.py` | the script's words in Roman letters for the screen (a word list, then the Hindi schwa rules) |
+| `avatar/kit/media_web.py` | `av media`: a picture or clip from the internet (Wikimedia Commons first), checked, with its source, licence and what it shows recorded in the reel's `assets/sources.json`; `av check` fails an unrecorded one |
 | `avatar/characters/` | one profile per teacher with a face reference and its pass mark |
 | `avatar/work/<slug>/` | one reel: `meta.json`, `script.txt`, `take.mp4`, `words.json`, `plan.json`, `checks.json`, `out/` |
 | `supabase/functions/avatar/` | the dashboard's side: delivery (start, finish, status) and the worker's requests (claim, job, reel, frames, heartbeat, changes) |

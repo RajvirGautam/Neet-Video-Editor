@@ -103,7 +103,7 @@ your session.
 ## Adding a teacher
 
 A teacher can be used once two things exist: their HeyGen avatar, and a profile in
-`avatar/characters/<id>.json` with a face reference. Gaurav Sir's is the example. Get a green-screen video
+`avatar/characters/<id>.json` with a face reference. Gaurav Sir's (from his source recording) and Prince Sir's (from his first HeyGen take, 10 Dec 2026) are the examples. Get a green-screen video
 of the teacher, ideally the recording their HeyGen avatar was made from. Then ask Claude Code, on a
 developer machine, to set up that teacher's face check "like Gaurav Sir's": it picks the reference frame,
 calibrates the 0.90 pass mark against other faculty, and writes the profile.

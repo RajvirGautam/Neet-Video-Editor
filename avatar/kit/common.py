@@ -131,6 +131,46 @@ def font_path(kind: str = "display") -> Path:
     return REPO / "assets" / "fonts" / "_default" / "Poppins-ExtraBold.ttf"
 
 
+DEVANAGARI = re.compile(r"[ऀ-ॿ꣠-ꣿ᳐-᳿]")
+
+
+def hindi_font_path() -> Path:
+    """Hindi (Devanagari) words. The brand pack's fonts (Urbanist, Bricolage Grotesque, Caveat) have no Hindi
+    letters: a Hindi word drawn in them is a row of empty boxes (10 Dec 2026). Poppins ExtraBold carries ITF's
+    Devanagari in the same geometric build, and it ships in the repo, so every machine has it."""
+    return REPO / "assets" / "fonts" / "_default" / "Poppins-ExtraBold.ttf"
+
+
+def font_for(text: str) -> Path:
+    """The font a piece of on-screen text is drawn in: Hindi words in the Hindi font, the rest (Hinglish in
+    Latin letters, numbers) in the brand's display face."""
+    return hindi_font_path() if DEVANAGARI.search(text or "") else font_path()
+
+
+_INK: dict = {}
+
+
+def missing_letters(text: str) -> list[str]:
+    """The letters of `text` that its font (font_for) can't draw, which would show as empty boxes. Combining
+    marks (matras, the nukta) are left out: a font that draws the letters draws those."""
+    import unicodedata
+    from PIL import Image, ImageDraw, ImageFont
+    path = str(font_for(text))
+
+    def ink(c: str) -> bytes:
+        k = (path, c)
+        if k not in _INK:
+            f = _INK.get(path) or _INK.setdefault(path, ImageFont.truetype(path, 64))
+            im = Image.new("L", (160, 160))
+            ImageDraw.Draw(im).text((20, 20), c, font=f, fill=255)
+            _INK[k] = im.tobytes()
+        return _INK[k]
+
+    blank = ink("￿")                                   # what this font draws for a letter it hasn't got
+    return [c for c in dict.fromkeys(text or "") if not c.isspace()
+            and not unicodedata.category(c).startswith("M") and ink(c) == blank]
+
+
 def character(teacher: str) -> dict:
     f = CHARACTERS / f"{teacher}.json"
     if not f.exists():

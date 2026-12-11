@@ -25,7 +25,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import key as K
-from .common import (FPS, H, TEAL, TEAL_DARK, W, WHITE, YELLOW, KitError, ffprobe, font_path, log, pack_dir,
+from .common import (FPS, H, TEAL, TEAL_DARK, W, WHITE, YELLOW, KitError, ffprobe, font_for, font_path, log, pack_dir,
                      read_json, resolve, run)
 from .plan import media_path
 
@@ -95,36 +95,46 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 # ── text ─────────────────────────────────────────────────────────────────────
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(font_path()), size)
+_FONTS: dict = {}
+
+
+def _font(size: int, text: str = "") -> ImageFont.FreeTypeFont:
+    """The brand's display face, or the Hindi font for a Devanagari word (common.font_for)."""
+    k = (str(font_for(text) if text else font_path()), size)
+    if k not in _FONTS:
+        _FONTS[k] = ImageFont.truetype(k[0], size)
+    return _FONTS[k]
 
 
 def text_block(runs: list[tuple[str, tuple]], size: int, max_w: int, line_gap: float = 1.12,
                stroke: int = 5) -> Image.Image:
     """Words (text, RGBA colour) wrapped to max_w, centred, with a dark stroke and a soft shadow."""
-    f = _font(size)
+    f = _font(size)                                   # the brand face: the space and the line height
     space = f.getlength(" ")
     lines, cur, cw = [], [], 0.0
     for txt, col in runs:
-        wl = f.getlength(txt)
+        ft = _font(size, txt)                         # a Hindi word gets the Hindi font
+        wl = ft.getlength(txt)
         if cur and cw + space + wl > max_w:
             lines.append(cur)
             cur, cw = [], 0.0
-        cur.append((txt, col, wl))
+        cur.append((txt, col, wl, ft))
         cw += (space if len(cur) > 1 else 0) + wl
     if cur:
         lines.append(cur)
-    asc, desc = f.getmetrics()
+    used = [f] + [ft for ln in lines for *_, ft in ln]
+    asc, desc = max(x.getmetrics()[0] for x in used), max(x.getmetrics()[1] for x in used)
     lh = int((asc + desc) * line_gap)
-    widths = [sum(w for _, _, w in ln) + space * (len(ln) - 1) for ln in lines]
+    widths = [sum(w for _, _, w, _ in ln) + space * (len(ln) - 1) for ln in lines]
     bw, bh = int(max(widths) + 2 * stroke + 24), int(lh * len(lines) + 2 * stroke + 24)
     im = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     y = 12 + stroke
     for ln, lw in zip(lines, widths):
         x = (bw - lw) / 2
-        for txt, col, wl in ln:
-            d.text((x, y), txt, font=f, fill=col, stroke_width=stroke, stroke_fill=(6, 28, 33, col[3]))
+        for txt, col, wl, ft in ln:                   # every word on one baseline, whatever its font
+            d.text((x, y + asc), txt, font=ft, fill=col, stroke_width=stroke, stroke_fill=(6, 28, 33, col[3]),
+                   anchor="ls")
             x += wl + space
         y += lh
     shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
@@ -391,17 +401,38 @@ class Composer:
                 self.bg_src.close()
 
 
+def composer(rdir: Path, plan: dict, sequential: bool):
+    """The explainer look (explainer.py) when the plan asks for it, else the classic NEETGPT look."""
+    if plan.get("look") == "explainer":
+        from .common import write_json
+        from .explainer import Composer as Explainer, sync_beats
+        sync_beats(plan)
+        c = Explainer(rdir, plan, sequential)
+        for fix in c.fit():                                    # nothing may cover anything: move what overlaps
+            log(f"  layout: {fix}")
+        c.beats = sync_beats(plan)["beats"]                   # the checks read the beats; they follow `avatar`
+        write_json(rdir / "plan.json", plan)
+        probs = c.problems()
+        write_json(rdir / "out" / "layout.json", probs)
+        for p in probs:
+            log(f"  ! layout at {p['t']:.1f}s: {p['a']} {'runs off' if p['kind'] == 'edge' else 'overlaps'} {p['b']}")
+        return c
+    return Composer(rdir, plan, sequential)
+
+
 # ── stills for the review, the full render ───────────────────────────────────
 def stills(rdir: Path, plan: dict) -> list[dict]:
     out = rdir / "out" / "frames"
     out.mkdir(parents=True, exist_ok=True)
     for f in out.glob("*.jpg"):
         f.unlink()
-    c = Composer(rdir, plan, sequential=False)
+    c = composer(rdir, plan, sequential=False)
     shots = []
     ts = []
     for b in plan["beats"]:
         ts.append(round(b["from"] + min(1.2, (b["to"] - b["from"]) * 0.45), 2))
+    for cd in plan.get("cards") or []:                # the explainer: each card once it has landed
+        ts.append(round(min(float(cd["to"]) - 0.1, float(cd["from"]) + 0.6), 2))
     if plan.get("title"):
         ts.insert(0, round(min(1.0, plan["title"]["to"] - 0.4), 2))
     for t in sorted(set(ts)):
@@ -475,7 +506,7 @@ def render(rdir: Path, plan: dict, slug: str) -> dict:
                             "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
                             "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-pix_fmt", "yuv420p",
                             "-movflags", "+faststart", str(silent)], stdin=subprocess.PIPE)
-    c = Composer(rdir, plan, sequential=True)
+    c = composer(rdir, plan, sequential=True)
     try:
         for i in range(n):
             enc.stdin.write(c.frame(i / FPS).tobytes())

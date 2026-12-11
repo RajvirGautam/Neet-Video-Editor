@@ -22,7 +22,7 @@ command, and you never ask them to edit a file. Commands below are `avatar/av`; 
 ## 1. What the reel is
 
 Ask only for what you don't have, all in one message:
-- **The teacher.** They need a profile in `avatar/characters/` (Gaurav Sir has one). No profile: see
+- **The teacher.** They need a profile in `avatar/characters/` (Gaurav Sir and Prince Sir have one). No profile: see
   "Adding a teacher" in the README.
 - **The format:** message, app, toppers, trick, news or other.
 - **The approved script**, and who approved it.
@@ -88,6 +88,18 @@ Fill in `avatar/work/<slug>/meta.json`:
   Never the same clip twice. Never an invented app screen.
 
 ## 4. The plan
+
+**The explainer look is the default** (`av plan`), and the rules the worker's editor follows hold by hand too: the
+`RULES` text in `avatar/kit/editor.py`. In short:
+- Hinglish on screen in Roman letters;
+- the topic always visible (meta `topic`, then the chip);
+- gentle push-ins on the lines that matter;
+- internet pictures and clips only through `av media`, looked at and recorded;
+- nothing covering anything (`av preview` prints what's left);
+- soft transitions only.
+
+The rest of this section is the classic look (`av plan --look classic`).
+
 
 ```
 avatar/av plan <slug>

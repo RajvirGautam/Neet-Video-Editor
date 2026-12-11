@@ -20,7 +20,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .common import KitError, run
+from .common import KitError, log, run
 
 DEV = {**dict.fromkeys("कखक़ख़", "k"), **dict.fromkeys("गघग़", "g"), **dict.fromkeys("चछ", "c"),
        **dict.fromkeys("जझज़", "j"), **dict.fromkeys("टठतथ", "t"), **dict.fromkeys("डढदध", "d"),
@@ -152,19 +152,78 @@ def hear(take: Path, work: Path) -> list[dict]:
             p = pdir / f"p{k:04d}.wav"
             speech.write_piece(samples, a, b, p)
             paths.append(p)
-        speech.whisper_batch(paths)
-        words = []
-        for (a, b), p in zip(pieces, paths):
-            got, _ = speech.clean(speech.read_words(p.with_suffix(".json")))
-            off, end = a / speech.FPS - 0.2, b / speech.FPS       # -0.2 undoes the piece's padding
-            for w in got:
-                s, e = round(max(a / speech.FPS, w["s"] + off), 3), round(min(end, w["e"] + off), 3)
-                if e > s:
-                    words.append({"w": w["w"], "s": s, "e": e})
+        thr = audio.sound_stats(db)["sound_threshold_db"]
+        words = _transcribe(samples, pieces, pdir, "p")
+        # whisper.cpp sometimes stops early in a long piece (11 Dec 2026: it heard the first 6 s of a 25 s piece and
+        # nothing after). Wherever he is speaking but nothing was heard, listen again in short pieces.
+        for rnd in range(3):
+            holes = unheard(db, thr, words, len(db))
+            if not holes:
+                break
+            log(f"  heard nothing in {len(holes)} stretch(es) with speech "
+                f"({', '.join(f'{a / speech.FPS:.1f}-{b / speech.FPS:.1f}s' for a, b in holes)}); listening again")
+            new = _transcribe(samples, [p for h in holes for p in split(db, *h)], pdir, f"r{rnd}")
+            words = sorted(words + [w for w in new if not _covered(w, words)], key=lambda w: w["s"])
         return words
     finally:
         shutil.rmtree(pdir, ignore_errors=True)
         wav.unlink(missing_ok=True)
+
+
+def _transcribe(samples, pieces, pdir: Path, tag: str) -> list[dict]:
+    from fanpages.steps import speech
+    paths = []
+    for k, (a, b) in enumerate(pieces):
+        p = pdir / f"{tag}{k:04d}.wav"
+        speech.write_piece(samples, a, b, p)
+        paths.append(p)
+    speech.whisper_batch(paths)
+    words = []
+    for (a, b), p in zip(pieces, paths):
+        got, _ = speech.clean(speech.read_words(p.with_suffix(".json")))
+        off, end = a / speech.FPS - 0.2, b / speech.FPS       # -0.2 undoes the piece's padding
+        for w in got:
+            s, e = round(max(a / speech.FPS, w["s"] + off), 3), round(min(end, w["e"] + off), 3)
+            if e > s:
+                words.append({"w": w["w"], "s": s, "e": e})
+    return words
+
+
+def _covered(w: dict, words: list[dict]) -> bool:
+    """Is a word heard again (at a stretch's padded edge) already there: half of it inside a word heard before?"""
+    d = max(0.01, w["e"] - w["s"])
+    return any(min(w["e"], x["e"]) - max(w["s"], x["s"]) > 0.5 * d for x in words)
+
+
+def unheard(db, thr: float, words: list[dict], n: int, min_s: float = 2.0) -> list[tuple[int, int]]:
+    """Stretches (in frames) of at least `min_s` seconds with no heard word in which he is speaking most of the
+    time: whisper skipped them."""
+    from fanpages.steps import speech
+    F = speech.FPS
+    edges = [0.0] + [x for w in words for x in (w["s"], w["e"])] + [n / F]
+    out = []
+    for k in range(0, len(edges), 2):
+        a, b = edges[k], edges[k + 1] if k + 1 < len(edges) else n / F
+        if b - a < min_s:
+            continue
+        fa, fb = int(a * F), min(n, int(b * F))
+        if fb - fa > 0 and float((db[fa:fb] > thr).mean()) >= 0.4:
+            out.append((max(0, fa - F // 5), min(n, fb + F // 5)))
+    return out
+
+
+def split(db, a: int, b: int, most_s: float = 10.0) -> list[tuple[int, int]]:
+    """A stretch in pieces of at most `most_s` seconds, each cut at its quietest moment."""
+    from fanpages.steps import speech
+    F = speech.FPS
+    out = []
+    while b - a > most_s * F:
+        lo, hi = a + int(most_s * F * 0.6), a + int(most_s * F)
+        cut = lo + int(db[lo:hi].argmin())
+        out.append((a, cut))
+        a = cut
+    out.append((a, b))
+    return out
 
 
 def clock(script: str, heard: list[dict]) -> dict:

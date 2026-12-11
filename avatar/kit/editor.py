@@ -22,7 +22,7 @@ from pathlib import Path
 from .common import REPO, KitError, log, pack_dir, read_json, settings, write_json
 
 ALLOWED = ["Read", "Glob", "Grep", "Edit(avatar/work/**)", "Write(avatar/work/**)",
-           "Bash(avatar/av:*)", "Bash(./avatar/av:*)"]
+           "Bash(avatar/av:*)", "Bash(./avatar/av:*)", "WebSearch", "WebFetch"]
 
 BASE = """You are the editor inside Arivihan's avatar PC. Nobody is watching: work on your own, then stop.
 The reel's folder is avatar/work/{slug}. Edit files ONLY inside that folder, and never edit script.txt (the
@@ -33,47 +33,121 @@ First read avatar/CLAUDE.md, then the brand pack's NEETGPT_Asset_Pack/CLAUDE.md,
 second by second. meta.json holds the team's request; its `brief` says what the reel is for.
 """
 
-PLAN = BASE + """
+RULES = """
+The user's rules for every avatar reel (11 Dec 2026). Students must understand the concept, so:
+- EVERYTHING on screen is Hinglish in Roman letters (Poppins Bold): captions, cards, topic, CTA. `av plan` writes the
+  captions in Hinglish from the script; read every caption line in plan.json and fix any spelling that reads oddly
+  (English words in English spelling: concept, learning, force; Hindi the way students type it: samajhte, dhyan).
+  Fix ONLY the spelling, never the words, their order or their times.
+- The viewer always knows the topic. Put the topic in meta.json `topic` (e.g. "Newton's Third Law", "Cell Cycle")
+  before `av plan`: the hook heading then names it in the first 2 seconds, and plan.json `topic` (the chip at the very
+  top, "Subject · Topic", from the hook's end to the end card) keeps it on screen. Fix the chip's text if needed.
+- Explain it the way avatar/EXPLAINER_STYLE.md says: hook, the topic, each point as a card the moment he says it
+  (keywords, a definition, a numbered list, a picture or diagram), the trap if any, a short recap, then the CTA.
+- A gentle push-in on him on the lines that matter: plan.json `punch` [{{at, to, scale 1.06-1.12}}] at the important
+  word, at most one every 3 s, never while he is moving into or out of the PiP frame. `av plan` drafts some; keep the
+  ones on real emphasis and drop the rest. `emphasis`: 3-6 Hinglish words drawn in the accent colour in the captions.
+- Pictures or short clips from the internet when the concept needs a real one (an apparatus, a phenomenon, a diagram):
+  search (WebSearch) Wikimedia Commons first, then other public-domain or CC sources (NASA, NIH, Openverse). Take the
+  direct file link (upload.wikimedia.org/...) and run
+      avatar/av media {slug} <file url> --name <short-name> --page <the page it is on> --licence "<its licence>"
+  then LOOK at the saved file (Read the .png, or the clip's _still images). Only if it truly shows what he says at that
+  moment, record it: avatar/av media {slug} --verify <short-name> --shows "<what it shows, and the words it matches>".
+  Use it as a `picture` card (image: assets/<name>.png), a `clip` card (video: assets/<name>.mp4) or a scene. Never a
+  real person's face, another brand's or coaching's material, an app's screen (only our 03_Products recordings), a
+  watermark, or anything that says more than the script. Not sure it is right: leave it out. `av check` fails a reel
+  using an internet file without its record.
+- Nothing covers anything: no card over a caption, the topic chip, another card or him; nothing cut off at an edge.
+  `av preview` moves what it can by itself (cards down from the captions, up off him, stacked, a picture smaller, him
+  into the PiP frame) and prints what is left; fix every line it prints. Move him into the PiP frame about 0.6 s
+  before a big card arrives, and back to full size after it leaves.
+- Backgrounds are not the same in every reel (the user's call, 11 Dec 2026). `av plan` picks this reel's palette
+  (`theme`), two surfaces and the topic's drawings from the script, different from the last reel's. A scene's `bg`
+  is "<style>/<motif>/<variant>": style blueprint, chalk, notebook, spotlight, dots or waves; motif motion, optics,
+  electric, waves, gravity, thermo, atom, cell, dna or molecule; variant a, b or c (where the glow sits). Change
+  the motif where the topic changes (a bus for inertia, rays for a lens), keep one palette and at most two styles
+  in a reel, and keep them faint: the text and the teacher must stay the clearest things on screen. A checked
+  internet photo or clip can be a scene too (`image` or `video`; it is dimmed by itself).
+- Soft transitions only: scenes dissolve, cards rise, pop, drop or fade, he glides between full size and the frame.
+  No flash, no hard cut. `av check` measures the biggest jump between two frames.
+"""
+
+PLAN = BASE + RULES + """
+The look is the EXPLAINER (the user's call, 11 Dec 2026): read avatar/EXPLAINER_STYLE.md, and the card kinds at
+the top of avatar/kit/explainer.py (card_html shows every kind's fields).
+
 Do this:
 1. In meta.json:
-   - `media`: the cutaways, in order, each matching what he says at that moment. App recordings or screens
-     from 03_Products for a feature he names (kind app or screen); brand scenes from 05_Motion (kind footage);
-     Kota clips of the teacher (`avatar/av footage <teacher>`, kind footage with its drive id) only where he
-     talks about Kota or the event. Never the same clip twice, never an invented app screen.
+   - `topic`: what he explains, in a few Hinglish words (for a welcome or a message with no concept, what the reel is
+     about, e.g. "Aaj ka learning session").
    - `hilite`: 3 to 6 words of the script that matter most.
-   - Only where they are empty: `on_screen_title` (a hook of at most 6 words, no emoji), `title` (at most
+   - Only where they are empty: `on_screen_title` (a hook of at most 6 words, Hinglish, no emoji), `title` (at most
      100 characters), `caption`, `hashtags`. Hinglish, warm, the brand rules: no made-up numbers, results or
      student counts, no refund, no "Beta". Leave `offer` and `cta` as the team gave them.
-2. Run `avatar/av plan {slug} --force`. Then edit plan.json where a cutaway sits away from the words it
-   belongs to.
-3. Run `avatar/av preview {slug}` and look at avatar/work/{slug}/out/sheet.jpg. Fix what is wrong (a Kota
-   cutaway whose face is not the teacher named, a caption on his face, cut-off text), then preview again.
-   At most three previews.
-4. Reply with one or two plain sentences for the team saying what the edit shows and where. No file names,
+2. Run `avatar/av plan {slug} --force`. It drafts the explainer: themed scenes, the Hinglish captions, the topic chip,
+   the hook (pill and heading), push-ins, and the end card (logo, Follow/Save/Share).
+3. Read the captions and the topic in plan.json and fix spellings (the rules above). Set `emphasis`.
+4. Edit plan.json `cards`, timed to his words (`avatar/av words {slug}`), so something new lands every 2-4 s:
+   - `tag` for a label;
+   - `heading` for the topic;
+   - `define` for a term (word, meaning, parts);
+   - `list` for numbered points, each item arriving at its `at`;
+   - `checks` for steps;
+   - `stamp` for the one thing to remember;
+   - `picture` for a real product screen from 03_Products when he names that feature, or a checked internet picture;
+   - `clip` for a checked internet clip.
+   Cards carry keywords in Hinglish, never whole sentences. No emoji, and no numbers, years or results the script
+   doesn't say.
+   Where a card needs the room (a picture, a list of 3 or more, a definition), move him into the PiP frame (an
+   `avatar` segment with mode pip), and back to full when it's gone. With him in PiP, cards fit between the captions
+   (about y 230) and 1240; at full size, between the captions and 900, because his head starts near y 910.
+5. Run `avatar/av preview {slug}` and look at avatar/work/{slug}/out/sheet.jpg. Fix what it prints and what you see
+   (cards over anything, cut-off text, a card that arrives before its word, a spelling), then preview again. At most
+   three previews.
+6. Reply with one or two plain sentences for the team saying what the edit shows and where. No file names,
    no technical words.
 """
 
-CHANGE = BASE + """
+CHANGE = BASE + RULES + """
 The reel is already planned (plan.json and meta.json). The team asked for this change:
 
     {note}
+
+If the note asks for no logo or no end card at the end, take out the end card's cards, end the reel about 0.4 s
+after his last word (`duration`, the last scene and `avatar` segment, and drop the "end" beat), remove `end.logo`,
+and set plan.json `end.no_logo` to the team's own words from the note, in quotes. The brand rule is to end on the
+logo, so that check is then waived on the team's word and the dashboard shows why. Only when the note asks for it.
 
 If the change is to what the teacher SAYS (his words), change nothing at all and reply with one line that
 starts with NEEDS_NEW_TAKE: followed by one plain sentence telling the team that a newly approved script and
 a new HeyGen take are needed, and why.
 
-Otherwise apply it to meta.json and plan.json, run `avatar/av preview {slug}`, look at out/sheet.jpg and fix
-anything wrong (at most three previews). If it asks for something the kit can't do, do the closest thing and
+Otherwise apply it to meta.json and plan.json (the rules above still hold), run `avatar/av preview {slug}`, look at
+out/sheet.jpg and fix what it prints and anything wrong (at most three previews). If it asks for something the kit can't do, do the closest thing and
 say so. Then reply with one or two plain sentences for the team saying what you changed.
 """
 
 
 def claude_cmd() -> list[str] | None:
+    """Claude Code: the `claude_cmd` setting when that file is still there; else `claude` on the PATH; else the newest
+    copy the VS Code extension ships. The extension's folder carries its version (…claude-code-2.1.341-…), so a pinned
+    path breaks at every update (11 Dec 2026: the worker lost Claude after an update and a restart)."""
     c = settings().get("claude_cmd")
     if c:
-        return c if isinstance(c, list) else [c]
+        c = c if isinstance(c, list) else [c]
+        if Path(c[0]).exists() or shutil.which(c[0]):
+            return c
     exe = shutil.which("claude")
-    return [exe] if exe else None
+    if exe:
+        return [exe]
+    found = sorted(Path.home().glob(".vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude*.exe"),
+                   key=lambda p: p.stat().st_mtime, reverse=True) or \
+        sorted(Path.home().glob(".vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude"),
+               key=lambda p: p.stat().st_mtime, reverse=True)
+    if found:
+        log(f"editor: using Claude Code at {found[0]} (the claude_cmd setting points to a file that is gone)")
+        return [str(found[0])]
+    return None
 
 
 def run_claude(prompt: str, timeout: int = 1800) -> str:
@@ -118,8 +192,8 @@ def edit(d: Path, slug: str, note: str | None = None) -> dict:
 
 
 def fallback(d: Path, slug: str) -> dict:
-    """The kit's own choices: brand media by format, the longest words highlighted, plain YouTube words."""
-    from .plan import draft
+    """The kit's own choices: the explainer draft, the longest words highlighted, plain YouTube words."""
+    from .explainer import draft
     meta = read_json(d / "meta.json") or {}
     script = (d / "script.txt").read_text(encoding="utf-8")
     if not meta.get("media"):
