@@ -38,6 +38,8 @@ def ingest(rdir: Path, src: Path) -> dict:
     dst = rdir / "take.mp4"
     if src.resolve() != dst.resolve():
         shutil.copyfile(src, dst)
+    from .trim import trim_take
+    trim_take(rdir)                       # the silence before his first word and after his last goes, never a word
     info = ffprobe(dst)
     if not info["audio"]:
         raise KitError("the take has no sound")

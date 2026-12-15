@@ -187,6 +187,20 @@ The user's second round of notes (15 Dec 2026, after seeing v2):
 - **Blur busy scenes:** photos and clips behind him get `"soft"` (0.6–0.85) so they set the place without pulling
   the eye; clips that are the point of the moment (the hook) stay sharp.
 
+The hook, as the references do it (studied 15 Dec 2026 on three riteshh_sir reels: Dgi-ET8BdUK, Dgli4IMJpGx,
+DgoHqwuylhp). The draft builds this; the editor picks the scene:
+- **0 to ~2.5 s: the topic's world, sharp and full screen**, him full size standing in it, a slow push-in. No title
+  yet: only the audience badge (`pill` "NEET 2027 | Physics"). The scene alone says what this is about (a beaker,
+  a mountain village, the Kremlin; for us a moving bus on an Indian road).
+- **At ~2.5 s the focus pulls off** (`"focus_at": t` on the scene: sharp before, `soft` after, eased over 0.6 s)
+  **and he steps back** (avatar mode `small`: the same framing at 74 %, lower, the screen above him free).
+- **Then the title lands** above him (`heading`, bold with its drop shadow), then the topic chip and captions.
+- **Proof, when it is true:** the references show a clipped exam paper with a red year stamp ("2023"). Only with a
+  real PYQ (year and question); never a made-up paper.
+- **No dead air:** `av take` cuts the silence before his first word and after his last (`kit/trim.py`: keeps
+  0.15 s before and 0.4 s after, never cuts into a word, moves every time in words.json and plan.json with it);
+  `av trim <slug>` does it to a reel that is already planned. Check the first caption words after it.
+
 ## What it needed at the start
 
 What the kit does today: it keys the HeyGen take, draws captions with highlighted words, adds Kota-footage cutaways,

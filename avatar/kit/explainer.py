@@ -21,8 +21,9 @@ The user's rules for every reel (11 Dec 2026):
 plan.json (look "explainer"), all times on the take's clock:
   theme      a name in THEMES (palette, card style, caption highlight)
   topic      {text, from, to}: the chip at the very top saying what is being explained ("Physics · Newton's 3rd Law")
-  scenes     [{from, to, bg: <THEMES' scene name> | image: <path> | video: <path>, start, move: in|out|left|right}]
-  avatar     [{from, to, mode: full|pip|off}], eased over 0.6 s at each change
+  scenes     [{from, to, bg: <THEMES' scene name> | image: <path> | video: <path>, start, move: in|out|left|right,
+              soft: 0..1 (blur), focus_at: the time a sharp hook scene pulls out of focus to `soft`}]
+  avatar     [{from, to, mode: full|small|pip|off}], eased over 0.6 s at each change
   punch      [{at, to, scale}]: a slow push-in on him (1.06-1.14) from `at`, held, eased out after `to`
   cards      [{from, to, kind, y, enter: rise|pop|drop|fade, ...the kind's fields}]; see card_html. A kind with
              steps (list, checks) changes state at each step's `at`. `clip` plays a video in a frame
@@ -63,6 +64,7 @@ MOVE = 0.6                # full <-> PiP
 PIP = (590, 1262, 1000, 1850)       # x0, y0, x1, y1 of the PiP frame (the references: bottom right)
 PIP_R = 46
 FULL_H = 1010             # his height (head to the frame's bottom) at full size: the top half stays free for cards
+SMALL = 0.74             # "small" mode: his size against full (the hook's pull-back, the references at ~2.5 s)
 TOPIC_Y = 30              # the topic chip's top edge
 CAP_Y = 128               # the caption band's top edge, under the chip
 GAP = 18                  # the least room between two things on screen
@@ -772,6 +774,8 @@ class Composer:
 
         def at(x):
             cur = next((s for s in sc if float(s["from"]) <= x < float(s["to"])), sc[-1])
+            if cur.get("focus_at") is not None and x < float(cur["focus_at"]):
+                return 0.0                     # the hook: sharp until focus_at, then the focus pulls off (rack focus)
             return float(cur.get("soft", 0) or 0)
         # averaged across the dissolve, so it eases between scenes instead of stepping
         return sum(at(t + d) for d in (-0.3, -0.15, 0, 0.15, 0.3)) / 5
@@ -853,6 +857,18 @@ class Composer:
                 vis = vb + (va - vb) * u
         return pip, vis
 
+    def _small(self, t: float) -> float:
+        """0..1: how far into the "small" mode he is (full size, scaled down and lower, the screen above him free),
+        eased over MOVE at each change, like the PiP move."""
+        segs = self._segs()
+        v = 1.0 if self._mode_at(t) == "small" else 0.0
+        for s in segs[1:]:
+            c = float(s["from"])
+            if c - 0.001 <= t < c + MOVE:
+                b, a = (1.0 if self._mode_at(c - 0.01) == "small" else 0.0), (1.0 if s["mode"] == "small" else 0.0)
+                v = b + (a - b) * ease_io((t - c) / MOVE)
+        return v
+
     def _punch(self, t: float) -> float:
         """How far into a push-in he is (0..1) and its scale: eased in over 0.5 s, held, eased out over 0.7 s."""
         z = 1.0
@@ -870,7 +886,7 @@ class Composer:
         """Where he is at time t: scale, top-left, the PiP frame (or None), how visible."""
         pip, vis = self._mode(t)
         ax, ay = self.anchor
-        sF = FULL_H / self.crop_h
+        sF = FULL_H / self.crop_h * (1 - (1 - SMALL) * self._small(t))     # "small": the same framing, scaled down
         fF = (W / 2, H - (self.crop_h - ay) * sF)
         px0, py0, px1, py1 = PIP
         sP = 0.32 * (py1 - py0) / self.face_h
@@ -1435,21 +1451,29 @@ def draft(rdir: Path) -> dict:
               for i in range(len(cuts) - 1)]
     scenes.append({"from": end_from, "to": end_to, "bg": f"spotlight/{look['motif']}/a", "move": "out"})
     first_end = float(words[sentences(words)[0][1]]["e"])
-    hook_to = round(min(max(2.6, first_end + 0.2), cuts[1] if len(cuts) > 2 else end_from), 2)
-    cards = [{"kind": "pill", "a": "NEET 2027", "b": subj, "y": 250, "from": 0.15, "to": hook_to, "enter": "rise", "h": 200}]
+    # the focus pulls inside the first scene, at least 0.6 s before it dissolves into the next
+    # (2.4-3.4 s in: the references pull at about 2.5 s)
+    hook_to = round(max(1.5, min(max(2.4, min(3.4, first_end + 0.2)), (cuts[1] if len(cuts) > 2 else end_from) - 0.6)), 2)
+    # the hook (the references, 15 Dec 2026): the first scene sharp and full size with him big in it and only the
+    # audience badge on top; at hook_to the focus pulls off, he steps back ("small") and the title lands above him
+    cards = [{"kind": "pill", "a": "NEET 2027", "b": subj, "y": 250, "from": 0.25, "to": hook_to, "enter": "rise", "h": 200}]
     title = no_emoji(hinglish.text(meta.get("topic") or meta.get("on_screen_title") or ""))
+    title_to = round(min(hook_to + 2.0, cuts[2] if len(cuts) > 3 else end_from), 2)
     if title:
-        cards.append({"kind": "heading", "text": title, "y": 410, "from": 0.5, "to": hook_to, "enter": "rise", "h": 460, "w": 960})
+        cards.append({"kind": "heading", "text": title, "y": 380, "from": round(hook_to + 0.15, 2), "to": title_to,
+                      "enter": "pop", "h": 460, "w": 960})
+    scenes[0].update({"focus_at": hook_to, "soft": 0.8})
     cards.append({"kind": "cta", "w": 760, "y": 930, "from": round(end_from + 0.3, 2), "to": end_to, "enter": "rise", "h": 560,
                   "items": [{"text": "Follow karo", "at": round(end_from + 1.2, 2)}, {"text": "Save karo", "at": round(end_from + 2.2, 2)},
                             {"text": "Share karo", "at": round(end_from + 3.2, 2)}]})
     # the topic chip: from when the hook leaves to the end card, so the viewer always knows what this is about
-    topic = {"text": f"{subj} · {title}" if title else subj, "from": hook_to, "to": end_from}
+    topic = {"text": f"{subj} · {title}" if title else subj, "from": title_to if title else hook_to, "to": end_from}
     return {
         "v": 2, "look": "explainer", "theme": theme, "voice_end": round(voice_end, 2), "duration": end_to,
         "topic": topic,
         "scenes": scenes,
-        "avatar": [{"from": 0.0, "to": round(end_from - 0.15, 2), "mode": "full"}, {"from": round(end_from - 0.15, 2), "to": end_to, "mode": "off"}],
+        "avatar": [{"from": 0.0, "to": hook_to, "mode": "full"}, {"from": hook_to, "to": round(end_from - 0.15, 2), "mode": "small"},
+                   {"from": round(end_from - 0.15, 2), "to": end_to, "mode": "off"}],
         "cards": cards,
         "captions": caption_lines(words, voice_end + 0.3),
         "beats": [{"from": 0.0, "to": end_from, "layout": "full"}, {"from": end_from, "to": end_to, "layout": "end"}],
@@ -1466,8 +1490,8 @@ def sync_beats(plan: dict) -> dict:
     out = []
     for s in plan.get("avatar") or []:
         a, b = float(s["from"]), min(float(s["to"]), stop)
-        if b > a and s["mode"] in ("full", "pip"):
-            lay = "full" if s["mode"] == "full" else "card"
+        if b > a and s["mode"] in ("full", "small", "pip"):
+            lay = "card" if s["mode"] == "pip" else "full"
             if out and out[-1]["layout"] == lay and abs(out[-1]["to"] - a) < 0.2:
                 out[-1]["to"] = round(b, 2)
             else:

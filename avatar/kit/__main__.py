@@ -110,6 +110,14 @@ def cmd_take(a) -> int:
     return 0
 
 
+def cmd_trim(a) -> int:
+    from .trim import trim_take
+    r = trim_take(reel_dir(a.slug), force=a.force)
+    print(f"cut {r['cut_start']:.2f} s at the start, {r['cut_end']:.2f} s at the end; the take is {r['length']:.1f} s"
+          if r else "nothing to cut")
+    return 0
+
+
 def cmd_words(a) -> int:
     wj = read_json(reel_dir(a.slug) / "words.json")
     if not wj:
@@ -267,6 +275,7 @@ def main(argv=None) -> int:
     p.add_argument("--force", action="store_true"); p.set_defaults(f=cmd_new)
     p = sp.add_parser("take"); p.add_argument("slug"); p.add_argument("file"); p.set_defaults(f=cmd_take)
     p = sp.add_parser("words"); p.add_argument("slug"); p.set_defaults(f=cmd_words)
+    p = sp.add_parser("trim", help="cut the silence before his first word and after his last"); p.add_argument("slug"); p.add_argument("--force", action="store_true"); p.set_defaults(f=cmd_trim)
     p = sp.add_parser("plan"); p.add_argument("slug"); p.add_argument("--force", action="store_true")
     p.add_argument("--look", choices=["explainer", "classic"], default="explainer"); p.set_defaults(f=cmd_plan)
     p = sp.add_parser("preview"); p.add_argument("slug"); p.set_defaults(f=cmd_preview)
