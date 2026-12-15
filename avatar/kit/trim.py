@@ -72,6 +72,20 @@ def _shift(o, off: float, keys=("from", "to", "at", "s", "e", "start_at")):
             _shift(v, off, keys)
 
 
+def _after_voice(words: list[dict], v0: float, per: float = 0.12) -> None:
+    """whisper sometimes squeezes the opening words into the silence before he speaks; after the cut they pile up
+    near 0 s. Find the first word with room for every word before it (`per` s each) after his voice starts at v0,
+    and spread the ones before it evenly from v0 to it."""
+    k = next((i for i, w in enumerate(words) if i and w.get("s") is not None and w["s"] >= v0 + per * i), None)
+    if not k or all(w.get("s") is not None and w["s"] >= v0 - 0.01 for w in words[:k]) and \
+            all(words[i + 1]["s"] - words[i]["s"] >= per * 0.5 for i in range(k - 1)):
+        return                                         # nothing squeezed
+    end, step = words[k]["s"], (words[k]["s"] - v0) / k
+    for i in range(k):
+        words[i]["s"] = round(v0 + i * step, 2)
+        words[i]["e"] = round(v0 + (i + 1) * step, 2) if i + 1 < k else round(end, 2)
+
+
 def trim_take(rdir: Path, force: bool = False) -> dict | None:
     """Cut take.mp4 to the speech plus a little air. Returns {cut_start, cut_end, new length} or None."""
     take = rdir / "take.mp4"
@@ -94,6 +108,7 @@ def trim_take(rdir: Path, force: bool = False) -> dict | None:
     if wj:
         _shift(wj.get("words"), t0)
         _shift(wj.get("heard"), t0)
+        _after_voice(wj.get("words") or [], a - t0)
         for k in ("voice_start", "voice_end"):
             if isinstance(wj.get(k), (int, float)):
                 wj[k] = round(min(new, max(0.0, wj[k] - t0)), 2)

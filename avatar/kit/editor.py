@@ -70,6 +70,22 @@ The user's rules for every avatar reel (11 Dec 2026). Students must understand t
   internet photo or clip can be a scene too (`image` or `video`; it is dimmed by itself).
 - Soft transitions only: scenes dissolve, cards rise, pop, drop or fade, he glides between full size and the frame.
   No flash, no hard cut. `av check` measures the biggest jump between two frames.
+
+The user's newer rules (15 Dec 2026; they win over the older ones above where they differ). Read the sections
+"The warm, light look" and "The hook" in avatar/EXPLAINER_STYLE.md first:
+- Theme `warm_light` (av plan sets it). The background is the main tool: real scenes for what he says, light and calm.
+  Find them with `avatar/av find {slug} "<one or two words>"` (Mixkit and Coverr clips; `--pictures` for Commons and
+  Openverse), LOOK at the sheet it prints, then `avatar/av media {slug} <url> --name <n> --vertical --focus <0..1>
+  --page <page> --licence "<licence>" --shows "<what it shows>"`. Never HeyGen, never Pinterest files, no close-up faces.
+- THE HOOK: the first scene is a MOVING clip of the script's opening line (a bus on the road for "chalti hui bus"),
+  sharp, him full size, only the "NEET 2027 | <subject>" pill on top. `av plan` sets `focus_at` on it (~2.5-3.4 s):
+  there the scene blurs, he steps back (avatar mode `small`) and the heading lands. Keep that shape.
+- Busy photos or clips behind him get `"soft": 0.6-0.85`. Different scenes in every reel, picked from its script.
+- Where a picture matters, show it in a glass frame above him (`picture`/`clip` with `"frame": "glass"`) while he is
+  `small`; where nothing needs showing, he is the focus (full, with a gentle `punch`).
+- Calm walls between scenes: {{repo}}/assets/avatar_fx/wall-sun.jpg or wall-concrete.jpg (as `image` scenes, dim 0). Three or
+  four light flares at big scene changes: plan.json `flares: [{{"at": t, "file": "{{repo}}/assets/avatar_fx/flare3.mp4",
+  "strength": 0.45, "gain_db": -22}}]` (flare2, 3, 6, 8).
 """
 
 PLAN = BASE + RULES + """

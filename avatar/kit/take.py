@@ -38,8 +38,7 @@ def ingest(rdir: Path, src: Path) -> dict:
     dst = rdir / "take.mp4"
     if src.resolve() != dst.resolve():
         shutil.copyfile(src, dst)
-    from .trim import trim_take
-    trim_take(rdir)                       # the silence before his first word and after his last goes, never a word
+    (rdir / "take_raw.mp4").unlink(missing_ok=True)      # a new take: the old one's untrimmed copy is stale
     info = ffprobe(dst)
     if not info["audio"]:
         raise KitError("the take has no sound")
@@ -78,6 +77,12 @@ def ingest(rdir: Path, src: Path) -> dict:
             "box": box, "face": [round(v) for v in face_box], "screen": screen, "face_check": fv,
             "teacher": ch["id"], "source": str(src)}
     write_json(rdir / "take.json", take)
+    # only now the silence before his first word and after his last goes (never a word): whisper hears the whole
+    # take, as it did before, because cutting the lead-in first made it mishear the opening (15 Dec 2026: a take
+    # that matched 96% fell to 71%). trim_take moves every time in words.json and take.json with the cut.
+    from .trim import trim_take
+    if trim_take(rdir):
+        take, wj = read_json(rdir / "take.json"), read_json(rdir / "words.json")
     checks = take_checks(take, wj, ch)
     cj = read_json(rdir / "checks.json", {}) or {}
     cj["take"] = checks
