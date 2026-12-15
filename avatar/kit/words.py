@@ -226,6 +226,42 @@ def split(db, a: int, b: int, most_s: float = 10.0) -> list[tuple[int, int]]:
     return out
 
 
+# whisper writes numbers as digits and spelled letters as capitals ("2018", "V1", "HF0", "PYQ"); a script says them
+# in words ("do hazaar atharah", "vi van", "ech ef not", "pi vai kyu"), in Devanagari or Roman. Read the heard side
+# out loud first, so both sides have the same consonants (15 Dec 2026: a right take scored 77% on this alone).
+LETTERS = {"a": "e", "b": "bi", "c": "si", "d": "di", "e": "i", "f": "ef", "g": "ji", "h": "ech", "i": "ai", "j": "je",
+           "k": "ke", "l": "el", "m": "em", "n": "en", "o": "o", "p": "pi", "q": "kyu", "r": "ar", "s": "es", "t": "ti",
+           "u": "yu", "v": "vi", "w": "dabalyu", "x": "eks", "y": "vay", "z": "jed"}
+EN_NUM = ["jiro", "van", "tu", "thri", "phor", "phaiv", "siks", "sevan", "et", "nain", "ten"]
+HI_NUM = ["", "ek", "do", "tin", "car", "panc", "chah", "sat", "ath", "nau", "das", "gyarah", "barah", "terah", "caudah",
+          "pandrah", "solah", "satrah", "atharah", "unnis", "bis", "ikkis", "bais", "teis", "caubis", "paccis", "chabbis",
+          "sattais", "atthais", "untis", "tis"]
+
+
+def spoken(word: str) -> str:
+    """A heard word as it is said: digits and spelled capitals in words; anything else unchanged."""
+    if not re.search(r"\d|[A-Z]", word):
+        return word
+    out, prev = [], ""
+    for run in re.findall(r"[A-Za-z]+|\d+|[^A-Za-z\d]+", word):
+        if run.isdigit():
+            n = int(run)
+            if run == "0" and prev.isalpha():
+                out.append("not")                          # f0, v0: "f naught"
+            elif 2000 <= n <= 2030:
+                out.append("do hajar " + HI_NUM[n - 2000])  # years are said in Hindi
+            elif n <= 10:
+                out.append(EN_NUM[n])
+            else:
+                out += [EN_NUM[int(d)] for d in run]
+        elif run.isalpha() and (run.isupper() or len(run) == 1) and len(run) <= 5:
+            out += [LETTERS[ch.lower()] for ch in run]      # V, HF, PYQ: spelled letter by letter
+        else:
+            out.append(run)
+        prev = run
+    return " ".join(out)
+
+
 def clock(script: str, heard: list[dict]) -> dict:
     """Script words on heard times, plus the script match."""
     toks = script_tokens(script)
@@ -238,7 +274,7 @@ def clock(script: str, heard: list[dict]) -> dict:
         s_own += [i] * len(sk)
     Hs, h_own = [], []
     for j, w in enumerate(heard):
-        sk = skeleton(w["w"])
+        sk = "".join(skeleton(x) for x in spoken(w["w"]).split())
         Hs.append(sk)
         h_own += [j] * len(sk)
     a, b = "".join(S), "".join(Hs)
