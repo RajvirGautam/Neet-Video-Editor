@@ -7,9 +7,12 @@ whoever picked it can LOOK at it. Every file is recorded in assets/sources.json 
 licence and what it shows. `av check` fails a reel that uses a file from the internet without that record, or
 whose record has no `shows` (the person or editor who looked at it and wrote what it shows, against the script).
 
-Where to look: Wikimedia Commons (and other public-domain or CC sources: NASA, NIH, Openverse). Never a
-watermarked stock picture, another coaching brand's material, an app's screen (the brand rule: only our own
-recordings), a real person's face, or anything that makes a claim the script doesn't.
+Where to look: Wikimedia Commons (and other public-domain or CC sources: NASA, NIH, Openverse), and for moving
+scenes the free stock-video sites Mixkit (Mixkit Free License) and Coverr (Coverr License; never "coverr-premium",
+which is watermarked, nor "user-ai-generation" clips). `av find` searches them and makes a sheet to look at. Never
+a watermarked stock picture, another coaching brand's material, an app's screen (the brand rule: only our own
+recordings), a real person's face in close-up, or anything that makes a claim the script doesn't. Never generate
+pictures or clips with HeyGen (the user's call, 15 Dec 2026): scenes come from the internet.
 """
 from __future__ import annotations
 
@@ -39,9 +42,22 @@ def _download(url: str) -> tuple[bytes, str]:
     return data, kind
 
 
+def _vertical_box(w: int, h: int, focus: float) -> tuple[int, int, int, int]:
+    """The 9:16 box (x, y, cw, ch) inside a w x h picture, its centre at `focus` (0 = left edge, 1 = right edge)."""
+    if w / h > 9 / 16:
+        cw, ch = round(h * 9 / 16) // 2 * 2, h // 2 * 2
+    else:
+        cw, ch = w // 2 * 2, round(w * 16 / 9) // 2 * 2
+    x = round(min(max(0.0, focus * w - cw / 2), w - cw))
+    return x, (h - ch) // 2, cw, ch
+
+
 def fetch(rdir: Path, url: str, name: str, shows: str = "", page: str = "", licence: str = "", start: float = 0.0,
-          seconds: float = 8.0) -> dict:
-    """Download, check and record one file. Returns its sources.json entry."""
+          seconds: float = 8.0, vertical: bool = False, focus: float = 0.5) -> dict:
+    """Download, check and record one file. Returns its sources.json entry.
+
+    `vertical`: for a scene behind the teacher. The file is cut to 9:16 around `focus` (0 left .. 1 right), so the
+    subject stays in the frame instead of the centre crop the render would make, and made 1080x1920."""
     name = re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-") or f"web-{int(time.time())}"
     adir = rdir / "assets"
     adir.mkdir(parents=True, exist_ok=True)
@@ -59,6 +75,10 @@ def fetch(rdir: Path, url: str, name: str, shows: str = "", page: str = "", lice
         if min(im.size) < MIN_SIDE:
             raise KitError(f"the picture is only {im.size[0]}x{im.size[1]}; it would look soft on a phone (need {MIN_SIDE}px on the short side)")
         im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+        if vertical:
+            x, y, cw, ch = _vertical_box(im.width, im.height, focus)
+            im = im.crop((x, y, x + cw, y + ch)).convert("RGB").resize((1080, 1920), Image.LANCZOS)
+            entry.update({"vertical": True, "focus": focus, "crop_px": [cw, ch]})
         out = adir / f"{name}.png"
         im.save(out)
         entry.update({"file": f"assets/{name}.png", "kind": "image", "size": list(im.size)})
@@ -75,8 +95,15 @@ def fetch(rdir: Path, url: str, name: str, shows: str = "", page: str = "", lice
             raise KitError(f"the clip is only {info['w']}x{info['h']}; pick a sharper one")
         out = adir / f"{name}.mp4"
         seconds = max(1.0, min(12.0, seconds))
+        if vertical:
+            x, y, cw, ch = _vertical_box(info["w"], info["h"], focus)
+            vf = f"crop={cw}:{ch}:{x}:{y},scale=1080:1920:flags=lanczos,fps=30"
+            entry.update({"vertical": True, "focus": focus, "crop_px": [cw, ch]})
+        else:
+            # keep the long side up to 1920: a landscape clip made 1080 wide would be blurred when a scene crops it
+            vf = "scale='if(gte(iw,ih),min(1920,iw),-2)':'if(gte(iw,ih),-2,min(1920,ih))',fps=30"
         r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0.0, start):.2f}", "-i", str(raw), "-t", f"{seconds:.2f}",
-                            "-an", "-vf", "scale='min(1080,iw)':-2,fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                            "-an", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
                             "-pix_fmt", "yuv420p", str(out)], capture_output=True, text=True)
         raw.unlink(missing_ok=True)
         if r.returncode or not out.exists():

@@ -482,9 +482,12 @@ def _mix_graph(plan: dict, rdir: Path, T: float, n_take_input: int = 1) -> tuple
             parts.append("[key]anullsink")
     else:
         parts.append("[key]anullsink")
-    for s in plan.get("sfx") or []:
+    # a flare's own sound (the team's light-leak clips carry a soft whoosh), unless the plan says "sound": false
+    flare_sfx = [{"file": f["file"], "at": f["at"], "gain_db": f.get("gain_db", -20)}
+                 for f in plan.get("flares") or [] if f.get("sound", True)]
+    for s in (plan.get("sfx") or []) + flare_sfx:
         p = resolve(s["file"], rdir)
-        if not p.exists():
+        if not p.exists() or (p.suffix.lower() in (".mp4", ".mov", ".webm") and not ffprobe(p)["audio"]):
             continue
         ins += ["-i", str(p)]
         ms = max(0, int(float(s["at"]) * 1000) - 120)

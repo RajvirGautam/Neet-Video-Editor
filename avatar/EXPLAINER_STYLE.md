@@ -152,6 +152,41 @@ Still to come:
 - topic diagrams drawn step by step (the `html` card takes SVG);
 - the question-paper, answer-page and handwriting templates.
 
+## The warm, light look (the user's notes, 15 Dec 2026; first on `avatar-gaurav-1211` v2)
+
+The user re-studied Ritesh Sir's Soviet Union reel and asked for this on every avatar reel. **The background is the
+main tool**: it shows what he is saying, stays light and calm, and never distracts.
+- **Theme `warm_light`:** sunlit walls (the team's `Desktop\FX\Backgrounds`) while he talks, real scenes for what
+  the script names (a bus in traffic, brake lights, the inside of a bus, Newton's Principia), cream keyword tags.
+- **Scenes come from the internet, never HeyGen:** `av find <slug> "<one word>"` (Mixkit and Coverr clips; `--pictures`
+  for Commons and Openverse), LOOK at the sheet, then `av media … --vertical --focus <0..1>` so the subject stays in
+  the 9:16 crop. Pinterest is for ideas only: its pins carry no licence, so nothing is downloaded from it.
+- **A scene or picture per sentence, something new every 3–5 s**, but nothing loud. Two ways to show a picture:
+  full-bleed behind him (a busy photo gets `"soft": 0.4–0.6`), or the user's screenshot style: a `picture`/`clip`
+  card with `"frame": "glass"` above him at full size.
+- **Big cards soften the scene behind them** (blur and a little darker, eased over 0.5 s), so the card leads.
+- **Where nothing needs showing, he is the focus:** full size on the calm wall, with a smooth push-in (`punch`).
+- **Captions: Helvetica Bold** in a soft dark pill (taken from the machine's fonts, else Arial Bold; never copied
+  into the repo). **Key words: Poppins Bold, tracking −20**, in the accent colour; the spoken word turns accent.
+- **Points** (`kind: point`, `n`, `text`, `sub`, `size`): the references' numbered keyword tags.
+- **Diagrams build step by step:** an `html` card with `states: [{at, html}]` (the brake diagram: moving → STOP →
+  feet stop → body leans).
+- **Flares between big scene changes:** `flares: [{at, file, strength, gain_db}]`, the team's light-leak clips
+  (`Desktop\FX\Transitions\Filmburns\Flare (n).mp4`, copied into `assets/fx/`), blended "screen" over everything
+  but the words, with their own soft whoosh in the mix. Three or four in a reel at most.
+- **Nothing overlaps anything** (unchanged: `fit()` and `av check`).
+
+The user's second round of notes (15 Dec 2026, after seeing v2):
+- **A strong hook, in motion.** The first 3 s show the opening line *happening*, as a moving clip that matches the
+  script (a bus driving when he says "chalti hui bus"), never a still photo. If no clip fills the 9:16 crop, show
+  the clip in a glass `clip` card above him instead of a weak crop.
+- **Bold titles:** the hook heading carries a hard drop shadow under a soft one (built into `.head`), bigger and
+  heavier, so it reads on any background.
+- **A different background in every reel.** Never reuse one reel's walls and scenes as a template: choose them from
+  each script (its places, objects and mood), and vary the walls from `Desktop\FX\Backgrounds` from reel to reel.
+- **Blur busy scenes:** photos and clips behind him get `"soft"` (0.6–0.85) so they set the place without pulling
+  the eye; clips that are the point of the moment (the hook) stay sharp.
+
 ## What it needed at the start
 
 What the kit does today: it keys the HeyGen take, draws captions with highlighted words, adds Kota-footage cutaways,

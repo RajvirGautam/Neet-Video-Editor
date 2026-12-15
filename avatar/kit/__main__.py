@@ -171,12 +171,25 @@ def cmd_media(a) -> int:
         return 0
     if not a.url or not a.name:
         raise KitError("av media <slug> <url> --name <short-name> [--shows …] [--page <where it was found>] [--licence …]")
-    e = fetch(d, a.url, a.name, a.shows or "", a.page or "", a.licence or "", a.start, a.seconds)
+    e = fetch(d, a.url, a.name, a.shows or "", a.page or "", a.licence or "", a.start, a.seconds,
+              vertical=a.vertical, focus=a.focus)
     print(f"saved {e['file']} ({e['kind']}" + (f", {e['size'][0]}x{e['size'][1]}" if e.get("size") else f", {e.get('seconds')} s") + ")")
     look = [e["file"]] if e["kind"] == "image" else e.get("stills", [])
     print("LOOK at it before you use it: " + ", ".join(str(d / x) for x in look))
     if not e.get("shows"):
         print(f'then: av media {a.slug} --verify {e["name"]} --shows "what it shows, matching the script"')
+    return 0
+
+
+def cmd_find(a) -> int:
+    from .media_find import find
+    d = reel_dir(a.slug)
+    r = find(d, a.query, video=not a.pictures, n=a.n)
+    print(f"{len(r['items'])} found for “{a.query}”. LOOK at the sheet: {r['sheet']}")
+    for it in r["items"]:
+        print(f"  {it['i']:>2}  {it['kind']:5s} {it.get('w') or '?'}x{it.get('h') or '?'}"
+              + (f" {it['seconds']}s" if it.get("seconds") else "") + f"  {it['licence'][:22]:22s} {it['url']}")
+    print(f"then: av media {a.slug} <url> --name <short-name> --vertical --focus 0.5 --page <page> --licence <licence>")
     return 0
 
 
@@ -260,7 +273,12 @@ def main(argv=None) -> int:
     p = sp.add_parser("media"); p.add_argument("slug"); p.add_argument("url", nargs="?"); p.add_argument("--name")
     p.add_argument("--shows"); p.add_argument("--page"); p.add_argument("--licence"); p.add_argument("--verify")
     p.add_argument("--start", type=float, default=0.0); p.add_argument("--seconds", type=float, default=8.0)
+    p.add_argument("--vertical", action="store_true", help="a scene: cut to 9:16 around --focus and make it 1080x1920")
+    p.add_argument("--focus", type=float, default=0.5, help="where the subject is, 0 = left edge .. 1 = right edge")
     p.set_defaults(f=cmd_media)
+    p = sp.add_parser("find", help="search free clips (Mixkit, Coverr) or pictures (Commons, Openverse) and make a sheet to look at")
+    p.add_argument("slug"); p.add_argument("query"); p.add_argument("--pictures", action="store_true")
+    p.add_argument("-n", type=int, default=15); p.set_defaults(f=cmd_find)
     p = sp.add_parser("render"); p.add_argument("slug"); p.set_defaults(f=cmd_render)
     p = sp.add_parser("check"); p.add_argument("slug"); p.set_defaults(f=cmd_check)
     p = sp.add_parser("deliver"); p.add_argument("slug"); p.add_argument("--waive", action="append"); p.set_defaults(f=cmd_deliver)

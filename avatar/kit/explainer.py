@@ -50,7 +50,15 @@ from . import key as K
 from .common import FPS, H, REPO, W, KitError, ffprobe, log, read_json, resolve, settings
 
 FONTS = (REPO / "assets" / "fonts").as_uri()
-DISSOLVE = 0.6            # scene change, seconds
+# Captions in Helvetica Bold (the user's call, 15 Dec 2026). Helvetica isn't free, so it is never copied into the repo:
+# Chrome takes it from the machine's own fonts, else Arial Bold, which has the same shapes.
+_CAP_FONT_FILES = [Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft/Windows/Fonts/Helvetica-Bold.ttf",
+                   Path("C:/Windows/Fonts/Helvetica-Bold.ttf"), Path("/Library/Fonts/Helvetica-Bold.ttf")]
+CAP_SRC = ",".join(['local("Helvetica Bold")', 'local("Helvetica-Bold")']
+                   + [f'url("{p.as_uri()}")' for p in _CAP_FONT_FILES if p.is_file()]
+                   + ['local("Arial Bold")', 'local("Arial-BoldMT")'])
+BUSY_KINDS = {"html", "define", "list", "picture", "clip", "checks", "cta"}   # big cards: the scene behind goes soft
+DISSOLVE = 0.8            # scene change, seconds (0.6 felt quick: the user's note, 15 Dec 2026, "smooth rakho")
 MOVE = 0.6                # full <-> PiP
 PIP = (590, 1262, 1000, 1850)       # x0, y0, x1, y1 of the PiP frame (the references: bottom right)
 PIP_R = 46
@@ -88,6 +96,14 @@ THEMES = {
         "card": "#ffffff", "card_ink": "#0d2a33", "card_sub": "#4d6670", "tag": "#1d4ed8", "tag_ink": "#ffffff",
         "pip_bg": "linear-gradient(180deg,#e9f0f3,#c9d6dc)", "shade_top": 0.35,
     },
+    # warm and light (the user's call, 15 Dec 2026): sunlit walls and real scenes from the script behind him, cream
+    # keyword tags, captions in a soft dark pill, flares between scenes. Nothing loud: the scene does the explaining.
+    "warm_light": {
+        "ink": "#3a2a1c", "ink2": "#1e150d", "line": "rgba(255,230,200,.08)", "doodle": "rgba(255,225,190,.14)",
+        "accent": "#FFC247", "accent_ink": "#241503", "accent2": "#E8742B", "red": "#D9443A",
+        "card": "#FFF8EE", "card_ink": "#2a1b0c", "card_sub": "#7a6450", "tag": "#FFF6E6", "tag_ink": "#2a1b0c",
+        "pip": ([96, 74, 54], [40, 29, 20]), "shade_top": 0.22, "cap": "pill", "panel": "rgba(34,24,15,.74)",
+    },
     # chemistry: dark, magenta accent
     "chem_dark": {
         "ink": "#1c1418", "ink2": "#0c080a", "line": "rgba(255,120,170,.07)", "doodle": "rgba(255,140,185,.14)",
@@ -108,7 +124,24 @@ DOODLES = {
 
 def css(theme: dict) -> str:
     t = theme
+    pill = t.get("cap") == "pill"
+    # the caption line: Helvetica Bold; the key words in it in Poppins Bold, tracking -20 (the user's call, 15 Dec 2026).
+    # "pill": the line sits in a soft dark rounded box and the spoken word turns the accent colour (no jumping box).
+    cap_css = (f""".cap{{display:inline-block;max-width:1000px;font-family:Cap,Arial,sans-serif;font-weight:700;font-size:50px;
+  line-height:1.25;color:#fff;text-align:center;padding:12px 30px 14px;letter-spacing:-.3px;border-radius:22px;
+  background:rgba(22,16,10,.56);box-shadow:0 10px 30px rgba(0,0,0,.22);text-shadow:0 2px 6px rgba(0,0,0,.35)}}
+.cap .w{{display:inline-block;padding:0 1px}}
+.cap .em{{font-family:P;font-weight:700;letter-spacing:-.02em;color:{t['accent']}}}
+.cap .hi{{color:{t['accent']}}}
+.cap .hi.em{{color:#fff;background:{t['accent2']};border-radius:10px;padding:0 10px;margin:0 -9px;text-shadow:none}}"""
+               if pill else
+               f""".cap{{font-family:Cap,Arial,sans-serif;font-weight:700;font-size:52px;line-height:1.3;color:#fff;text-align:center;
+  padding:8px 50px;letter-spacing:-.3px;text-shadow:0 2px 3px rgba(0,0,0,.55),0 4px 18px rgba(0,0,0,.45)}}
+.cap .w{{padding:0 6px;margin:0 -3px;border-radius:10px;display:inline-block}}
+.cap .em{{font-family:P;font-weight:700;letter-spacing:-.02em;color:{t['accent']}}}
+.cap .hi{{background:{t['accent']};color:{t['accent_ink']};text-shadow:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}}""")
     return f"""
+@font-face{{font-family:Cap;font-weight:700;src:{CAP_SRC}}}
 @font-face{{font-family:P;font-weight:500;src:url("{FONTS}/hindi/Poppins/Poppins-Medium.ttf")}}
 @font-face{{font-family:P;font-weight:600;src:url("{FONTS}/hindi/Poppins/Poppins-SemiBold.ttf")}}
 @font-face{{font-family:P;font-weight:700;src:url("{FONTS}/hindi/Poppins/Poppins-Bold.ttf")}}
@@ -120,11 +153,9 @@ html,body{{background:transparent;font-family:P,sans-serif;-webkit-font-smoothin
 .slot{{position:absolute;left:0;width:1080px;overflow:hidden}}
 .row{{display:flex;justify-content:center;width:100%}}
 /* captions */
-.cap{{font-weight:700;font-size:54px;line-height:1.3;color:#fff;text-align:center;padding:8px 50px;letter-spacing:-.5px;
-  text-shadow:0 2px 3px rgba(0,0,0,.55),0 4px 18px rgba(0,0,0,.45)}}
-.cap .w{{padding:0 8px;border-radius:10px;display:inline-block}}
-.cap .em{{color:{t['accent']}}}
-.cap .hi{{background:{t['accent']};color:{t['accent_ink']};text-shadow:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}}
+{cap_css}
+/* the key words on cards: Poppins Bold, tracking -20 */
+.tag,.pt,.head .big,.card .word,.it,.stamp,.list .t{{letter-spacing:-.02em}}
 /* the topic chip at the very top */
 .topic{{display:inline-flex;align-items:center;gap:16px;padding:12px 34px 12px 24px;border-radius:999px;
   background:rgba(6,10,24,.66);border:2px solid rgba(255,255,255,.16);color:#fff;font-weight:700;font-size:38px;
@@ -139,12 +170,25 @@ html,body{{background:transparent;font-family:P,sans-serif;-webkit-font-smoothin
 /* a label tag */
 .tag{{display:inline-block;padding:12px 30px;border-radius:14px;background:{t['tag']};color:{t['tag_ink']};
   font-weight:800;font-size:46px;box-shadow:0 12px 30px rgba(0,0,0,.3)}}
+/* a numbered keyword point (the references' "① point" tag): a cream tag, the number in the accent */
+.pt{{display:inline-flex;align-items:center;gap:20px;padding:14px 34px 14px 16px;border-radius:20px;background:{t['tag']};
+  color:{t['tag_ink']};font-weight:700;font-size:46px;line-height:1.15;box-shadow:0 14px 34px rgba(0,0,0,.28);
+  border:2px solid rgba(0,0,0,.05)}}
+.pt .n{{width:62px;height:62px;flex:none;border-radius:50%;background:{t['accent2']};color:#fff;font-weight:800;font-size:36px;
+  display:flex;align-items:center;justify-content:center}}
+.pt .sub{{display:block;font-weight:600;font-size:32px;opacity:.72;margin-top:2px}}
+/* a picture or clip in a soft glass frame (the user's screenshot, 15 Dec 2026) */
+.glass{{padding:12px;border-radius:40px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.6);
+  box-shadow:0 30px 80px rgba(0,0,0,.38)}}
+.glass .cap2{{font-weight:700;font-size:36px;color:#fff;text-align:center;padding:14px 6px 4px;letter-spacing:-.02em;
+  text-shadow:0 2px 8px rgba(0,0,0,.45)}}
 /* a heading with a small kicker: the big word in the accent */
-.head{{text-align:center;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.55)}}
-.head .k{{font-weight:700;font-size:52px;opacity:.92}}
-.head .big{{font-weight:900;font-size:118px;line-height:1.05;letter-spacing:-1px;color:{t['accent']};
-  text-shadow:0 0 34px rgba(245,184,65,.35),0 8px 30px rgba(0,0,0,.55)}}
-.head .s{{font-weight:600;font-size:44px;margin-top:8px;opacity:.9}}
+/* the hook title: a hard drop shadow under a soft one, so it holds on any background (the user's note, 15 Dec 2026) */
+.head{{text-align:center;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.42),0 8px 26px rgba(0,0,0,.6)}}
+.head .k{{font-weight:800;font-size:58px;letter-spacing:-.02em}}
+.head .big{{font-weight:900;font-size:128px;line-height:1.02;letter-spacing:-.02em;color:{t['accent']};
+  text-shadow:0 5px 0 rgba(60,30,5,.55),0 10px 34px rgba(0,0,0,.6),0 0 40px rgba(245,184,65,.3)}}
+.head .s{{font-weight:700;font-size:46px;margin-top:8px}}
 /* a white card */
 .card{{background:{t['card']};color:{t['card_ink']};border-radius:28px;padding:34px 40px;
   box-shadow:0 26px 60px rgba(0,0,0,.38);border-top:10px solid {t['accent2']}}}
@@ -162,7 +206,7 @@ html,body{{background:transparent;font-family:P,sans-serif;-webkit-font-smoothin
 .stamp{{display:inline-flex;align-items:center;gap:18px;padding:16px 34px;border-radius:16px;background:{t['red']};
   color:#fff;font-weight:900;font-size:56px;box-shadow:0 16px 36px rgba(0,0,0,.4),inset 0 0 0 4px rgba(255,255,255,.25)}}
 /* a checklist / list that builds */
-.list{{background:rgba(8,14,32,.78);border:2px solid rgba(255,255,255,.12);border-radius:30px;padding:30px 36px;
+.list{{background:{t.get('panel', 'rgba(8,14,32,.78)')};border:2px solid rgba(255,255,255,.12);border-radius:30px;padding:30px 36px;
   box-shadow:0 26px 60px rgba(0,0,0,.4);backdrop-filter:blur(6px)}}
 .list .t{{font-weight:800;font-size:46px;color:{t['accent']};margin-bottom:16px}}
 .it{{display:flex;align-items:center;gap:24px;padding:16px 10px;font-weight:700;font-size:50px;color:#fff}}
@@ -196,6 +240,11 @@ def card_html(c: dict, state: int, rdir: Path) -> str:
         return f'<div class="row"><div class="pill">{esc(c["a"])}<span class="bar"></span><span class="b">{esc(c["b"])}</span></div></div>'
     if k == "tag":
         return f'<div class="row"><div class="tag">{esc(c["text"])}</div></div>'
+    if k == "point":
+        n = f'<span class="n">{esc(c["n"])}</span>' if c.get("n") not in (None, "") else ""
+        sub = f'<span class="sub">{esc(c["sub"])}</span>' if c.get("sub") else ""
+        size = f' style="font-size:{int(c["size"])}px"' if c.get("size") else ""
+        return f'<div class="row"><div class="pt"{size}>{n}<span>{esc(c["text"])}{sub}</span></div></div>'
     if k == "heading":
         return (f'<div class="row"><div class="head" style="width:{w}px">' + (f'<div class="k">{esc(c.get("kicker"))}</div>' if c.get("kicker") else "")
                 + f'<div class="big">{esc(c["text"])}</div>' + (f'<div class="s">{esc(c.get("sub"))}</div>' if c.get("sub") else "") + "</div></div>")
@@ -206,12 +255,17 @@ def card_html(c: dict, state: int, rdir: Path) -> str:
     if k == "picture":
         p = resolve(c["image"], rdir)
         iw = int(c.get("img_w", 820))
-        return (f'<div class="row"><div class="pic" style="transform:rotate({float(c.get("tilt", -2))}deg)">'
-                + (f'<div style="height:{int(c["img_h"])}px;overflow:hidden;border-radius:12px">' if c.get("img_h") else "")
-                + f'<img src="{p.as_uri()}" style="width:{iw}px">' + ("</div>" if c.get("img_h") else "") + (f'<div class="cap2">{esc(c.get("caption"))}</div>' if c.get("caption") else "")
+        glass = c.get("frame") == "glass"
+        rad = 28 if glass else 12
+        tilt = float(c.get("tilt", 0 if glass else -2))
+        return (f'<div class="row"><div class="{"glass" if glass else "pic"}" style="transform:rotate({tilt}deg)">'
+                + f'<div style="{"height:%dpx;" % int(c["img_h"]) if c.get("img_h") else ""}overflow:hidden;border-radius:{rad}px">'
+                + f'<img src="{p.as_uri()}" style="display:block;width:{iw}px{";height:100%;object-fit:cover;object-position:" + str(c.get("img_pos", "center")) if c.get("img_h") else ""}"></div>'
+                + (f'<div class="cap2">{esc(c.get("caption"))}</div>' if c.get("caption") else "")
                 + "</div></div>")
     if k == "stamp":
-        return (f'<div class="row" style="justify-content:{c.get("align", "center")};padding:0 70px">'
+        # room all round: the stamp is turned a few degrees, and its corners must not be cut by the slot's edge
+        return (f'<div class="row" style="justify-content:{c.get("align", "center")};padding:40px 70px">'
                 f'<div class="stamp" style="transform:rotate({float(c.get("tilt", -4))}deg)">{esc(c["text"])}'
                 f'<span style="display:inline-flex;width:56px;height:56px;border-radius:50%;background:#fff;align-items:center;justify-content:center">'
                 f'{TICK.replace("#fff", "#16a34a")}</span></div></div>')
@@ -230,17 +284,23 @@ def card_html(c: dict, state: int, rdir: Path) -> str:
         title = f'<div class="t">{esc(c["title"])}</div>' if c.get("title") else ""
         return f'<div class="row"><div class="list {"cta" if k == "cta" else ""}" style="width:{w}px">{title}{"".join(rows)}</div></div>'
     if k == "clip":                 # a video in a frame: the frame is drawn here, the video pasted into its hole
-        return (f'<div class="row"><div class="pic"><div style="width:{int(c.get("vw", 860))}px;height:{int(c.get("vh", 520))}px;'
-                f'background:#000;border-radius:12px"></div>' + (f'<div class="cap2">{esc(c.get("caption"))}</div>' if c.get("caption") else "")
+        glass = c.get("frame") == "glass"
+        return (f'<div class="row"><div class="{"glass" if glass else "pic"}"><div style="width:{int(c.get("vw", 860))}px;height:{int(c.get("vh", 520))}px;'
+                f'background:#000;border-radius:{28 if glass else 12}px"></div>' + (f'<div class="cap2">{esc(c.get("caption"))}</div>' if c.get("caption") else "")
                 + "</div></div>")
-    if k == "html":
+    if k == "html":                 # `states`: [{at, html}] replace the drawing step by step (a diagram that builds)
+        sts = c.get("states") or []
+        if sts and 0 < state <= len(sts):
+            return sts[state - 1]["html"]
+        if sts and state > len(sts) and state != 99:
+            return sts[-1]["html"]
         return c["html"]
     raise KitError(f"unknown card kind {k!r}")
 
 
 def card_steps(c: dict) -> list[float]:
     """The times a card changes state (its items arriving)."""
-    return [float(it["at"]) for it in c.get("items", []) if it.get("at") is not None]
+    return [float(it["at"]) for it in (c.get("items") or c.get("states") or []) if it.get("at") is not None]
 
 
 def card_texts(c: dict) -> list[str]:
@@ -694,8 +754,75 @@ class Composer:
         if prv >= 0 and t < float(sc[cur]["from"]) + DISSOLVE / 2:
             a = ease_io((t - (float(sc[cur]["from"]) - DISSOLVE / 2)) / DISSOLVE)
             f = self._scene_frame(prv, t) * (1 - a) + f * a
+        b = max(self._busy(t), self._scene_soft(t))
+        if b > 0.01:                       # a big card is up: the scene goes soft and a little darker, so the card leads
+            small = Image.fromarray(f.clip(0, 255).astype(np.uint8)).resize((W // 6, H // 6), Image.BILINEAR)
+            # the blur grows with b (no sharp ghost under a blurred copy), and the scene dims a little
+            soft = np.asarray(small.filter(ImageFilter.GaussianBlur(0.8 + 3.0 * b)).resize((W, H), Image.BICUBIC), dtype=np.float32)
+            k = min(1.0, b * 2.0)
+            f = (f * (1 - k) + soft * k) * (1 - 0.22 * b)
         f = f * self.top_shade
         return Image.fromarray(f.clip(0, 255).astype(np.uint8)).convert("RGBA")
+
+    def _scene_soft(self, t: float) -> float:
+        """A scene's own `soft` (0..1): a busy photo kept a little soft all along, so the words on it stay clear."""
+        sc = self.plan.get("scenes") or []
+        if not sc:
+            return 0.0
+
+        def at(x):
+            cur = next((s for s in sc if float(s["from"]) <= x < float(s["to"])), sc[-1])
+            return float(cur.get("soft", 0) or 0)
+        # averaged across the dissolve, so it eases between scenes instead of stepping
+        return sum(at(t + d) for d in (-0.3, -0.15, 0, 0.15, 0.3)) / 5
+
+    def _busy(self, t: float) -> float:
+        """0..1: how much a big card (diagram, picture, list…) is on screen now, eased in and out over 0.5 s."""
+        if self.plan.get("soften") is False:
+            return 0.0
+        v = 0.0
+        for c in self.plan.get("cards") or []:
+            if c["kind"] not in BUSY_KINDS or c.get("soften") is False:
+                continue
+            a, z = float(c["from"]), float(c["to"])
+            if a - 0.5 < t < z + 0.5:
+                v = max(v, min(ease_io((t - a + 0.5) / 0.5), ease_io((z + 0.5 - t) / 0.5)))
+        return v
+
+    # flares between scenes: the team's light-leak clips laid over everything but the words, blended "screen"
+    def _flares(self, canvas: Image.Image, t: float):
+        for n, fl in enumerate(self.plan.get("flares") or []):
+            a = float(fl["at"])
+            d = float(fl.get("dur") or self._flare_len(fl))
+            if not (a <= t < a + d):
+                continue
+            u = (t - a) / d
+            env = min(1.0, ease_io(u / 0.3), ease_io((1 - u) / 0.55)) * float(fl.get("strength", 0.5))
+            fr = np.asarray(self._video(("flare", n), resolve(fl["file"], self.rdir), float(fl.get("start", 0)) + t - a, W, H),
+                            dtype=np.float32)
+            # the clips jump from bright to dark between frames: smooth them over time, so the light glides
+            if self.seq:
+                prev = self._flare_prev.get(n) if hasattr(self, "_flare_prev") else None
+                if prev is not None:
+                    fr = prev * 0.6 + fr * 0.4
+                self.__dict__.setdefault("_flare_prev", {})[n] = fr
+            # strong at the edges, soft over the middle, so his face and the words never wash out
+            if not hasattr(self, "_flare_mask"):
+                yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+                r = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H * 0.55) / (H * 0.55)) ** 2)
+                self._flare_mask = (0.25 + 0.75 * np.clip((r - 0.35) / 0.65, 0, 1))[..., None]
+            fr = fr * self._flare_mask * env
+            arr = np.asarray(canvas, dtype=np.float32)
+            rgb = 255 - (255 - arr[..., :3]) * (255 - fr) / 255
+            canvas.paste(Image.fromarray(np.concatenate([rgb, arr[..., 3:]], axis=2).clip(0, 255).astype(np.uint8), "RGBA"))
+
+    def _flare_len(self, fl: dict) -> float:
+        if "_len" not in fl:
+            try:
+                fl["_len"] = round(min(2.0, ffprobe(resolve(fl["file"], self.rdir))["duration"]), 2)
+            except Exception:                                  # noqa: BLE001
+                fl["_len"] = 1.0
+        return fl["_len"]
 
     # him: full size, or in the PiP frame, eased between
     def _segs(self):
@@ -1023,7 +1150,7 @@ class Composer:
                 fr = Image.fromarray(self._video(("clip", n), resolve(c["video"], self.rdir),
                                                  float(c.get("start", 0)) + (t - t0), vw, vh)).convert("RGBA")
                 m = Image.new("L", (vw, vh), 0)
-                ImageDraw.Draw(m).rounded_rectangle((0, 0, vw - 1, vh - 1), radius=12, fill=255)
+                ImageDraw.Draw(m).rounded_rectangle((0, 0, vw - 1, vh - 1), radius=28 if c.get("frame") == "glass" else 12, fill=255)
                 im.paste(fr, hole[:2], m)
             if steps and st > 0 and t - steps[st - 1] < 0.25:      # the new state fades over the old one
                 old, ox, oy = self.html.get(keys[st - 1])
@@ -1033,14 +1160,14 @@ class Composer:
                 bb = im2.getchannel("A").getbbox()
                 im, x, y = im2.crop(bb), bb[0], bb[1]
             kind = c.get("enter", "rise")
-            u = (t - t0) / (0.4 if kind != "pop" else 0.45)
+            u = (t - t0) / (0.55 if kind != "pop" else 0.6)
             a, sc, dy, rot, blur = 1.0, 1.0, 0.0, 0.0, 0.0
             if u < 1:
                 if kind == "rise":
-                    e = ease_out(u)
-                    a, sc, dy, blur = min(1.0, u * 2.2), 0.96 + 0.04 * e, 28 * (1 - e), 6 * (1 - e)
+                    e = ease_io(u)
+                    a, sc, dy, blur = ease_io(min(1.0, u * 1.6)), 0.96 + 0.04 * e, 24 * (1 - e), 6 * (1 - e)
                 elif kind == "pop":
-                    a, sc = min(1.0, u * 3.0), 0.6 + 0.4 * back_out(u, 1.5)
+                    a, sc = ease_io(min(1.0, u * 2.0)), 0.82 + 0.18 * back_out(u, 1.1)
                 elif kind == "drop":
                     e = ease_out(u)
                     # a short drop that settles: it stays in its own place, so it never sweeps over the card above
@@ -1049,6 +1176,7 @@ class Composer:
                     a = ease_io(u)
             if t >= t1:                                            # out: fade, shrink a little, lift a little
                 v = ease_io((t - t1) / 0.3)
+                blur = max(blur, 5 * v)
                 a *= 1 - v
                 sc *= 1 - 0.04 * v
                 dy -= 14 * v
@@ -1121,6 +1249,7 @@ class Composer:
         if take_rgb is not None:
             self._him(canvas, take_rgb, t)
         self._cards(canvas, t)
+        self._flares(canvas, t)
         self._topic(canvas, t)
         self._captions(canvas, t)
         return np.asarray(canvas.convert("RGB"), dtype=np.uint8)
@@ -1220,7 +1349,8 @@ def caption_lines(words: list[dict], stop: float) -> list[dict]:
     return [c for c in caps if c["words"]]
 
 
-PALETTES = {"physics": ["physics_night", "physics_teal", "physics_indigo"], "chemistry": ["chem_dark"], "biology": ["bio_lab"]}
+# every subject starts in the user's warm, light look (15 Dec 2026); what changes from reel to reel are its scenes and walls
+PALETTES = {"physics": ["warm_light"], "chemistry": ["warm_light"], "biology": ["warm_light"]}
 
 
 def pick_look(rdir: Path, subject: str, script: str) -> dict:
@@ -1233,7 +1363,7 @@ def pick_look(rdir: Path, subject: str, script: str) -> dict:
         return mine
     last = seen.get("_last") or {}
     h = int(hashlib.sha1(rdir.name.encode()).hexdigest(), 16)
-    pals = PALETTES.get(subject, ["physics_night"])
+    pals = PALETTES.get(subject, ["warm_light"])
     pal = [p for p in pals if p != last.get("theme")] or pals
     surf = [x for x in STYLES if x != "spotlight" and x not in (last.get("styles") or [])]
     look = {"theme": pal[h % len(pal)], "styles": [surf[h % len(surf)], surf[(h // 7 + 1) % len(surf)]],
