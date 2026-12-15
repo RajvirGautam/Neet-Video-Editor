@@ -12,7 +12,7 @@ can't move a caption far, because the whole script is aligned in one pass.
 
 The share of the script's consonants that line up with what was heard is the SCRIPT MATCH. HeyGen reads
 the script word for word, so a low match means the take is not the approved script (a wrong paste, a
-missing paragraph): `checks` stops the reel below 0.80.
+missing paragraph): `checks` stops the reel below 0.70 (the user lowered it from 0.80 on 15 Dec 2026: right takes failed).
 """
 from __future__ import annotations
 

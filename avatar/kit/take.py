@@ -4,7 +4,7 @@
   2. the picture: size, length, frame rate; how clean the green screen is; the box he stands in
   3. THE FACE: nine frames against the teacher's reference; the median must reach face_min (0.90)
   4. THE WORDS: whisper.cpp hears the take; the approved script is laid on those times (words.json),
-     and the share of the script the take really says is the script match (0.80 or more)
+     and the share of the script the take really says is the script match (0.70 or more)
 Nothing is rendered if the face or the words fail: a wrong avatar, or a take that isn't the approved
 script, stops here with the reason.
 """
@@ -23,7 +23,7 @@ from .render import grab
 
 FACE_TIMES = (0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90)
 GREEN_MIN = 0.85
-MATCH_MIN = 0.80
+MATCH_MIN = 0.70        # 0.80 failed right takes (whisper mishears Hinglish); the user chose 0.70, 15 Dec 2026
 
 
 def ingest(rdir: Path, src: Path) -> dict:
