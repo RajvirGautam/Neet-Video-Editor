@@ -59,7 +59,7 @@ def cmd_doctor(a) -> int:
     try:
         b = brand_dir()
         need = [pack_dir() / "CLAUDE.md", pack_dir() / "03_Products" / "_Phone_Frame" / "phone_frame_transparent.png",
-                b / "Music", b / "SFX"]
+                b / "Music", b / "SFX", b / "Background"]
         miss = [str(p) for p in need if not p.exists()]
         line(not miss, f"brand kit at {b}", "missing: " + ", ".join(miss))
     except KitError as e:

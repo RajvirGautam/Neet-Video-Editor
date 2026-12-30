@@ -468,7 +468,10 @@ def do(job: dict) -> str:
 
 
 def claim() -> dict | None:
-    rows = rest("GET", "jobs?status=eq.queued&order=id.asc&limit=1") or []
+    # The team's requests go first, then the Mac's own retries (who=Mac): a Drive-blocked fan edit
+    # can take many minutes, and a teammate's text fix shouldn't wait behind it.
+    rows = (rest("GET", "jobs?status=eq.queued&who=neq.Mac&order=id.asc&limit=1")
+            or rest("GET", "jobs?status=eq.queued&order=id.asc&limit=1") or [])
     if not rows:
         return None
     got = rest("PATCH", f"jobs?id=eq.{rows[0]['id']}&status=eq.queued",

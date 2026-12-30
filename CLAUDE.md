@@ -317,8 +317,10 @@ Since 30 Nov 2026 the studio is in the cloud; since 7 Dec 2026 its link is
   link.
 - **Changing it:** `scripts/cloud.sh functions` deploys the function and sets its secrets
   (`YT_CLIENT_ID`, `YT_CLIENT_SECRET` from the credentials file, `OAUTH_REDIRECTS`, and
-  `IG_APP_ID`, `IG_APP_SECRET`, `IG_CONFIG_ID` from `instagram_app.json`). A Mac without
-  `avatar_token` in its settings keeps the live avatar token instead of making a new one. Setting
+  `IG_APP_ID`, `IG_APP_SECRET`, `IG_CONFIG_ID` from `instagram_app.json`). The live avatar
+  token is never replaced by accident: a Mac without `avatar_token`, or with a different one (compared by
+  the SHA-256 Supabase lists), keeps it; `NEW_AVATAR_TOKEN=1` replaces it on purpose, and then every
+  machine needs the new one (10 Dec 2026: two Macs held different tokens and a deploy cut off the avatar PC). Setting
   secrets needs the Supabase **Administrator** role; Developer can only deploy. New tables: the
   "uploads" section at the end of `cloud/schema.sql` (it ran on its own; `scripts/cloud.sh schema`
   runs the whole file and is safe).

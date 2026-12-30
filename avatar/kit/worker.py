@@ -232,8 +232,12 @@ def take_stage(a: dict, take_url: str | None, d: Path, slug: str, rid: str) -> s
 def do_new(job: dict, take_url: str | None) -> str:
     a = job["args"]
     ch = character(a["teacher"])
-    slug = make_slug(a)
-    rid = "avatar-" + slug
+    if str(job.get("reel_id") or "").startswith("avatar-"):   # cut off (a restart) and queued again:
+        rid = job["reel_id"]                                  # carry on with its reel, not a duplicate
+        slug = rid[len("avatar-"):]
+    else:
+        slug = make_slug(a)
+        rid = "avatar-" + slug
     d = reel_dir(slug, must_exist=False)
     d.mkdir(parents=True, exist_ok=True)
     reel(rid, subject=ch["display"], status="planned", title=a.get("title", ""), caption=a.get("caption", ""),

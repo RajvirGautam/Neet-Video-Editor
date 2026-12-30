@@ -34,6 +34,12 @@ setting() {
   "$PY" -c 'import json,sys;from pathlib import Path;f=Path("config/settings.local.json");d=json.loads(f.read_text()) if f.exists() else {};print(d.get(sys.argv[1],""))' "$1"
 }
 
+token_digest() { printf %s "$1" | shasum -a 256 | cut -d' ' -f1; }
+live_token_digest() {   # Supabase lists each secret's SHA-256, never its value
+  supabase secrets list --remote="$1" 2>/dev/null |
+    python3 -I -c 'import re,sys; m=re.search(r"AVATAR_TOKEN\W+(?:value\W+)?([0-9a-f]{64})", sys.stdin.read()); print(m.group(1) if m else "")'
+}
+
 set_settings() {    # key=value ...
   "$PY" - "$@" <<'PY'
 import json, sys
@@ -174,9 +180,18 @@ PYX
   supabase functions deploy uploads --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
   # the avatar kit's delivery (supabase/functions/avatar). Its token is made once and kept in
   # config/settings.local.json as avatar_token; `scripts/cloud.sh kit-settings` prints what a teammate needs.
-  # A Mac without that token (not the studio Mac) leaves the live one alone: a new one would cut off the avatar PC.
-  if [[ -z $(setting avatar_token) ]] && supabase secrets list --remote="$ref" 2>/dev/null | grep -q AVATAR_TOKEN; then
-    echo "avatar delivery token: kept (this Mac doesn't hold it; the studio Mac does)"
+  # The live token is never replaced by accident: the avatar PC holds it, and a different one cuts the PC
+  # off (10 Dec 2026: two Macs held different tokens and each deploy swapped it). A Mac without the token,
+  # or with a different one, keeps the live one. NEW_AVATAR_TOKEN=1 replaces it on purpose; every machine
+  # then needs the new token (`scripts/cloud.sh kit-settings`).
+  local live=$(live_token_digest "$ref") mine=$(setting avatar_token)
+  if [[ -n $live && -z $NEW_AVATAR_TOKEN ]] && [[ -z $mine || $(token_digest "$mine") != "$live" ]]; then
+    if [[ -n $mine ]]; then
+      echo "avatar delivery token: kept the live one. This Mac's avatar_token is different, and the avatar PC"
+      echo "  uses the live one. NEW_AVATAR_TOKEN=1 replaces it (then every machine needs the new token)."
+    else
+      echo "avatar delivery token: kept (this Mac doesn't hold it; the studio Mac does)"
+    fi
     supabase functions deploy avatar --remote="$ref" --use-api --no-verify-jwt --yes 2>&1 | grep -v "^$" | tail -3
     return
   fi
@@ -218,6 +233,10 @@ print(json.dumps({"studio_url": f"https://{sys.argv[2]}.supabase.co/functions/v1
                   "delivery_token": s["avatar_token"], "your_name": "<their name>",
                   "brand_dir": "<where their NEET Assets folder is>"}, indent=1))
 PYX
+  local live=$(live_token_digest "$ref")
+  if [[ -n $live && $(token_digest "$(setting avatar_token)") != "$live" ]]; then
+    echo "WARNING: this token isn't the live one, so a machine given it would be refused." >&2
+  fi
 }
 
 worker_pid() {
